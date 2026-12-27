@@ -414,8 +414,8 @@ func TestClient_FindFocusedFrameByTitle(t *testing.T) {
 }
 
 // twoProcesses puts two processes of one app on a private bus, one with a
-// window titled "Inbox" and one with "Outbox". It returns the bus address, the
-// applications and their frames.
+// window titled "Inbox" and one with "Outbox", then an unrelated app. It returns
+// the bus address, the applications and their frames.
 func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accRef) {
 	t.Helper()
 
@@ -429,18 +429,22 @@ func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accR
 
 	root := &fakeAccessible{ref: accRef{Name: atspiRegistryDest, Path: atspiRootPath}}
 
-	titles := []string{"Inbox", "Outbox"}
-	frames := make([]accRef, 0, len(titles))
+	windows := []struct{ app, title string }{
+		{appID, "Inbox"},
+		{appID, "Outbox"},
+		{"unrelated", "Settings"},
+	}
+	frames := make([]accRef, 0, len(windows))
 
-	for _, title := range titles {
+	for _, window := range windows {
 		conn := connectBus(t, address)
 		child := fixtureChild(conn.Names()[0])
 
 		frame := child("frame", "frame", atspiStateShowing)
-		frame.name = title
+		frame.name = window.title
 
 		application := child("app", "application")
-		application.name = appID
+		application.name = window.app
 		application.children = []*fakeAccessible{frame}
 
 		exportFixture(t, conn, application)
@@ -497,8 +501,8 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 	const (
 		appID = "neru-lab"
 		// second keeps the first process the first to answer.
-		second = copyScanTimeout / 4
-		busy   = 3 * copyScanTimeout
+		second = copyReadTimeout / 4
+		busy   = 3 * copyReadTimeout
 	)
 
 	tests := []struct {
@@ -538,6 +542,25 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 					got, found, frames[1])
 			}
 		})
+	}
+}
+
+// An unrelated app that does not answer must not keep the focused window from
+// being found.
+func TestClient_FindActiveFrameUnrelatedBusyApp(t *testing.T) {
+	const appID = "neru-lab"
+
+	address, apps, frames := twoProcesses(t, appID)
+	scanner := connectBus(t, address)
+	client := New(zap.NewNop(), nil)
+
+	// The first process still answers first.
+	apps[1].nameDelay.Store(int64(copyReadTimeout / 4))
+	apps[2].nameDelay.Store(int64(3 * copyReadTimeout))
+
+	got, found := client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
+	if !found || got != frames[1] {
+		t.Errorf("findActiveFrame() = %v, found %v, want %v", got, found, frames[1])
 	}
 }
 
