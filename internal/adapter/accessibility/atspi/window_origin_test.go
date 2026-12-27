@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
@@ -552,7 +553,7 @@ const swayTreeJSON = `{
 }`
 
 func TestSwayComputeOrigin(t *testing.T) {
-	var tree swayNode
+	var tree compositorcli.SwayNode
 
 	err := json.Unmarshal([]byte(swayTreeJSON), &tree)
 	if err != nil {
@@ -572,7 +573,7 @@ func TestSwayComputeOrigin(t *testing.T) {
 	}
 
 	// No focused node, no origin, even for a zero size frame.
-	unfocused := swayNode{Nodes: []swayNode{{}}}
+	unfocused := compositorcli.SwayNode{Nodes: []compositorcli.SwayNode{{}}}
 	if _, known := swayComputeOrigin(&unfocused, 0, 0, zap.NewNop()); known {
 		t.Fatal("expected a tree with no focused node to have no origin")
 	}
