@@ -1501,6 +1501,22 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 // round trip in practice.
 #define NERU_WLR_DISCOVERY_TEARDOWN_TIMEOUT_MS 50
 
+// Discovery polls between nudges, about 20 ms. Most compositors send the enter
+// event before the first nudge.
+#define NERU_WLR_DISCOVERY_NUDGE_ATTEMPTS 10
+
+// Moves the pointer by zero, so the compositor checks again which surface is
+// under it. Umbriel and headless Sway may skip that check for a new surface.
+static void neru_wlr_nudge_pointer(NeruWlrootsClient *c) {
+	if (!c->vptr)
+		return;
+	pthread_mutex_lock(&c->display_mutex);
+	zwlr_virtual_pointer_v1_motion(c->vptr, 0, 0, 0);
+	zwlr_virtual_pointer_v1_frame(c->vptr);
+	wl_display_flush(c->display);
+	pthread_mutex_unlock(&c->display_mutex);
+}
+
 int neru_wlr_refresh_cursor(NeruWlrootsClient *c) {
 	if (!c || !c->layer_shell || !c->compositor || !c->shm || !c->pointer || c->nr_screens == 0)
 		return 0;
@@ -1564,6 +1580,8 @@ int neru_wlr_refresh_cursor(NeruWlrootsClient *c) {
 	if (atomic_load(&c->dispatch_running)) {
 		for (int attempt = 0; attempt < 50 && atomic_load(&c->cursor_initialized) == 0; attempt++) {
 			usleep(2000);
+			if ((attempt + 1) % NERU_WLR_DISCOVERY_NUDGE_ATTEMPTS == 0)
+				neru_wlr_nudge_pointer(c);
 		}
 	} else {
 		pthread_mutex_lock(&c->display_mutex);
