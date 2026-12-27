@@ -268,6 +268,11 @@ func TestUmbrielFocusedWindowBounds_Empty(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "umbriel answered with something undecodable",
+			scripts: umbrielCLI("not json", `[]`),
+			wantErr: true,
+		},
+		{
 			name:    "umbriel could not reach the compositor",
 			scripts: umbrielCLI("", ""),
 			wantErr: true,

@@ -2,7 +2,9 @@ package compositorcli
 
 import (
 	"context"
+	"errors"
 	"image"
+	"os/exec"
 )
 
 // UmbrielFocusedWindow returns the focused window's content rectangle in global
@@ -28,7 +30,8 @@ func UmbrielFocusedWindow() (image.Rectangle, bool, error) {
 		// focused-window exits 1 both when nothing has focus and on a failure.
 		// If umbriel still lists its windows, nothing had focus.
 		var windows []struct{}
-		if QueryContext(ctx, &windows, "umbriel", "windows", "--json") == nil {
+		if errors.As(err, new(*exec.ExitError)) &&
+			QueryContext(ctx, &windows, "umbriel", "windows", "--json") == nil {
 			return image.Rectangle{}, false, nil
 		}
 
