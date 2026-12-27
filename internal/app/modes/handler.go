@@ -109,6 +109,9 @@ type handlerState struct {
 	// Clear it right before SetHints wherever a new collection goes on screen
 	// (`hints.go`, `monitor.go`, `handler_refresh.go`).
 	hintsFrameOnScreen bool
+
+	// hintsPointer is the virtual pointer the last hints frame had.
+	hintsPointer ports.GridPointer
 	// vim is the open vim session, or nil.
 	vim *vimSession
 	// Services

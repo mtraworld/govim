@@ -589,7 +589,13 @@ func (a *Adapter) drawHints(frame ports.HintsFrame) error {
 		)
 	}
 
-	drawErr := a.manager.DrawHintsWithStyle(drawn, ResolvedStyle(a.styles).Hints)
+	style := ResolvedStyle(a.styles)
+
+	drawErr := a.manager.DrawHintsWithStyle(
+		drawn,
+		style.Hints,
+		gridSurfacePointer(frame.Pointer, style.VirtualPointer),
+	)
 	if drawErr != nil {
 		// Pass CodeNotSupported through so the caller can degrade.
 		if derrors.IsNotSupported(drawErr) {

@@ -33,7 +33,7 @@ const (
 )
 
 // selectionTracker is a mode that tracks a selection apart from the real
-// cursor. Grid, recursive grid and bisect implement it.
+// cursor. Hints, grid, recursive grid and bisect implement it.
 type selectionTracker interface {
 	// SelectionPoint reports the selection in global coordinates, or false
 	// with no session or no selection.

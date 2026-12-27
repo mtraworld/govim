@@ -15,11 +15,14 @@ func applyHintFlags(ctx *hints.Context, activation modecmd.Activation, isRefresh
 
 	if isRefresh {
 		applyHintFlagOverrides(ctx, activation)
-
-		return
+	} else {
+		applyHintFlagsFresh(ctx, activation)
 	}
 
-	applyHintFlagsFresh(ctx, activation)
+	// A rescan keeps the selection only while the cursor doesn't follow it.
+	if ctx.CursorFollowSelection() {
+		ctx.ClearSelectionPoint()
+	}
 }
 
 // applyHintFlagOverrides writes only the flags a refresh set. Unset flags keep

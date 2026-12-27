@@ -127,6 +127,7 @@ var allExtensions = []extensionAxis{
 // empty list means none. The modes area guide explains this check.
 var modeExtensionMatrix = map[domain.Mode][]extensionName{
 	domain.ModeHints: {
+		extensionSelectionTracking,
 		extensionCursorFollow,
 		extensionExitSteps,
 		extensionInputEditing,

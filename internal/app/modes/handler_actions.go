@@ -129,9 +129,10 @@ func (h *Handler) RefreshHints() error {
 }
 
 // SessionAction runs the hints session's --action (with --modifier and sticky
-// modifiers) at the cursor and leaves the mode open, for select_with. No
-// --action means nothing runs. A copy_text session returns the selected hint's
-// text and true, and the caller writes the clipboard off h.mu.
+// modifiers) at the selection, or the cursor without one, and leaves the mode
+// open, for select_with. No --action means nothing runs. A copy_text session
+// returns the selected hint's text and true, and the caller writes the
+// clipboard off h.mu.
 //
 // The cursor is read before locking because on Wayland it can wait on the
 // compositor.
@@ -180,6 +181,10 @@ func (h *handlerState) sessionAction(point image.Point, cursorErr error) (hintCo
 
 	if isCopyTextAction(pending) {
 		return h.selectedHintCopy(), true, nil
+	}
+
+	if selected, ok := h.hints.Context.SelectionPoint(); ok {
+		point, cursorErr = selected, nil
 	}
 
 	if cursorErr != nil {
@@ -259,19 +264,27 @@ func (h *handlerState) cycleHint(ctx context.Context, backward bool, executeActi
 	selectedHint := filteredHints[h.cycleHintIndex]
 
 	center := selectedHint.Element().Center()
+	pendingAction := h.hints.Context.PendingAction()
 
-	moveErr := h.actionService.MoveCursorToPoint(ctx, center)
-	if moveErr != nil {
-		return derrors.Wrap(
-			moveErr,
-			derrors.CodeActionFailed,
-			"failed to move cursor during cycle_hint",
-		)
+	runsAction := executeAction && pendingAction != nil && !isCopyTextAction(pendingAction)
+
+	if h.holdsHintSelection() && !runsAction {
+		h.hints.Context.SetSelectionPoint(center)
+		h.refreshHintsVirtualPointer()
+	} else {
+		h.hints.Context.ClearSelectionPoint()
+
+		moveErr := h.actionService.MoveCursorToPoint(ctx, center)
+		if moveErr != nil {
+			return derrors.Wrap(
+				moveErr,
+				derrors.CodeActionFailed,
+				"failed to move cursor during cycle_hint",
+			)
+		}
 	}
 
 	h.rememberSelectedHint(selectedHint.Element())
-
-	pendingAction := h.hints.Context.PendingAction()
 
 	if executeAction && isCopyTextAction(pendingAction) {
 		h.copyTextSelection(center)

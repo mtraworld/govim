@@ -8,6 +8,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
@@ -24,7 +25,11 @@ func TestLinuxOverlayManager_BadPlacement(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Hints.UI.Placement = "floating"
 
-	err := mgr.DrawHintsWithStyle(nil, hintscomponent.BuildStyle(cfg.Hints, nil))
+	err := mgr.DrawHintsWithStyle(
+		nil,
+		hintscomponent.BuildStyle(cfg.Hints, nil),
+		recursivegrid.VirtualPointerState{},
+	)
 	if !derrors.IsNotSupported(err) {
 		t.Errorf(
 			"DrawHintsWithStyle with an unrecognized placement returned %v (code %q), "+
@@ -37,7 +42,11 @@ func TestLinuxOverlayManager_BadPlacement(t *testing.T) {
 	for _, placement := range config.HintPlacements() {
 		cfg.Hints.UI.Placement = placement
 
-		drawErr := mgr.DrawHintsWithStyle(nil, hintscomponent.BuildStyle(cfg.Hints, nil))
+		drawErr := mgr.DrawHintsWithStyle(
+			nil,
+			hintscomponent.BuildStyle(cfg.Hints, nil),
+			recursivegrid.VirtualPointerState{},
+		)
 		if drawErr != nil {
 			t.Errorf("DrawHintsWithStyle(%q) = %v, want nil", placement, drawErr)
 		}

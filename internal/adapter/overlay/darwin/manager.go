@@ -296,11 +296,15 @@ func (m *Manager) UseVirtualPointerOverlay(overlay *virtualpointer.Overlay) {
 
 // DrawHintsWithStyle draws hints. CodeNotSupported for an undrawable placement
 // (#1333) passes through unwrapped so the caller can degrade.
-func (m *Manager) DrawHintsWithStyle(hs []*hints.Hint, style hints.StyleMode) error {
+func (m *Manager) DrawHintsWithStyle(
+	hintsSlice []*hints.Hint,
+	style hints.StyleMode,
+	virtualPointer recursivegrid.VirtualPointerState,
+) error {
 	if m.HintOverlay() == nil {
 		return nil
 	}
-	drawHintsErr := m.HintOverlay().DrawHintsWithStyle(hs, style)
+	drawHintsErr := m.HintOverlay().DrawHintsWithStyle(hintsSlice, style)
 	if drawHintsErr != nil {
 		if derrors.IsNotSupported(drawHintsErr) {
 			return drawHintsErr
@@ -312,6 +316,8 @@ func (m *Manager) DrawHintsWithStyle(hs []*hints.Hint, style hints.StyleMode) er
 			"failed to draw hints with style",
 		)
 	}
+
+	m.ApplyGridPointer(manager.ModeHints, virtualPointer)
 
 	return nil
 }

@@ -410,7 +410,11 @@ func (m *Manager) OverlayCapabilities() ports.FeatureCapability {
 
 // DrawHintsWithStyle draws hints. An unsupported placement returns
 // CodeNotSupported before anything is drawn.
-func (m *Manager) DrawHintsWithStyle(hintsSlice []*hints.Hint, style hints.StyleMode) error {
+func (m *Manager) DrawHintsWithStyle(
+	hintsSlice []*hints.Hint,
+	style hints.StyleMode,
+	virtualPointer recursivegrid.VirtualPointerState,
+) error {
 	// Cancel first so a refusal can't leave an animation running.
 	attached := m.cancelBackendAnimation()
 	if !attached {
@@ -442,14 +446,14 @@ func (m *Manager) DrawHintsWithStyle(hintsSlice []*hints.Hint, style hints.Style
 	m.searchBadgeRect = image.Rectangle{}
 
 	if m.x11 != nil {
-		m.x11.DrawHints(hintsSlice, style, offset)
+		m.x11.DrawHints(hintsSlice, style, offset, virtualPointer)
 
 		return nil
 	}
 
 	// Check again, Destroy may have run during the cancel (../AGENTS.md).
 	if m.wlroots != nil {
-		m.wlroots.DrawHints(hintsSlice, style, offset)
+		m.wlroots.DrawHints(hintsSlice, style, offset, virtualPointer)
 	}
 
 	return nil

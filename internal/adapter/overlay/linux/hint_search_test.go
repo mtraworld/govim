@@ -10,6 +10,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 )
 
@@ -110,6 +111,7 @@ func TestLinuxOverlayManager_HideSearch(t *testing.T) {
 		drawErr := manager.DrawHintsWithStyle(
 			[]*hints.Hint{hints.NewHint("aa", image.Pt(100, 100), image.Pt(20, 10), "")},
 			hints.StyleMode{},
+			recursivegrid.VirtualPointerState{},
 		)
 		if drawErr != nil {
 			t.Fatalf("DrawHintsWithStyle() error = %v", drawErr)
@@ -241,7 +243,11 @@ func TestLinuxOverlayManager_SearchRace(t *testing.T) {
 		defer group.Done()
 
 		for range rounds {
-			if manager.DrawHintsWithStyle(drawn, hints.StyleMode{}) != nil {
+			if manager.DrawHintsWithStyle(
+				drawn,
+				hints.StyleMode{},
+				recursivegrid.VirtualPointerState{},
+			) != nil {
 				refusals.Add(1)
 			}
 		}

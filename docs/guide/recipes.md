@@ -297,14 +297,19 @@ the pointer leaves:
 [hotkeys]
 "Primary+Shift+G" = "grid --cursor-selection-mode hold"
 "Primary+Shift+C" = "recursive_grid --cursor-selection-mode hold"
+"Primary+Shift+H" = "hints --cursor-selection-mode hold"
 
 [recursive_grid.hotkeys]
+"Return" = "action left_click"
+
+[hints.hotkeys]
 "Return" = "action left_click"
 ```
 
 Click and scroll actions act on the selection, and move the pointer only then.
-Add `--bare` to act at the real cursor. The default `` ` `` binding,
-`toggle-cursor-follow-selection`, switches between `hold` and `follow`.
+Add `--bare` to act at the real cursor. In hints, a label with `--action` still
+moves the pointer and runs the action. `toggle-cursor-follow-selection` switches
+between `hold` and `follow`. The grid modes bind it to `` ` `` by default.
 
 ### Open recursive grid already zoomed in
 

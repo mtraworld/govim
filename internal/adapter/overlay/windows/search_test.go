@@ -4,6 +4,7 @@ package windows
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"go.uber.org/zap"
@@ -11,6 +12,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/manager"
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 )
 
@@ -84,6 +86,7 @@ func TestWindowsOverlayManager_DrawHintSearchInput(t *testing.T) {
 
 			err := overlayManager.DrawHintsWithStyle(
 				testCase.hints, hintscomponent.BuildStyle(cfg.Hints, fixedTheme(false)),
+				recursivegrid.VirtualPointerState{},
 			)
 			if err != nil {
 				t.Fatalf("DrawHintsWithStyle() error = %v", err)
@@ -110,5 +113,46 @@ func TestWindowsOverlayManager_DrawHintSearchInput(t *testing.T) {
 					window.clears)
 			}
 		})
+	}
+}
+
+// The hints pointer is painted with the labels, and again when hiding the
+// search badge repaints them.
+func TestWindowsOverlayManager_HintsPointer(t *testing.T) {
+	t.Parallel()
+
+	window := &recordingWindow{}
+	overlayManager := &Manager{Base: manager.NewBase(zap.NewNop())}
+	overlayManager.win = &winOverlay{window: window, renderMu: &overlayManager.renderMu}
+
+	const pointerChar = "+"
+
+	err := overlayManager.DrawHintsWithStyle(
+		[]*hintscomponent.Hint{
+			hintscomponent.NewHint("AB", image.Pt(200, 200), image.Pt(40, 20), ""),
+		},
+		hintscomponent.BuildStyle(config.DefaultConfig().Hints, fixedTheme(false)),
+		recursivegrid.VirtualPointerState{
+			Visible:   true,
+			Position:  image.Pt(120, 240),
+			Size:      8,
+			FillColor: "#123456",
+			Char:      pointerChar,
+		},
+	)
+	if err != nil {
+		t.Fatalf("DrawHintsWithStyle() error = %v", err)
+	}
+
+	if !slices.Contains(window.texts, pointerChar) {
+		t.Errorf("the hints draw painted %q, want the pointer among them", window.texts)
+	}
+
+	window.texts = nil
+
+	overlayManager.HideHintSearchInput()
+
+	if !slices.Contains(window.texts, pointerChar) {
+		t.Errorf("hiding the search badge painted %q, want the pointer among them", window.texts)
 	}
 }

@@ -277,7 +277,11 @@ type Interface interface {
 	// or theme change, with the already resolved pointer appearance.
 	ConfigureComponents(cfg *config.Config, pointer PointerAppearance)
 
-	DrawHintsWithStyle(hs []*hints.Hint, style hints.StyleMode) error
+	DrawHintsWithStyle(
+		hs []*hints.Hint,
+		style hints.StyleMode,
+		virtualPointer recursivegrid.VirtualPointerState,
+	) error
 	// DrawHintSearchInput draws the query and result count over the hints
 	// surface. A backend without the badge returns CodeNotSupported. Return
 	// nil only if it's on screen (#1328).

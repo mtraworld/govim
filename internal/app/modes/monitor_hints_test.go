@@ -104,7 +104,7 @@ func TestRefreshActiveModeForMonitorMove_TargetDisplay(t *testing.T) {
 				t.Errorf("mode after the monitor move = %v, want hints", got)
 			}
 
-			if got := handler.hints.Context.ActiveCaptureScope(); got != domain.CaptureScopeScreen {
+			if got := handler.hints.Context.CaptureScope(); got != domain.CaptureScopeScreen {
 				t.Errorf("active capture scope after the monitor move = %q, want %q",
 					got, domain.CaptureScopeScreen)
 			}

@@ -298,7 +298,11 @@ func (m *Manager) OverlayCapabilities() ports.FeatureCapability {
 
 // DrawHintsWithStyle draws the hints overlay. The placement is resolved once
 // before drawing, and an unknown one is refused (#1331).
-func (m *Manager) DrawHintsWithStyle(hintsSlice []*hints.Hint, style hints.StyleMode) error {
+func (m *Manager) DrawHintsWithStyle(
+	hintsSlice []*hints.Hint,
+	style hints.StyleMode,
+	virtualPointer recursivegrid.VirtualPointerState,
+) error {
 	m.renderMu.Lock()
 	defer m.renderMu.Unlock()
 
@@ -327,7 +331,7 @@ func (m *Manager) DrawHintsWithStyle(hintsSlice []*hints.Hint, style hints.Style
 
 	// Activation may draw before the resize.
 	m.win.Resize()
-	m.win.DrawHints(hintsSlice, style, offset)
+	m.win.DrawHints(hintsSlice, style, offset, virtualPointer)
 
 	return nil
 }
@@ -429,7 +433,12 @@ func (m *Manager) HideHintSearchInput() {
 	if m.win.lastHints != nil {
 		m.win.Resize()
 		// DrawHints clears first, which erases the search input.
-		m.win.DrawHints(m.win.lastHints, m.win.lastHintStyle, m.win.lastHintOffset)
+		m.win.DrawHints(
+			m.win.lastHints,
+			m.win.lastHintStyle,
+			m.win.lastHintOffset,
+			m.win.lastHintPointer,
+		)
 	}
 }
 

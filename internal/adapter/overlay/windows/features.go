@@ -26,6 +26,7 @@ func (o *winOverlay) DrawHints(
 	hintsSlice []*hintscomponent.Hint,
 	style hintscomponent.StyleMode,
 	offset badge.HintOffset,
+	pointer recursivegridcomponent.VirtualPointerState,
 ) {
 	if o == nil {
 		return
@@ -52,6 +53,7 @@ func (o *winOverlay) DrawHints(
 	o.lastHints = hintsSlice
 	o.lastHintStyle = style
 	o.lastHintOffset = offset
+	o.lastHintPointer = pointer
 
 	scale := o.scale()
 
@@ -108,6 +110,7 @@ func (o *winOverlay) DrawHints(
 		)
 	}
 
+	o.drawGridPointer(pointer)
 	o.flushOverlay("hints")
 }
 

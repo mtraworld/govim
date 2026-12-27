@@ -161,6 +161,7 @@ func (b *Base) ConfigureComponents(cfg *config.Config, pointer PointerAppearance
 
 	if overlay := b.hintOverlay; overlay != nil && cfg.Hints.Enabled {
 		overlay.SetConfig(cfg.Hints)
+		overlay.SetVirtualPointerConfig(pointerCfg.UI, pointer.FillColor)
 	}
 
 	if overlay := b.gridOverlay; overlay != nil && cfg.Grid.Enabled {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	recursivegridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 )
 
@@ -23,7 +24,12 @@ func TestWinOverlay_MatchedPrefix(t *testing.T) {
 	style := hintscomponent.BuildStyle(config.DefaultConfig().Hints, fixedTheme(false))
 	hint := hintscomponent.NewHint("AB", image.Pt(400, 300), image.Pt(40, 20), "A")
 
-	overlay.DrawHints([]*hintscomponent.Hint{hint}, style, badge.HintOnTarget)
+	overlay.DrawHints(
+		[]*hintscomponent.Hint{hint},
+		style,
+		badge.HintOnTarget,
+		recursivegridcomponent.VirtualPointerState{},
+	)
 
 	if len(window.texts) != 2 || window.texts[0] != "AB" || window.texts[1] != "AB" {
 		t.Fatalf("painted %v, want the label twice", window.texts)

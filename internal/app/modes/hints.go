@@ -148,6 +148,12 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 
 	if h.hints != nil && h.hints.Context != nil {
 		applyHintFlags(h.hints.Context, activation, isRefresh)
+
+		// A selection left on another display is not on the new labels.
+		if point, ok := h.hints.Context.SelectionPoint(); ok &&
+			!activeScreenBounds.Empty() && !point.In(activeScreenBounds) {
+			h.hints.Context.ClearSelectionPoint()
+		}
 	}
 
 	// A separate short timeout so slow AX doesn't eat the generation budget.

@@ -36,7 +36,11 @@ func TestLinuxOverlayManager_DrawNoBackend(t *testing.T) {
 		{
 			name: "DrawHintsWithStyle",
 			call: func(m *Manager) error {
-				return m.DrawHintsWithStyle(nil, hints.StyleMode{})
+				return m.DrawHintsWithStyle(
+					nil,
+					hints.StyleMode{},
+					recursivegrid.VirtualPointerState{},
+				)
 			},
 		},
 		{
@@ -119,7 +123,7 @@ func TestLinuxOverlayManager_DrawRealArgs(t *testing.T) {
 		hints.NewHint("aa", image.Point{X: 10, Y: 10}, image.Point{X: 20, Y: 10}, ""),
 	}
 
-	err = mgr.DrawHintsWithStyle(drawn, hints.StyleMode{})
+	err = mgr.DrawHintsWithStyle(drawn, hints.StyleMode{}, recursivegrid.VirtualPointerState{})
 	if !derrors.IsNotSupported(err) {
 		t.Errorf("DrawHintsWithStyle with real hints returned %v, want CodeNotSupported", err)
 	}
@@ -199,7 +203,7 @@ func TestLinuxOverlayManager_StubsRepeatable(t *testing.T) {
 	mgr := noBackendManager()
 
 	for i := range 3 {
-		err := mgr.DrawHintsWithStyle(nil, hints.StyleMode{})
+		err := mgr.DrawHintsWithStyle(nil, hints.StyleMode{}, recursivegrid.VirtualPointerState{})
 		if !derrors.IsNotSupported(err) {
 			t.Fatalf("DrawHintsWithStyle call %d returned %v, want CodeNotSupported every time",
 				i+1, err)

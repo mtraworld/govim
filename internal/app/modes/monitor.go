@@ -342,6 +342,7 @@ func (h *handlerState) refreshHintsForMonitorMove(
 	// on (axtree ignores scope). The active scan is updated too so a
 	// --capture-scope cycle advances from here.
 	h.hints.Context.SetCaptureScopeOverride(domain.CaptureScopeScreen)
+	h.hints.Context.ClearSelectionPoint()
 	h.hints.Context.SetActiveScan(h.hints.Context.ActiveStrategy(), domain.CaptureScopeScreen)
 
 	filterRoles := h.hints.Context.FilterRoles()

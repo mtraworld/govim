@@ -11,6 +11,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	gridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/grid"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	recursivegridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 	domainGrid "github.com/y3owk1n/neru/v2/internal/domain/grid"
 )
@@ -30,6 +31,7 @@ func TestSharedOverlay_HintsBold(t *testing.T) {
 		},
 		hintscomponent.BuildStyle(config.DefaultConfig().Hints, nil),
 		badge.HintOnTarget,
+		recursivegridcomponent.VirtualPointerState{},
 	)
 
 	painted, found := surface.findText("ab")

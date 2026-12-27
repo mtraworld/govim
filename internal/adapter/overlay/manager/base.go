@@ -195,7 +195,7 @@ func (b *Base) HideGridPointer(mode Mode) {
 }
 
 // ApplyGridPointer draws or hides the pointer from a state, for draws that
-// carry the pointer with them, today a subgrid open (#1492).
+// carry the pointer with them, a subgrid open (#1492) or a hints frame.
 //
 // A backend that overrides DrawGridPointer must not call this. Go dispatches
 // the calls below to Base, so the override never runs.
@@ -214,8 +214,8 @@ func (b *Base) ApplyGridPointer(mode Mode, pointer recursivegrid.VirtualPointerS
 	})
 }
 
-// gridPointerSurface is the pointer half the grid and recursive grid render
-// components share, so callers can name a mode.
+// gridPointerSurface is the pointer half the hints, grid and recursive grid
+// render components share, so callers can name a mode.
 type gridPointerSurface interface {
 	ShowVirtualPointer(point image.Point, size int, fillColor string)
 	HideVirtualPointer()
@@ -225,6 +225,12 @@ type gridPointerSurface interface {
 // if it was never built. See indicatorSurfaceFor for the nil check.
 func (b *Base) gridPointerSurfaceFor(mode Mode) gridPointerSurface {
 	switch mode {
+	case ModeHints:
+		if b.hintOverlay == nil {
+			return nil
+		}
+
+		return b.hintOverlay
 	case ModeGrid:
 		if b.gridOverlay == nil {
 			return nil
@@ -243,7 +249,7 @@ func (b *Base) gridPointerSurfaceFor(mode Mode) gridPointerSurface {
 		}
 
 		return b.bisectOverlay
-	case ModeIdle, ModeHints, ModeScroll, ModeMonitorSelect, ModeVim:
+	case ModeIdle, ModeScroll, ModeMonitorSelect, ModeVim:
 		// Other modes draw no grid pointer.
 		return nil
 	default:

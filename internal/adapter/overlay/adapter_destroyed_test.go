@@ -77,6 +77,7 @@ func (m *countingManager) ConfigureComponents(_ *config.Config, _ overlay.Pointe
 func (m *countingManager) DrawHintsWithStyle(
 	_ []*renderhints.Hint,
 	_ renderhints.StyleMode,
+	_ renderrecursivegrid.VirtualPointerState,
 ) error {
 	m.hit()
 
