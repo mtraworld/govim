@@ -159,51 +159,17 @@ func hyprlandFocusedWindowBounds() (image.Rectangle, bool, error) {
 	return image.Rect(win.At[0], win.At[1], win.At[0]+win.Size[0], win.At[1]+win.Size[1]), true, nil
 }
 
-type swayGeomRect struct {
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Width  int `json:"width"`
-	Height int `json:"height"`
-}
-
-type swayGeomNode struct {
-	Focused       bool           `json:"focused"`
-	Rect          swayGeomRect   `json:"rect"`
-	Nodes         []swayGeomNode `json:"nodes"`
-	FloatingNodes []swayGeomNode `json:"floating_nodes"` //nolint:tagliatelle // sway wire format is snake_case.
-}
-
-func swayFindFocused(node *swayGeomNode) *swayGeomNode {
-	if node.Focused {
-		return node
-	}
-
-	for i := range node.Nodes {
-		if hit := swayFindFocused(&node.Nodes[i]); hit != nil {
-			return hit
-		}
-	}
-
-	for i := range node.FloatingNodes {
-		if hit := swayFindFocused(&node.FloatingNodes[i]); hit != nil {
-			return hit
-		}
-	}
-
-	return nil
-}
-
 // swayFocusedWindowBounds returns the focused node's rect from
 // `swaymsg -t get_tree`, already in global coordinates.
 func swayFocusedWindowBounds() (image.Rectangle, bool, error) {
-	var tree swayGeomNode
+	var tree compositorcli.SwayNode
 
 	err := compositorcli.Query(&tree, "swaymsg", "-t", "get_tree")
 	if err != nil {
 		return image.Rectangle{}, false, err
 	}
 
-	focused := swayFindFocused(&tree)
+	focused := tree.FocusedNode()
 	if focused == nil || focused.Rect.Width <= 0 || focused.Rect.Height <= 0 {
 		return image.Rectangle{}, false, nil
 	}
@@ -229,7 +195,7 @@ func niriFocusedWindowBounds() (image.Rectangle, bool, error) {
 		} `json:"layout"`
 	}
 
-	winErr := compositorcli.Query(&win, "niri", "msg", "-j", "focused-window")
+	winErr := compositorcli.NiriFocusedWindow(&win)
 	if winErr != nil {
 		return image.Rectangle{}, false, winErr
 	}

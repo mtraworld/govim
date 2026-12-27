@@ -52,7 +52,7 @@ type niriOutput struct {
 func (n *niriOriginSource) originFor(frame windowFrame) (image.Point, bool, error) {
 	var win niriWindow
 
-	winErr := compositorcli.Query(&win, "niri", "msg", "-j", "focused-window")
+	winErr := compositorcli.NiriFocusedWindow(&win)
 	if winErr != nil {
 		return image.Point{}, false, winErr
 	}

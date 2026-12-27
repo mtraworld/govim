@@ -5,6 +5,8 @@ package linux
 import (
 	"image"
 	"time"
+
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 )
 
 var globalWlrootsModifierDispatcher = newWlrootsModifierDispatcher(waylandModifierEvent)
@@ -73,6 +75,7 @@ func WaylandFocusedAppIdentity() (string, string, bool) {
 // overlay takes the keyboard and off after it gives it back.
 func KeepWaylandFocus(keep bool) {
 	wlrootsKeepFocus(keep)
+	compositorcli.SetOverlayHasKeyboard(keep)
 }
 
 // WaylandFocusedWindowGeometry returns the focused toplevel's global bounds in

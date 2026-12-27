@@ -27,46 +27,8 @@ func newSwayOriginSource(logger *zap.Logger) *swayOriginSource {
 
 func (s *swayOriginSource) start() {}
 
-type swayRect struct {
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Width  int `json:"width"`
-	Height int `json:"height"`
-}
-
-// swayNode mirrors the fields of `swaymsg -t get_tree` we use. rect is
-// absolute, window_rect is the content area relative to rect.
-type swayNode struct {
-	Focused       bool       `json:"focused"`
-	Rect          swayRect   `json:"rect"`
-	WindowRect    swayRect   `json:"window_rect"` //nolint:tagliatelle // sway wire format is snake_case.
-	Nodes         []swayNode `json:"nodes"`
-	FloatingNodes []swayNode `json:"floating_nodes"` //nolint:tagliatelle // sway wire format is snake_case.
-}
-
-// findFocused returns the focused node, if any.
-func findFocused(node *swayNode) *swayNode {
-	if node.Focused {
-		return node
-	}
-
-	for i := range node.Nodes {
-		if hit := findFocused(&node.Nodes[i]); hit != nil {
-			return hit
-		}
-	}
-
-	for i := range node.FloatingNodes {
-		if hit := findFocused(&node.FloatingNodes[i]); hit != nil {
-			return hit
-		}
-	}
-
-	return nil
-}
-
 func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, error) {
-	var tree swayNode
+	var tree compositorcli.SwayNode
 
 	err := compositorcli.Query(&tree, "swaymsg", "-t", "get_tree")
 	if err != nil {
@@ -81,11 +43,11 @@ func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 // swayComputeOrigin returns the focused node's content origin, rejecting a
 // size mismatch with the AT-SPI frame.
 func swayComputeOrigin(
-	tree *swayNode,
+	tree *compositorcli.SwayNode,
 	frameW, frameH int,
 	logger *zap.Logger,
 ) (image.Point, bool) {
-	focused := findFocused(tree)
+	focused := tree.FocusedNode()
 	if focused == nil {
 		return image.Point{}, false
 	}

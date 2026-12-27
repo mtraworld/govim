@@ -111,6 +111,8 @@ const (
 	cliUmbriel = "umbriel"
 
 	cliExitsWithAnError = "exit 1"
+
+	cmdFocusedWindow = "focused-window"
 )
 
 // fakeCompositorCLIs points PATH at a directory holding only the given
@@ -133,6 +135,22 @@ func fakeCompositorCLIs(t *testing.T, scripts map[string]string) {
 	}
 
 	t.Setenv("PATH", dir)
+}
+
+// fakeSubcommands is the body of a fake CLI that runs the command listed for its
+// argument arg, such as "$1", and exits non-zero for any other.
+func fakeSubcommands(arg string, commands map[string]string) string {
+	var script strings.Builder
+
+	script.WriteString(`case "` + arg + `" in` + "\n")
+
+	for name, command := range commands {
+		script.WriteString(name + ") " + command + " ;;\n")
+	}
+
+	script.WriteString("*) exit 1 ;;\nesac")
+
+	return script.String()
 }
 
 // boundsAnswer is one focused window answer.
@@ -236,13 +254,10 @@ func umbrielCLI(focusedWindow, windows string) map[string]string {
 		return echoJSON(body)
 	}
 
-	return map[string]string{cliUmbriel: strings.Join([]string{
-		`case "$1" in`,
-		"focused-window) " + answer(focusedWindow) + " ;;",
-		"windows) " + answer(windows) + " ;;",
-		"*) exit 1 ;;",
-		"esac",
-	}, "\n")}
+	return map[string]string{cliUmbriel: fakeSubcommands("$1", map[string]string{
+		cmdFocusedWindow: answer(focusedWindow),
+		"windows":        answer(windows),
+	})}
 }
 
 func TestUmbrielFocusedWindowBounds_Empty(t *testing.T) {
@@ -391,13 +406,10 @@ func niriCLI(focusedWindow, focusedOutput string) map[string]string {
 		return echoJSON(body)
 	}
 
-	return map[string]string{cliNiri: strings.Join([]string{
-		`case "$3" in`,
-		"focused-window) " + answer(focusedWindow) + " ;;",
-		"focused-output) " + answer(focusedOutput) + " ;;",
-		"*) exit 1 ;;",
-		"esac",
-	}, "\n")}
+	return map[string]string{cliNiri: fakeSubcommands("$3", map[string]string{
+		cmdFocusedWindow: answer(focusedWindow),
+		"focused-output": answer(focusedOutput),
+	})}
 }
 
 // TestNiriFocusedWindowBounds_Tiled is for niri before niri#4711, which sets
@@ -472,6 +484,70 @@ func TestNiriFocusedWindowBounds_Empty(t *testing.T) {
 				boundsAnswer{rect, found, err},
 				boundsAnswer{rect: testCase.wantRect, found: testCase.wantFound},
 				testCase.wantErr)
+		})
+	}
+}
+
+// niri and Sway report no focused window while any layer surface has the
+// keyboard. Under Neru's overlay the window that had focus is the answer. Under
+// a launcher nothing is.
+func TestWaylandFocusedWindowBounds_LayerHasKeyboard(t *testing.T) {
+	niri := func(active string) map[string]string {
+		return map[string]string{cliNiri: fakeSubcommands("$3", map[string]string{
+			cmdFocusedWindow: echoJSON(`null`),
+			"workspaces": echoJSON(`[{"is_focused":false,"active_window_id":4},` +
+				`{"is_focused":true,"active_window_id":` + active + `}]`),
+			"windows": echoJSON(`[{"id":4,"layout":{"window_size":[10,10],` +
+				`"tile_pos_in_workspace_view":[0,0]}},{"id":7,"layout":{"window_size":[946,942],` +
+				`"tile_pos_in_workspace_view":[958,52]}}]`),
+			"focused-output": echoJSON(`{"logical":{"x":100,"y":10}}`),
+		})}
+	}
+
+	sway := func(focus string) map[string]string {
+		return map[string]string{cliSwaymsg: echoJSON(`{"id":1,"focus":[2],"nodes":[{"id":2,` +
+			`"focus":` + focus + `,"nodes":[{"id":3,"pid":30,"rect":{"width":10,"height":10}}],` +
+			`"floating_nodes":[{"id":4,"pid":40,` +
+			`"rect":{"x":960,"y":20,"width":900,"height":1000}}]}]}`)}
+	}
+
+	cases := []struct {
+		name    string
+		socket  string
+		cli     string
+		scripts map[string]string
+		overlay bool
+		want    boundsAnswer
+	}{
+		{
+			"niri under the overlay", niriSocketEnv, cliNiri, niri("7"), true,
+			boundsAnswer{rect: image.Rect(1058, 62, 2004, 1004), found: true},
+		},
+		{"niri under a launcher", niriSocketEnv, cliNiri, niri("7"), false, boundsAnswer{}},
+		{"niri with no window", niriSocketEnv, cliNiri, niri("null"), true, boundsAnswer{}},
+		{
+			"sway under the overlay", swaySocketEnv, cliSwaymsg, sway("[4,3]"), true,
+			boundsAnswer{rect: image.Rect(960, 20, 1860, 1020), found: true},
+		},
+		{"sway under a launcher", swaySocketEnv, cliSwaymsg, sway("[4,3]"), false, boundsAnswer{}},
+		{"sway with no window", swaySocketEnv, cliSwaymsg, sway("[]"), true, boundsAnswer{}},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			for _, name := range []string{niriSocketEnv, swaySocketEnv} {
+				t.Setenv(name, "")
+			}
+
+			t.Setenv(testCase.socket, "/run/compositor.sock")
+			fakeCompositorCLIs(t, testCase.scripts)
+			compositorcli.SetOverlayHasKeyboard(testCase.overlay)
+			t.Cleanup(func() { compositorcli.SetOverlayHasKeyboard(false) })
+
+			rect, found, err := waylandFocusedWindowBounds(backendWaylandWlroots)
+
+			assertBoundsAnswer(
+				t, testCase.cli, boundsAnswer{rect, found, err}, testCase.want, false)
 		})
 	}
 }
