@@ -4,6 +4,7 @@ package atspi
 
 import (
 	"context"
+	"errors"
 	"hash/fnv"
 	"slices"
 	"strings"
@@ -872,13 +873,19 @@ func (c *Client) readFrames(ctx context.Context, conn *dbus.Conn, refs []accRef)
 	return frames
 }
 
-// frameBatch is how many windows are asked at once. An app answers one call at
-// a time, so a larger batch could run into atspiCallTimeout.
-const frameBatch = 64
+const (
+	// frameBatch is how many windows are asked at once. An app answers one call
+	// at a time, so a larger batch could run into atspiCallTimeout.
+	frameBatch = 64
 
-// readBatched sends one call per ref, frameBatch at a time, and hands them to
-// read in order. read waits for the reply. It stops after a batch the app was
-// too slow for.
+	// maxLateReplies is how many late replies in a row readBatched waits for
+	// before it gives up on the app.
+	maxLateReplies = 4
+)
+
+// readBatched sends one call per ref, frameBatch at a time, and hands each to
+// read, which takes the reply. One slow window can hold up its whole batch, so
+// the late ones are asked again, each with its own timeout.
 func readBatched(
 	ctx context.Context,
 	conn *dbus.Conn,
@@ -886,27 +893,66 @@ func readBatched(
 	send func(ctx context.Context, obj dbus.BusObject) *dbus.Call,
 	read func(ref accRef, call *dbus.Call),
 ) {
-	readBatch := func(batch []accRef) bool {
-		callCtx, cancel := context.WithTimeout(ctx, atspiCallTimeout)
-		defer cancel()
-
-		calls := make([]*dbus.Call, len(batch))
-		for index, ref := range batch {
-			calls[index] = send(callCtx, conn.Object(ref.Name, ref.Path))
-		}
-
-		for index, call := range calls {
-			read(batch[index], call)
-		}
-
-		return callCtx.Err() == nil
-	}
+	late := 0
 
 	for batch := range slices.Chunk(refs, frameBatch) {
-		if !readBatch(batch) {
-			return
+		for _, ref := range readBatch(ctx, conn, batch, send, read) {
+			callCtx, cancel := context.WithTimeout(ctx, atspiCallTimeout)
+			read(ref, send(callCtx, conn.Object(ref.Name, ref.Path)))
+
+			timedOut := callCtx.Err() != nil
+
+			cancel()
+
+			if !timedOut {
+				late = 0
+
+				continue
+			}
+
+			late++
+			if late == maxLateReplies {
+				return
+			}
 		}
 	}
+}
+
+// readBatch sends one call per ref at once, and returns the refs whose reply
+// was late.
+func readBatch(
+	ctx context.Context,
+	conn *dbus.Conn,
+	refs []accRef,
+	send func(ctx context.Context, obj dbus.BusObject) *dbus.Call,
+	read func(ref accRef, call *dbus.Call),
+) []accRef {
+	ctx, cancel := context.WithTimeout(ctx, atspiCallTimeout)
+	defer cancel()
+
+	calls := make([]*dbus.Call, len(refs))
+	for index, ref := range refs {
+		calls[index] = send(ctx, conn.Object(ref.Name, ref.Path))
+	}
+
+	var late []accRef
+
+	for index, call := range calls {
+		<-call.Done
+
+		if errors.Is(call.Err, context.DeadlineExceeded) {
+			late = append(late, refs[index])
+
+			continue
+		}
+
+		// read waits for the reply too.
+		call.Done <- call
+
+		read(refs[index], call)
+	}
+
+	return late
 }
 
 // mergeFrameScan folds per-app scans into frameCandidates in registry order.
