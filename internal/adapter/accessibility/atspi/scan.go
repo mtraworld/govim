@@ -151,7 +151,7 @@ func (c *Client) findActiveFrame(
 				if ok {
 					c.logFrameSelection(start, "focused-title-copy", len(apps), scanned)
 
-					return activeFrame{accRef: frame}, true
+					return frame, true
 				}
 			}
 
@@ -183,11 +183,12 @@ func (c *Client) findActiveFrame(
 		}
 
 		if len(matches) == 0 && haveFocusedTitle {
-			if frame, path, scanned, ok := c.findFocusedFrameByTitle(
-				ctx, conn, apps, names, focusedAppID, focusedTitle); ok {
+			frame, path, scanned, ok := c.findFocusedFrameByTitle(
+				ctx, conn, apps, names, focusedAppID, focusedTitle)
+			if ok || (frame.shared && !focusedActiveDisambiguates && !activeStateIdentifiesFocus) {
 				c.logFrameSelection(start, path, len(apps), scanned)
 
-				return activeFrame{accRef: frame}, true
+				return frame, true
 			}
 		}
 
@@ -255,9 +256,9 @@ func (c *Client) findFrameInOtherCopies(
 	apps []accRef,
 	read []int,
 	focusedAppID, focusedTitle string,
-) (accRef, int, bool) {
+) (activeFrame, int, bool) {
 	if c.titleScanMissed(focusedAppID, focusedTitle, apps) {
-		return accRef{}, 0, false
+		return activeFrame{}, 0, false
 	}
 
 	// An unrelated slow app must not fail the scan, so its error stays here.
@@ -444,7 +445,7 @@ func (c *Client) findFocusedFrameByTitle(
 	apps []accRef,
 	names []string,
 	focusedAppID, focusedTitle string,
-) (accRef, string, int, bool) {
+) (activeFrame, string, int, bool) {
 	if index, ok := c.rememberedTitleApp(focusedAppID, apps); ok {
 		frame, scanned, found, _ := c.findFrameByTitle(
 			ctx, conn, apps[index:index+1], names[index:index+1], focusedTitle)
@@ -454,7 +455,7 @@ func (c *Client) findFocusedFrameByTitle(
 	}
 
 	if c.titleScanMissed(focusedAppID, focusedTitle, apps) {
-		return accRef{}, "", 0, false
+		return activeFrame{}, "", 0, false
 	}
 
 	frame, scanned, found, none := c.findFrameByTitle(ctx, conn, apps, names, focusedTitle)
@@ -462,6 +463,10 @@ func (c *Client) findFocusedFrameByTitle(
 		c.rememberTitleMatch(focusedAppID, frame.Name)
 
 		return frame, "focused-title-only", scanned, true
+	}
+
+	if frame.shared {
+		return frame, "focused-title-shared", scanned, false
 	}
 
 	if none {
@@ -473,19 +478,20 @@ func (c *Client) findFocusedFrameByTitle(
 		zap.Int("frames_scanned", scanned),
 		zap.Bool("remembered", none))
 
-	return accRef{}, "", scanned, false
+	return activeFrame{}, "", scanned, false
 }
 
 // findFrameByTitle returns the single showing frame titled focusedTitle, and
-// frames read. found means one match. none means a clean scan with no match,
-// the only result worth caching.
+// frames read. found means one match. With several it returns the first as a
+// shared guess. none means a clean scan with no match, the only result worth
+// caching.
 func (c *Client) findFrameByTitle(
 	ctx context.Context,
 	conn *dbus.Conn,
 	apps []accRef,
 	names []string,
 	focusedTitle string,
-) (accRef, int, bool, bool) {
+) (activeFrame, int, bool, bool) {
 	// A private diagnostic tells a clean miss from a failure, which is passed on
 	// to the caller's.
 	diag := &atspiScanDiag{}
@@ -510,12 +516,16 @@ func (c *Client) findFrameByTitle(
 
 	cand := mergeFrameScan(scans)
 	if cand.focusedTitleCount == 1 {
-		return cand.focusedTitleFrame, scanned, true, false
+		return activeFrame{accRef: cand.focusedTitleFrame}, scanned, true, false
+	}
+
+	if cand.focusedTitleCount > 1 {
+		return activeFrame{accRef: cand.focusedTitleFrame, shared: true}, scanned, false, false
 	}
 
 	clean := failure == nil && ctx.Err() == nil
 
-	return accRef{}, scanned, false, cand.focusedTitleCount == 0 && clean
+	return activeFrame{}, scanned, false, clean
 }
 
 // rememberTitleMatch records that busName owned the window matching

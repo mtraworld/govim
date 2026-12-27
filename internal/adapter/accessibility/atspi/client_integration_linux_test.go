@@ -315,7 +315,7 @@ func TestClient_FindFrameByTitle(t *testing.T) {
 	editor, editorFrame := window("editor", "Notes - Text Editor", atspiStateShowing)
 	files, _ := window("files", "Home", atspiStateShowing)
 	hidden, _ := window("hidden", "Draft", atspiStateActive)
-	twinA, _ := window("twin_a", untitled, atspiStateShowing)
+	twinA, twinAFrame := window("twin_a", untitled, atspiStateShowing)
 	twinB, _ := window("twin_b", untitled, atspiStateShowing)
 
 	apps := []accRef{editor.ref, files.ref, hidden.ref, twinA.ref, twinB.ref}
@@ -329,19 +329,33 @@ func TestClient_FindFrameByTitle(t *testing.T) {
 		name      string
 		title     string
 		apps      []accRef
-		want      accRef
+		want      activeFrame
 		wantFound bool
 		wantNone  bool
 	}{
-		{"one window has the title", "Notes - Text Editor", apps, editorFrame.ref, true, false},
-		{"two windows share the title", untitled, apps, accRef{}, false, false},
-		{"the window with the title is not showing", "Draft", apps, accRef{}, false, true},
-		{"no window has the title", "Nothing has this title", apps, accRef{}, false, true},
+		{
+			"one window has the title",
+			"Notes - Text Editor",
+			apps,
+			activeFrame{accRef: editorFrame.ref},
+			true,
+			false,
+		},
+		{
+			"two windows share the title",
+			untitled,
+			apps,
+			activeFrame{accRef: twinAFrame.ref, shared: true},
+			false,
+			false,
+		},
+		{"the window with the title is not showing", "Draft", apps, activeFrame{}, false, true},
+		{"no window has the title", "Nothing has this title", apps, activeFrame{}, false, true},
 		{
 			"a read failed",
 			"Nothing has this title",
 			append(slices.Clone(apps), gone),
-			accRef{},
+			activeFrame{},
 			false,
 			false,
 		},
@@ -417,7 +431,7 @@ func TestClient_FindFocusedFrameByTitle(t *testing.T) {
 	for _, test := range tests {
 		got, path, _, ok := client.findFocusedFrameByTitle(
 			t.Context(), scanner, apps, names, appID, test.title)
-		if !ok || got != test.want || path != test.wantPath {
+		if !ok || got.accRef != test.want || path != test.wantPath {
 			t.Errorf("findFocusedFrameByTitle(%q) = %v via %q, ok %v, want %v via %q",
 				test.title, got, path, ok, test.want, test.wantPath)
 		}
@@ -802,6 +816,28 @@ func TestClient_PlacementForSameTitle(t *testing.T) {
 			}
 		})
 	}
+
+	// The app name matches no app_id, so the window is found by title alone.
+	t.Run("the app has another name", func(t *testing.T) {
+		fakeCompositorCLIs(t, niriCLI(fmt.Sprintf(`{"pid":%d,"layout":{"window_size":[10,10],`+
+			`"tile_pos_in_workspace_view":[70,50]}}`, secondPID), `{"logical":{"x":0,"y":0}}`))
+
+		client := New(zap.NewNop(), nil)
+		client.windowOrigin = newNiriOriginSource(nil)
+
+		got, ok := client.findActiveFrame(t.Context(), scanner, "org.example.Other", untitled)
+		if !ok {
+			t.Fatal("findActiveFrame() found no window")
+		}
+
+		win := &atspiWindow{ref: got.accRef, shared: got.shared, focusedTitle: untitled}
+
+		client.placementFor(t.Context(), scanner, win)
+
+		if win.ref != secondFrame || win.shared {
+			t.Errorf("window = %v, shared %v, want %v", win.ref, win.shared, secondFrame)
+		}
+	})
 
 	// Either copy can answer first, or both at once. Each way gives a window to
 	// check.
