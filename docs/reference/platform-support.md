@@ -232,11 +232,14 @@ These are boundaries, not gaps:
 
 - Wayland global hotkeys need the `input` group
   ([Linux setup](../guide/linux.md#setup-steps)).
-- On wlroots compositors other than Sway, Hyprland and niri, such as River,
-  Wayfire and labwc, the compositor does not report where the focused window
-  is. Hints in native apps are offset there, and `--capture-scope window`
-  covers the whole screen, see
+- On wlroots compositors other than Sway, Hyprland, niri and Umbriel, such as
+  River, Wayfire and labwc, the compositor does not report where the focused
+  window is. Hints in native apps are offset there, and
+  `--capture-scope window` covers the whole screen, see
   [wlroots compositors](../guide/linux-desktops.md#wlroots-compositors).
+- A Wayland compositor does not pass on the clicks it binds. Umbriel moves a
+  window on Super+click, so `left_click --modifier cmd` never reaches the app
+  there.
 - GNOME Wayland needs a shell extension for the focused window. X11 cannot do
   modifier passthrough. `neru services` needs systemd.
 - A source build with `CGO_ENABLED=0` cannot move the cursor, click, scroll,

@@ -20,8 +20,9 @@ import (
 //
 //   - WAYLAND_DISPLAY, DISPLAY: read to check there is something to connect
 //     to. They say nothing about which compositor runs.
-//   - SWAYSOCK, NIRI_SOCKET, HYPRLAND_INSTANCE_SIGNATURE: allowed by
-//     compositor_socket_test.go once the session is known to be wlroots.
+//   - SWAYSOCK, NIRI_SOCKET, HYPRLAND_INSTANCE_SIGNATURE, UMBRIEL_SOCKET:
+//     allowed by compositor_socket_test.go once the session is known to be
+//     wlroots.
 var compositorIdentityEnv = []string{
 	"XDG_CURRENT_DESKTOP",
 	"XDG_SESSION_TYPE",

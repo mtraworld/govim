@@ -14,7 +14,7 @@ names a compositor in the first row, or contains `wlroots`, as labwc's
 
 | Desktop                                                          | Backend           | Status                                                     |
 | ---------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
-| Sway, Hyprland, niri, River, Wayfire, labwc                      | `wayland-wlroots` | Supported                                                  |
+| Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc             | `wayland-wlroots` | Supported                                                  |
 | Other wlroots compositors (dwl, cage, SwayFX, scroll, ...)       | `wayland-wlroots` | [If it has the protocols](linux-desktops.md#wlroots-compositors) |
 | KDE Plasma (Wayland)                                             | `wayland-kde`     | [Supported](linux-desktops.md#kde-plasma-wayland)          |
 | COSMIC (Wayland)                                                 | `wayland-cosmic`  | [Supported](linux-desktops.md#cosmic-wayland)              |
@@ -211,9 +211,10 @@ exec dbus-update-activation-environment --systemd \
 exec systemctl --user start graphical-session.target
 ```
 
-Hyprland, niri and River use their own socket variable, such as
-`HYPRLAND_INSTANCE_SIGNATURE` or `NIRI_SOCKET`, in place of `SWAYSOCK`. If the
-service does not start, check `systemctl --user status neru.service` and
+Hyprland, niri, Umbriel and River use their own socket variable, such as
+`HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET` or `UMBRIEL_SOCKET`, in place of
+`SWAYSOCK`. If the service does not start, check
+`systemctl --user status neru.service` and
 `systemctl --user is-active graphical-session.target`. If the target stays
 inactive, run `neru launch` from your compositor's autostart instead.
 

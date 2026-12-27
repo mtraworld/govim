@@ -12,8 +12,8 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
-// Wayland focused window bounds, from the compositor. Hyprland, Sway and niri
-// answer through their CLIs
+// Wayland focused window bounds, from the compositor. Hyprland, Sway, niri
+// and Umbriel answer through their CLIs
 // ([github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli]), KWin
 // through the script [github.com/y3owk1n/neru/v2/internal/adapter/platform/kwin]
 // installs. No source or a failed CLI is an error, so callers can tell it
@@ -33,6 +33,7 @@ const (
 	focusedWindowSourceNiri
 	focusedWindowSourceSway
 	focusedWindowSourceHyprland
+	focusedWindowSourceUmbriel
 	focusedWindowSourceCosmic
 	focusedWindowSourceGNOME
 )
@@ -61,6 +62,8 @@ func waylandFocusedWindowSource(backend string) focusedWindowSource {
 		return focusedWindowSourceSway
 	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
 		return focusedWindowSourceHyprland
+	case os.Getenv("UMBRIEL_SOCKET") != "":
+		return focusedWindowSourceUmbriel
 	default:
 		return focusedWindowSourceNone
 	}
@@ -80,6 +83,8 @@ func waylandFocusedWindowBounds(backend string) (image.Rectangle, bool, error) {
 		return swayFocusedWindowBounds()
 	case focusedWindowSourceHyprland:
 		return hyprlandFocusedWindowBounds()
+	case focusedWindowSourceUmbriel:
+		return compositorcli.UmbrielFocusedWindow()
 	case focusedWindowSourceCosmic:
 		return wlrootsFocusedWindowGeometry()
 	case focusedWindowSourceGNOME:
