@@ -8,7 +8,7 @@ import (
 
 // baseContext provides common functionality for mode component contexts.
 type baseContext struct {
-	session.Pending
+	session.Selection
 
 	filterRoles            []string
 	filterTextContains     []string
@@ -16,7 +16,6 @@ type baseContext struct {
 	strategyOverride       string
 	captureScopeOverride   string
 	activeStrategy         string
-	activeCaptureScope     string
 	labelDirectionOverride string
 	splitWord              bool
 	targets                []modecmd.Target
@@ -24,14 +23,13 @@ type baseContext struct {
 
 // Reset resets the base context to its initial state.
 func (c *baseContext) Reset() {
-	c.Pending.Reset()
+	c.Selection.Reset()
 	c.filterRoles = nil
 	c.filterTextContains = nil
 	c.startWithSearch = false
 	c.strategyOverride = ""
 	c.captureScopeOverride = ""
 	c.activeStrategy = ""
-	c.activeCaptureScope = ""
 	c.labelDirectionOverride = ""
 	c.splitWord = false
 	c.targets = nil
@@ -82,17 +80,12 @@ func (c *baseContext) StrategyOverride() string {
 // chose the value.
 func (c *baseContext) SetActiveScan(strategy, captureScope string) {
 	c.activeStrategy = strategy
-	c.activeCaptureScope = captureScope
+	c.SetCaptureScope(captureScope)
 }
 
 // ActiveStrategy returns the strategy the session's scan ran with.
 func (c *baseContext) ActiveStrategy() string {
 	return c.activeStrategy
-}
-
-// ActiveCaptureScope returns the capture scope the session's scan ran with.
-func (c *baseContext) ActiveCaptureScope() string {
-	return c.activeCaptureScope
 }
 
 // SetCaptureScopeOverride stores the session capture scope override.

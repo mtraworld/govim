@@ -88,6 +88,8 @@ type winOverlay struct {
 	// lastHintOffset is the placement of the last accepted hint draw. Redraws
 	// replay it, since they have no way to report a refused placement.
 	lastHintOffset badge.HintOffset
+	// lastHintPointer is the virtual pointer drawn with lastHints.
+	lastHintPointer recursivegridcomponent.VirtualPointerState
 
 	// zoom is the recursive grid's last depth, which a depth change zooms
 	// from. Cleared by forgetTransition.
@@ -249,6 +251,7 @@ func (o *winOverlay) ClearCache() {
 	o.lastHints = nil
 	o.lastHintStyle = hintscomponent.StyleMode{}
 	o.lastHintOffset = badge.HintOnTarget
+	o.lastHintPointer = recursivegridcomponent.VirtualPointerState{}
 }
 
 func (o *winOverlay) Resize() {

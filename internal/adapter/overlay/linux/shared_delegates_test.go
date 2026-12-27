@@ -129,6 +129,7 @@ func movedDelegates() []movedDelegate {
 				},
 				hintscomponent.StyleMode{},
 				badge.HintOnTarget,
+				recursivegridcomponent.VirtualPointerState{},
 			)
 		}},
 		{"DrawMouseActionIndicator", func(o *sharedOverlay) {

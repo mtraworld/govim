@@ -12,6 +12,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/manager"
 	gridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/grid"
+	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
 	recursivegridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	domainGrid "github.com/y3owk1n/neru/v2/internal/domain/grid"
 )
@@ -332,4 +333,55 @@ func TestLinuxOverlayManager_ClearPointer(t *testing.T) {
 			surface.paintedStrings(),
 		)
 	}
+}
+
+// The hints pointer is painted with the labels, and again when hiding the
+// search badge repaints them.
+func TestLinuxOverlayManager_HintsPointer(t *testing.T) {
+	t.Parallel()
+
+	overlayManager, surface := recordingManager()
+	overlayManager.SetActiveScreen(image.Rect(1920, 0, 3840, 1080))
+
+	assertPainted := func(when string) {
+		t.Helper()
+
+		painted, found := surface.findText(gridPointerAppearance.Char)
+		if !found {
+			t.Fatalf("%s painted %v, want the pointer among them", when, surface.paintedStrings())
+		}
+
+		if painted.center != image.Pt(2040, 240) {
+			t.Errorf(
+				"%s put the pointer at %v, want it on the active monitor",
+				when,
+				painted.center,
+			)
+		}
+	}
+
+	err := overlayManager.DrawHintsWithStyle(
+		[]*hintscomponent.Hint{
+			hintscomponent.NewHint("aa", image.Pt(100, 100), image.Pt(20, 10), ""),
+		},
+		hintscomponent.StyleMode{},
+		gridPointerAt(image.Pt(120, 240)),
+	)
+	if err != nil {
+		t.Fatalf("DrawHintsWithStyle() error = %v", err)
+	}
+
+	assertPainted("the hints draw")
+
+	err = overlayManager.DrawHintSearchInput(
+		"sav", 1, hintscomponent.NewSearchInputFrame(image.Pt(10, 20), 300), searchStyle(false),
+	)
+	if err != nil {
+		t.Fatalf("DrawHintSearchInput() error = %v", err)
+	}
+
+	surface.forget()
+	overlayManager.HideHintSearchInput()
+
+	assertPainted("hiding the search badge")
 }

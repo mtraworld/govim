@@ -13,6 +13,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	gridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/grid"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	recursivegridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 )
 
@@ -37,7 +38,10 @@ func TestWinOverlay_HintsBold(t *testing.T) {
 	style := hintscomponent.BuildStyle(config.DefaultConfig().Hints, fixedTheme(false))
 	hint := hintscomponent.NewHint("AB", image.Pt(400, 300), image.Pt(40, 20), "")
 
-	overlay.DrawHints([]*hintscomponent.Hint{hint}, style, badge.HintOnTarget)
+	overlay.DrawHints(
+		[]*hintscomponent.Hint{hint}, style, badge.HintOnTarget,
+		recursivegridcomponent.VirtualPointerState{},
+	)
 
 	bold, found := window.boldOf("AB")
 	if !found {

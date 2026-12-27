@@ -143,7 +143,12 @@ func TestWinOverlayDrawRecursiveGrid_Cancel(t *testing.T) {
 
 	// Another mode's draw takes the surface, so the zoom must stop at once.
 	renderMu.Lock()
-	overlay.DrawHints(nil, hintscomponent.StyleMode{}, badge.HintOnTarget)
+	overlay.DrawHints(
+		nil,
+		hintscomponent.StyleMode{},
+		badge.HintOnTarget,
+		recursivegridcomponent.VirtualPointerState{},
+	)
 	renderMu.Unlock()
 
 	select {

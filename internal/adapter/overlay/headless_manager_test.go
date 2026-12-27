@@ -68,6 +68,7 @@ func (n *headlessManager) ConfigureComponents(
 func (n *headlessManager) DrawHintsWithStyle(
 	hs []*renderhints.Hint,
 	style renderhints.StyleMode,
+	pointer renderrecursivegrid.VirtualPointerState,
 ) error {
 	return nil
 }

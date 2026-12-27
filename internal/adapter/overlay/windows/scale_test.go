@@ -10,6 +10,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	hintscomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	recursivegridcomponent "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 )
 
@@ -24,7 +25,12 @@ func TestWinOverlay_HintsMonitorScale(t *testing.T) {
 		style := hintscomponent.BuildStyle(config.DefaultConfig().Hints, fixedTheme(false))
 		hint := hintscomponent.NewHint("AB", image.Pt(400, 300), image.Pt(40, 20), "")
 
-		overlay.DrawHints([]*hintscomponent.Hint{hint}, style, badge.HintOnTarget)
+		overlay.DrawHints(
+			[]*hintscomponent.Hint{hint},
+			style,
+			badge.HintOnTarget,
+			recursivegridcomponent.VirtualPointerState{},
+		)
 
 		if len(window.rects) == 0 {
 			t.Fatalf("DrawHints at scale %v painted no badge", windowScale)

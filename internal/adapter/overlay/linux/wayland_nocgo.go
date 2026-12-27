@@ -58,6 +58,7 @@ func (o *wlrootsOverlay) DrawHints(
 	[]*hintscomponent.Hint,
 	hintscomponent.StyleMode,
 	badge.HintOffset,
+	recursivegridcomponent.VirtualPointerState,
 ) {
 }
 

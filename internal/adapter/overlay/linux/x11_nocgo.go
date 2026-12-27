@@ -54,7 +54,12 @@ func (o *x11Overlay) ShowSubgrid(
 
 func (o *x11Overlay) SetGridPointer(recursivegridcomponent.VirtualPointerState) {}
 
-func (o *x11Overlay) DrawHints([]*hintscomponent.Hint, hintscomponent.StyleMode, badge.HintOffset) {
+func (o *x11Overlay) DrawHints(
+	[]*hintscomponent.Hint,
+	hintscomponent.StyleMode,
+	badge.HintOffset,
+	recursivegridcomponent.VirtualPointerState,
+) {
 }
 
 func (o *x11Overlay) DrawRecursiveGridWithSubKeyPreview(

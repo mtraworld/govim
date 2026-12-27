@@ -39,6 +39,8 @@ func (h *handlerState) refreshHintsForScreenChange(ctx context.Context) bool {
 		return false
 	}
 
+	h.hints.Context.ClearSelectionPoint()
+
 	filterRoles := h.hints.Context.FilterRoles()
 	filterTextContains := h.hints.Context.FilterTextContains()
 	strategyOverride := h.hints.Context.StrategyOverride()

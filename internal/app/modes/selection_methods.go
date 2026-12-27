@@ -7,7 +7,8 @@ import (
 )
 
 // selectionMethods holds the selection, cursor follow and capture scope
-// extensions that grid, recursive grid and bisect share. Each mode embeds one.
+// extensions that hints, grid, recursive grid and bisect share. Each mode
+// embeds one.
 type selectionMethods struct {
 	owner *handlerState
 	// session returns the open session, or nil when none is open.
@@ -110,6 +111,15 @@ func (s selectionMethods) ActiveCaptureScope() string {
 	}
 
 	return sel.CaptureScope()
+}
+
+// hintsSession returns hints mode's session state, or nil when none is open.
+func (h *handlerState) hintsSession() *session.Selection {
+	if h.hints == nil || h.hints.Context == nil {
+		return nil
+	}
+
+	return &h.hints.Context.Selection
 }
 
 // gridSession returns grid mode's session state, or nil when none is open.

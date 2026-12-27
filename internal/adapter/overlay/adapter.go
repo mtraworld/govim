@@ -562,8 +562,8 @@ func (a *Adapter) draw(frame ports.Frame, kind drawKind) error {
 		return a.drawBisect(drawn, kind)
 	case ports.MonitorSelectFrame:
 		return a.drawMonitorSelect(drawn)
-	case ports.ScrollFrame:
-		return a.drawScroll(kind)
+	case ports.ScrollFrame, ports.CustomFrame:
+		return a.drawEmpty(kind)
 	case ports.VimFrame:
 		return a.drawVim(drawn)
 	default:
@@ -589,7 +589,13 @@ func (a *Adapter) drawHints(frame ports.HintsFrame) error {
 		)
 	}
 
-	drawErr := a.manager.DrawHintsWithStyle(drawn, ResolvedStyle(a.styles).Hints)
+	style := ResolvedStyle(a.styles)
+
+	drawErr := a.manager.DrawHintsWithStyle(
+		drawn,
+		style.Hints,
+		gridSurfacePointer(frame.Pointer, style.VirtualPointer),
+	)
 	if drawErr != nil {
 		// Pass CodeNotSupported through so the caller can degrade.
 		if derrors.IsNotSupported(drawErr) {
@@ -822,9 +828,10 @@ func (a *Adapter) hideMonitorSelect() {
 	}
 }
 
-// drawScroll has no content to draw. On transition it clears the shared
-// surface so the previous mode's content doesn't linger.
-func (a *Adapter) drawScroll(kind drawKind) error {
+// drawEmpty is for the scroll and declared modes, which draw nothing. On
+// transition it clears the shared surface so the previous mode's content
+// doesn't linger.
+func (a *Adapter) drawEmpty(kind drawKind) error {
 	if kind == transitionDraw {
 		a.manager.Clear()
 		a.manager.ClearCache()

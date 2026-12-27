@@ -3,6 +3,7 @@
 package hints
 
 import (
+	"image"
 	"unsafe"
 
 	"go.uber.org/zap"
@@ -41,6 +42,15 @@ func (o *Overlay) DrawHints(_ []*Hint, _ StyleMode) error {
 		"hint drawing is handled by the overlay manager's native surface off darwin",
 	)
 }
+
+// ShowVirtualPointer is a non-darwin stub.
+func (o *Overlay) ShowVirtualPointer(_ image.Point, _ int, _ string) {}
+
+// HideVirtualPointer is a non-darwin stub.
+func (o *Overlay) HideVirtualPointer() {}
+
+// SetVirtualPointerConfig stores the virtual pointer UI config (non-darwin stub).
+func (o *Overlay) SetVirtualPointerConfig(_ config.VirtualPointerUI, _ string) {}
 
 // SetConfig updates the hints configuration (non-darwin stub).
 func (o *Overlay) SetConfig(cfg config.HintsConfig) {

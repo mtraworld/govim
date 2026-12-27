@@ -330,9 +330,18 @@ func (h *handlerState) handleHintsLabelKey(key, modifiers string) {
 	}
 
 	pendingAction := h.hints.Context.PendingAction()
+	if pendingAction == nil && h.holdsHintSelection() {
+		h.holdHintSelection(center)
+
+		return
+	}
+
 	pendingModifier := h.hints.Context.PendingModifier()
 	repeat := h.hints.Context.Repeat()
 	session := h.hintSessionActivation()
+
+	// The action runs on this hint, so an older selection ends.
+	h.hints.Context.ClearSelectionPoint()
 
 	h.moveCursorAndHandleAction(
 		center,

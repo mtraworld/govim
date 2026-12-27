@@ -7,12 +7,12 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
-	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
 // Mode, then each optional extension hints implements (extensions.go).
 var (
 	_ Mode                   = (*HintsMode)(nil)
+	_ selectionTracker       = (*HintsMode)(nil)
 	_ cursorFollowSelector   = (*HintsMode)(nil)
 	_ exitStepReporter       = (*HintsMode)(nil)
 	_ inputEditor            = (*HintsMode)(nil)
@@ -24,14 +24,23 @@ var (
 )
 
 // HintsMode implements the Mode interface for hints-based navigation.
+//
+// A session has a selection only while the cursor doesn't follow it. When it
+// follows, the cursor is the selection, so actions still aim at the cursor
+// after the user moves it.
 type HintsMode struct {
 	baseMode
+	selectionMethods
 }
 
 // NewHintsMode creates a new hints mode implementation.
 func NewHintsMode(handler *handlerState) *HintsMode {
 	return &HintsMode{
-		baseMode: newBaseMode(handler, "HintsMode"),
+		baseMode:       newBaseMode(handler, "HintsMode"),
+		owner:          handler,
+		session:        handler.hintsSession,
+		refreshPointer: handler.refreshHintsVirtualPointer,
+		afterFollow:    handler.refreshHintsVirtualPointer,
 	}
 }
 
@@ -67,10 +76,7 @@ func (m *HintsMode) RefreshForThemeChange() bool {
 	}
 
 	handler.redrawFrame(
-		ports.HintsFrame{
-			Screen: handler.screenBounds,
-			Hints:  hintCollection.All(),
-		},
+		handler.hintsFrame(hintCollection.All()),
 		"refresh hints after theme change",
 	)
 
@@ -105,26 +111,25 @@ func (m *HintsMode) Exit() {
 	m.handler.cleanupHintsMode()
 }
 
-// CursorFollowSelection reports whether the hint session moves the real cursor
-// onto the hints it selects.
-func (m *HintsMode) CursorFollowSelection() (bool, bool) {
-	modeContext, ok := m.cursorFollowContext()
-	if !ok {
-		return false, false
+// ApplyCursorFollowSelection sets or toggles the preference. Turning it on
+// moves the cursor to the selection, which then ends.
+func (m *HintsMode) ApplyCursorFollowSelection(desired *bool) (bool, bool) {
+	enabled, ok := m.selectionMethods.ApplyCursorFollowSelection(desired)
+	if enabled {
+		m.ClearSelectionPoint()
 	}
 
-	return modeContext.CursorFollowSelection(), true
+	return enabled, ok
 }
 
-// ApplyCursorFollowSelection sets or toggles the preference. It only affects
-// later selections, since hints has no virtual pointer or selection point.
-func (m *HintsMode) ApplyCursorFollowSelection(desired *bool) (bool, bool) {
-	modeContext, ok := m.cursorFollowContext()
-	if !ok {
-		return false, false
+// PlaceSelectionPoint moves the selection onto point, unless the cursor
+// follows it.
+func (m *HintsMode) PlaceSelectionPoint(point image.Point) {
+	if follows, ok := m.CursorFollowSelection(); !ok || follows {
+		return
 	}
 
-	return applyCursorFollow(modeContext, desired), true
+	m.selectionMethods.PlaceSelectionPoint(point)
 }
 
 // ExitSteps reports the --on-exit steps this hint session was activated with.
@@ -186,23 +191,4 @@ func (m *HintsMode) ActiveStrategy() string {
 	}
 
 	return m.handler.hints.Context.ActiveStrategy()
-}
-
-// ActiveCaptureScope reports the scope the open hint session scanned.
-func (m *HintsMode) ActiveCaptureScope() string {
-	if m.handler.hints == nil || m.handler.hints.Context == nil {
-		return ""
-	}
-
-	return m.handler.hints.Context.ActiveCaptureScope()
-}
-
-// cursorFollowContext is the hint session's preference carrier, or false when
-// there is no session.
-func (m *HintsMode) cursorFollowContext() (cursorFollowContext, bool) {
-	if m.handler.hints == nil || m.handler.hints.Context == nil {
-		return nil, false
-	}
-
-	return m.handler.hints.Context, true
 }

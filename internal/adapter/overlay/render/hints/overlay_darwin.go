@@ -15,6 +15,7 @@ import "C"
 import (
 	"image"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -87,8 +88,15 @@ type Overlay struct {
 	// placementRefusal warns once per refused placement.
 	placementRefusal overlayutil.WarnLatch
 
-	// configMu protects config from concurrent read/write.
-	configMu sync.RWMutex
+	// configMu protects config and the virtual pointer settings from
+	// concurrent read/write.
+	configMu            sync.RWMutex
+	virtualPointerCfg   config.VirtualPointerUI
+	virtualPointerColor string
+
+	// pointerShown is false when there is no pointer to hide, so most hint
+	// draws skip that native call.
+	pointerShown atomic.Bool
 
 	callbackManager *overlayutil.CallbackManager
 
@@ -267,6 +275,37 @@ func (o *Overlay) SetConfig(config config.HintsConfig) {
 	o.configMu.Unlock()
 
 	o.freeAllCaches()
+}
+
+// SetVirtualPointerConfig stores the virtual pointer UI config. color is the
+// text color hex, already resolved for the active theme.
+func (o *Overlay) SetVirtualPointerConfig(cfg config.VirtualPointerUI, color string) {
+	o.configMu.Lock()
+	o.virtualPointerCfg = cfg
+	o.virtualPointerColor = color
+	o.configMu.Unlock()
+}
+
+// ShowVirtualPointer renders the virtual pointer over the hints. A hints draw
+// keeps it, and Clear removes it.
+func (o *Overlay) ShowVirtualPointer(point image.Point, size int, fillColor string) {
+	o.configMu.RLock()
+	appearance := o.virtualPointerCfg
+	textColor := o.virtualPointerColor
+	o.configMu.RUnlock()
+
+	o.pointerShown.Store(true)
+
+	overlayutil.ShowCursorIndicator(
+		unsafe.Pointer(o.window), point, size, fillColor, appearance, textColor,
+	)
+}
+
+// HideVirtualPointer removes the virtual pointer from the hints.
+func (o *Overlay) HideVirtualPointer() {
+	if o.pointerShown.Swap(false) {
+		C.NeruHideCursorIndicator(o.window)
+	}
 }
 
 // Cleanup frees Go resources (callbackManager, styleCache, labels) but keeps

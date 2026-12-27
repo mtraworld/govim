@@ -286,9 +286,10 @@ type sharedOverlay struct {
 	// lastHints is the last painted hint set. Badge and hints share one Cairo
 	// target, so hiding the badge repaints the hints. Clearing a rectangle
 	// would cut into them. clear() and hide() drop it (`Adapter.ClearFrame`).
-	lastHints      []*hintscomponent.Hint
-	lastHintStyle  hintscomponent.StyleMode
-	lastHintOffset badge.HintOffset
+	lastHints       []*hintscomponent.Hint
+	lastHintStyle   hintscomponent.StyleMode
+	lastHintOffset  badge.HintOffset
+	lastHintPointer recursivegridcomponent.VirtualPointerState
 
 	// renderMu serializes rendering with the manager, and on Wayland with the
 	// keyboard poller. It belongs to the manager, which holds it across
@@ -499,12 +500,13 @@ func (o *sharedOverlay) DrawHints(
 	hintsSlice []*hintscomponent.Hint,
 	style hintscomponent.StyleMode,
 	offset badge.HintOffset,
+	pointer recursivegridcomponent.VirtualPointerState,
 ) {
 	if !o.drawable() {
 		return
 	}
 
-	o.drawHints(hintsSlice, style, offset)
+	o.drawHints(hintsSlice, style, offset, pointer)
 }
 
 func (o *sharedOverlay) DrawMouseActionIndicator(
@@ -648,17 +650,21 @@ func (o *sharedOverlay) paintSubgridContent(cell *domainGrid.Cell) {
 	o.paintGridPointer()
 }
 
-// paintGridPointer draws grid mode's pointer in the caller's pass, translated
-// onto the active monitor.
+// paintGridPointer draws grid mode's pointer in the caller's pass.
 func (o *sharedOverlay) paintGridPointer() {
-	if !o.gridPointer.Visible {
+	o.paintPointer(o.gridPointer)
+}
+
+// paintPointer draws pointer in the caller's pass, translated onto the active
+// monitor.
+func (o *sharedOverlay) paintPointer(pointer recursivegridcomponent.VirtualPointerState) {
+	if !pointer.Visible {
 		return
 	}
 
-	placed := o.gridPointer
-	placed.Position = placed.Position.Add(o.originOffset)
+	pointer.Position = pointer.Position.Add(o.originOffset)
 
-	o.drawVirtualPointer(placed)
+	o.drawVirtualPointer(pointer)
 }
 
 func (o *sharedOverlay) drawGrid(grid *domainGrid.Grid, input string, style gridcomponent.Style) {
@@ -821,9 +827,10 @@ func (o *sharedOverlay) drawHints(
 	hintsSlice []*hintscomponent.Hint,
 	style hintscomponent.StyleMode,
 	offset badge.HintOffset,
+	pointer recursivegridcomponent.VirtualPointerState,
 ) {
 	o.cancelAnimation()
-	o.repaintHints(hintsSlice, style, offset)
+	o.repaintHints(hintsSlice, style, offset, pointer)
 }
 
 // repaintHints is drawHints without the cancel, for hiding the search badge
@@ -832,6 +839,7 @@ func (o *sharedOverlay) repaintHints(
 	hintsSlice []*hintscomponent.Hint,
 	style hintscomponent.StyleMode,
 	offset badge.HintOffset,
+	pointer recursivegridcomponent.VirtualPointerState,
 ) {
 	o.srf.ensureBuffers()
 	o.zoom.Forget()
@@ -846,6 +854,7 @@ func (o *sharedOverlay) repaintHints(
 	o.lastHints = hintsSlice
 	o.lastHintStyle = style
 	o.lastHintOffset = offset
+	o.lastHintPointer = pointer
 
 	fontSize := float64(max(style.FontSize(), 1))
 	scale := o.srf.surfaceScale()
@@ -884,6 +893,8 @@ func (o *sharedOverlay) repaintHints(
 			true,
 		)
 	}
+
+	o.paintPointer(pointer)
 
 	o.srf.surfaceFlush()
 }
@@ -925,7 +936,7 @@ func (o *sharedOverlay) drawHintSearchInput(
 // repaints them (see lastHints). Otherwise it erases the rectangle.
 func (o *sharedOverlay) hideHintSearchInput(painted image.Rectangle) {
 	if len(o.lastHints) > 0 {
-		o.repaintHints(o.lastHints, o.lastHintStyle, o.lastHintOffset)
+		o.repaintHints(o.lastHints, o.lastHintStyle, o.lastHintOffset, o.lastHintPointer)
 
 		return
 	}

@@ -243,6 +243,7 @@ func TestSharedOverlay_HintsBoundaryRadius(t *testing.T) {
 				},
 				hintscomponent.BuildStyle(cfg.Hints, nil),
 				badge.HintOnTarget,
+				recursivegridcomponent.VirtualPointerState{},
 			)
 
 			if len(surface.rects) != 1 {

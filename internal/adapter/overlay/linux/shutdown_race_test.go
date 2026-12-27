@@ -71,7 +71,11 @@ func cancelingCalls() []cancelingCall {
 		{
 			name: "DrawHintsWithStyle",
 			call: func(mgr *Manager) {
-				_ = mgr.DrawHintsWithStyle(nil, hints.StyleMode{})
+				_ = mgr.DrawHintsWithStyle(
+					nil,
+					hints.StyleMode{},
+					recursivegrid.VirtualPointerState{},
+				)
 			},
 		},
 		{

@@ -117,6 +117,7 @@ type screenManager struct {
 	hideUnmatched     bool
 	subgridCell       *domainGrid.Cell
 	subgridPointer    renderrecursivegrid.VirtualPointerState
+	hintPointer       renderrecursivegrid.VirtualPointerState
 	subgridOpens      int
 
 	recursiveGrid      recursiveGridDraw
@@ -164,8 +165,10 @@ func (m *screenManager) Mode() overlay.Mode { return m.mode }
 func (m *screenManager) DrawHintsWithStyle(
 	drawn []*renderhints.Hint,
 	_ renderhints.StyleMode,
+	pointer renderrecursivegrid.VirtualPointerState,
 ) error {
 	m.drawn = drawn
+	m.hintPointer = pointer
 
 	return nil
 }
@@ -676,6 +679,33 @@ func TestAdapterShowGridSubgrid_WithPointer(t *testing.T) {
 	if manager.pointer.mode != "" {
 		t.Errorf("the open also made a pointer call of its own (%+v); one call paints both",
 			manager.pointer)
+	}
+}
+
+func TestAdapterRedrawFrame_HintsPointer(t *testing.T) {
+	t.Parallel()
+
+	manager := newScreenManager()
+	adapter := overlay.NewAdapter(manager, pointerStyles{}, zap.NewNop())
+
+	frame := hintsFrame(t, image.Rect(0, 0, 1920, 1080), "ab", image.Pt(100, 200))
+	frame.Pointer = ports.GridPointer{Visible: true, Position: image.Pt(120, 240)}
+
+	err := adapter.RedrawFrame(context.Background(), frame)
+	if err != nil {
+		t.Fatalf("RedrawFrame() error = %v", err)
+	}
+
+	want := renderrecursivegrid.VirtualPointerState{
+		Visible:   true,
+		Position:  image.Pt(120, 240),
+		Size:      pointerSize,
+		FillColor: pointerFill,
+		Char:      pointerChar,
+		FontName:  pointerFontFamily,
+	}
+	if manager.hintPointer != want {
+		t.Errorf("hints drawn with pointer %+v, want %+v", manager.hintPointer, want)
 	}
 }
 
@@ -1212,31 +1242,46 @@ func TestAdapterClearFrame_MonitorPanels(t *testing.T) {
 }
 
 // The window still comes up because Linux paints the mode indicators on it.
-func TestAdapterShowFrame_ScrollNoDraw(t *testing.T) {
+func TestAdapterShowFrame_NoDraw(t *testing.T) {
 	t.Parallel()
 
-	manager := newScreenManager()
-	adapter := overlay.NewAdapter(manager, testStyles{}, zap.NewNop())
-
-	showErr := adapter.ShowFrame(context.Background(), ports.ScrollFrame{})
-	if showErr != nil {
-		t.Fatalf("ShowFrame() error = %v", showErr)
+	tests := []struct {
+		name  string
+		frame ports.Frame
+		want  overlay.Mode
+	}{
+		{"scroll", ports.ScrollFrame{}, overlay.ModeScroll},
+		{"declared mode", ports.CustomFrame{Name: "window"}, "window"},
 	}
 
-	if manager.mode != overlay.ModeScroll {
-		t.Errorf("overlay mode = %q, want %q", manager.mode, overlay.ModeScroll)
-	}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
 
-	if manager.cleared != 1 {
-		t.Errorf("surface cleared %d times, want 1", manager.cleared)
-	}
+			manager := newScreenManager()
+			adapter := overlay.NewAdapter(manager, testStyles{}, zap.NewNop())
 
-	if !manager.visible {
-		t.Error("the overlay the mode indicator is painted on was left hidden")
-	}
+			showErr := adapter.ShowFrame(context.Background(), testCase.frame)
+			if showErr != nil {
+				t.Fatalf("ShowFrame() error = %v", showErr)
+			}
 
-	if manager.gridDraws != 0 || len(manager.drawn) != 0 {
-		t.Error("scroll drew content of its own on the shared surface")
+			if manager.mode != testCase.want {
+				t.Errorf("overlay mode = %q, want %q", manager.mode, testCase.want)
+			}
+
+			if manager.cleared != 1 {
+				t.Errorf("surface cleared %d times, want 1", manager.cleared)
+			}
+
+			if !manager.visible {
+				t.Error("the overlay the mode indicator is painted on was left hidden")
+			}
+
+			if manager.gridDraws != 0 || len(manager.drawn) != 0 {
+				t.Error("the frame drew content of its own on the shared surface")
+			}
+		})
 	}
 }
 

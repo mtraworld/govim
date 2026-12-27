@@ -38,6 +38,10 @@ type HintsFrame struct {
 	// Hints are the labels to draw, already narrowed to what the user should
 	// see.
 	Hints []*hint.Interface
+
+	// Pointer is the stand-in for the cursor, in screen-local space, drawn in
+	// the same pass as the labels.
+	Pointer GridPointer
 }
 
 // Mode returns the mode a hints frame draws.

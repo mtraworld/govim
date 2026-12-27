@@ -178,10 +178,14 @@ func (h *handlerState) runSelectionSteps(point image.Point, source string, steps
 }
 
 // newSelectionPlan moves the cursor to the selected hint, publishes the
-// selection, and captures the plan.
+// selection, and captures the plan. The cursor moves even when it doesn't
+// follow the selection, since a step may use it. An older selection ends.
 //
 // Caller must hold h.mu.
 func (h *handlerState) newSelectionPlan(point image.Point, actionName string) selectWithPlan {
+	h.hints.Context.ClearSelectionPoint()
+	h.refreshHintsVirtualPointer()
+
 	moveErr := h.actionService.MoveCursorToPoint(h.ctx, point)
 	if moveErr != nil {
 		h.logger.Error("Failed to move cursor", zap.Error(moveErr))

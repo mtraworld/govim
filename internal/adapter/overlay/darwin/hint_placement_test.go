@@ -11,6 +11,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/darwin"
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/manager"
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
@@ -39,7 +40,11 @@ func TestManager_UnknownPlacement(t *testing.T) {
 
 	drawn := []*hints.Hint{hints.NewHint("AA", image.Pt(100, 100), image.Pt(20, 20), "")}
 
-	drawErr := mgr.DrawHintsWithStyle(drawn, hints.BuildStyle(cfg.Hints, nil))
+	drawErr := mgr.DrawHintsWithStyle(
+		drawn,
+		hints.BuildStyle(cfg.Hints, nil),
+		recursivegrid.VirtualPointerState{},
+	)
 	if !derrors.IsNotSupported(drawErr) {
 		t.Errorf(
 			"DrawHintsWithStyle with an unrecognized placement = %v (code %q), "+
@@ -51,7 +56,11 @@ func TestManager_UnknownPlacement(t *testing.T) {
 	// A declared placement still draws without an error.
 	cfg.Hints.UI.Placement = config.HintPlacementDefault
 
-	drawnErr := mgr.DrawHintsWithStyle(drawn, hints.BuildStyle(cfg.Hints, nil))
+	drawnErr := mgr.DrawHintsWithStyle(
+		drawn,
+		hints.BuildStyle(cfg.Hints, nil),
+		recursivegrid.VirtualPointerState{},
+	)
 	if drawnErr != nil {
 		t.Errorf("DrawHintsWithStyle(%q) = %v, want nil", config.HintPlacementDefault, drawnErr)
 	}
