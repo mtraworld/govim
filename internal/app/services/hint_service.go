@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -462,20 +463,53 @@ func (s *HintService) generateHintsVision(
 		zap.Duration("duration", time.Since(visionStart)),
 		zap.Int("count", len(windowElements)))
 
-	// Filter vision elements by role.
-	for _, element := range windowElements {
-		if len(filter.Roles) == 0 {
-			allElements = append(allElements, element)
+	terms := textTerms(filter)
 
+	// Filter vision elements by role and text.
+	for _, element := range windowElements {
+		if len(filter.Roles) > 0 && !slices.Contains(filter.Roles, element.Role()) {
 			continue
 		}
 
-		if slices.Contains(filter.Roles, element.Role()) {
-			allElements = append(allElements, element)
+		if len(terms) > 0 && !hasTextTerm(element, terms) {
+			continue
 		}
+
+		allElements = append(allElements, element)
 	}
 
 	return allElements, nil
+}
+
+// textTerms returns filter's text terms in lower case, without empty ones.
+func textTerms(filter ports.ElementFilter) []string {
+	var terms []string
+
+	for _, term := range append([]string{filter.TitleContains}, filter.TextContainsList...) {
+		if term != "" {
+			terms = append(terms, strings.ToLower(term))
+		}
+	}
+
+	return terms
+}
+
+// hasTextTerm reports whether elem's text contains any of terms. It matches as
+// the accessibility adapter does, which never sees captured elements.
+func hasTextTerm(elem *element.Element, terms []string) bool {
+	texts := []string{elem.Title(), elem.Description(), elem.Value(), elem.SearchText()}
+
+	for _, text := range texts {
+		lowered := strings.ToLower(text)
+
+		for _, term := range terms {
+			if strings.Contains(lowered, term) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // supplementaryElements collects the include_* system surfaces (menubar, dock,
@@ -524,6 +558,15 @@ func (s *HintService) generateHintsFromPixels(
 	if s.vision == nil {
 		s.logger.Warn("Capture strategy selected but vision port is unavailable",
 			zap.String("strategy", strategy))
+
+		return allElements, nil
+	}
+
+	// These elements have no text, so none could match.
+	if terms := textTerms(filter); len(terms) > 0 {
+		s.logger.Warn("Strategy reads no text, so a text filter matches nothing in the window",
+			zap.String("strategy", strategy),
+			zap.Int("term_count", len(terms)))
 
 		return allElements, nil
 	}

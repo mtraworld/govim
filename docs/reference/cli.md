@@ -259,7 +259,7 @@ It takes the `hints` flags that decide which elements it collects, and
 | Flag                | Type                | Default                 | Description |
 | ------------------- | ------------------- | ----------------------- | ----------- |
 | `--role`            | string, repeatable  | none                    | Only these roles. |
-| `--text`            | string, repeatable  | none                    | Only elements whose text contains one of these. |
+| `--text`            | string, repeatable  | none                    | Only elements whose text contains one of these. `contour` and `segment` read no text, so nothing in the window matches. |
 | `--strategy`        | string              | `hints.strategy`        | How to find elements. |
 | `--capture-scope`   | string              | `hints.capture_scope`   | Region `vision`, `contour` and `segment` scan. |
 | `--split-word`      | bool                | `false`                 | One element per word of detected text. Needs `vision`. |
@@ -449,7 +449,7 @@ Only hint these roles, comma-separated, such as button,link (see 'neru roles'). 
 
 Takes a value, and can be repeated. Modes: `hints`.
 
-Only hint elements whose text contains one of these, comma-separated and case-insensitive. Repeat to add more.
+Only hint elements whose text contains one of these, comma-separated and case-insensitive. Repeat to add more. The contour and segment strategies read no text, so nothing in the window matches there.
 
 #### `--strategy`
 

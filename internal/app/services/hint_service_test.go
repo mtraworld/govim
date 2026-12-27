@@ -1261,3 +1261,94 @@ func TestHintService_SegmentTargets(t *testing.T) {
 		t.Errorf("detector got targets %q, want %q", got, domain.SegmentTargetsControls)
 	}
 }
+
+// --text narrows captured elements too, not only the accessibility tree's.
+func TestHintService_TextFilterCaptured(t *testing.T) {
+	const saveAs = "Save As"
+
+	texts := []string{saveAs, "Cancel", "autosave"}
+
+	detected := make([]*element.Element, 0, len(texts))
+
+	for index, text := range texts {
+		captured, err := element.NewElement(
+			element.ID(text),
+			image.Rect(10, 40*index, 60, 40*index+20),
+			nativeButtonRole,
+			element.WithTitle(text),
+		)
+		if err != nil {
+			t.Fatalf("NewElement() failed: %v", err)
+		}
+
+		detected = append(detected, captured)
+	}
+
+	// Contour and segment elements carry no text.
+	noText := []*element.Element{mustNewElement("shape", image.Rect(10, 10, 60, 30))}
+
+	tests := []struct {
+		name     string
+		strategy string
+		detected []*element.Element
+		terms    []string
+		want     []string
+	}{
+		{"vision, no filter", domain.StrategyVision, detected, nil, texts},
+		{
+			"vision, ignores case",
+			domain.StrategyVision, detected,
+			[]string{"SAVE"},
+			[]string{saveAs, "autosave"},
+		},
+		{
+			"vision, any term",
+			domain.StrategyVision, detected,
+			[]string{"as", "cancel"},
+			[]string{saveAs, "Cancel"},
+		},
+		{"vision, no match", domain.StrategyVision, detected, []string{"print"}, nil},
+		{"contour, no filter", domain.StrategyContour, noText, nil, []string{""}},
+		{"contour", domain.StrategyContour, noText, []string{"save"}, nil},
+		{"segment", domain.StrategySegment, noText, []string{"save"}, nil},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			generator, _ := hint.NewAlphabetGenerator("asdf", hint.LabelDirectionNormal)
+			service := services.NewHintService(
+				&mocks.MockAccessibilityPort{},
+				&mocks.MockOverlayPort{},
+				&mocks.MockSystemPort{
+					FocusedWindowBoundsFunc: func(context.Context) (image.Rectangle, bool, error) {
+						return image.Rect(0, 0, 800, 600), true, nil
+					},
+				},
+				generator,
+				config.HintsConfig{},
+				zap.NewNop(),
+				&mockVisionPort{detectedElements: test.detected},
+			)
+
+			hints, err := service.GenerateHints(
+				context.Background(), nil, test.terms, "com.example.app",
+				test.strategy, "", "", false,
+			)
+			if err != nil {
+				t.Fatalf("GenerateHints() failed: %v", err)
+			}
+
+			var got []string
+			for _, labeled := range hints {
+				got = append(got, labeled.Element().Title())
+			}
+
+			slices.Sort(got)
+			slices.Sort(test.want)
+
+			if !slices.Equal(got, test.want) {
+				t.Errorf("hinted %q, want %q", got, test.want)
+			}
+		})
+	}
+}
