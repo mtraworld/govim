@@ -13,7 +13,7 @@ Neru picks one backend at startup from `XDG_CURRENT_DESKTOP`,
 | Backend           | Detected when                                                                                  |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
 | `x11`             | `DISPLAY` set, no `WAYLAND_DISPLAY`                                                            |
-| `wayland-wlroots` | Sway, Hyprland, niri, River, Wayfire, labwc, a `:wlroots` tag, or unset `XDG_CURRENT_DESKTOP` |
+| `wayland-wlroots` | Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, a `:wlroots` tag, or unset `XDG_CURRENT_DESKTOP` |
 | `wayland-kde`     | `XDG_CURRENT_DESKTOP` contains `KDE`                                                           |
 | `wayland-cosmic`  | `XDG_CURRENT_DESKTOP` contains `COSMIC`                                                        |
 | `wayland-gnome`   | `XDG_CURRENT_DESKTOP` contains `GNOME`                                                         |
@@ -436,6 +436,7 @@ both, measured on niri.
 | niri       | `niri msg -j focused-window` / `focused-output`              | The origin is the tile position plus `window_offset_in_tile`, the border. On niri 26.04 and earlier, **tiled** windows expose no on-screen position ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints are misaligned there. Releases after 26.04 report them ([niri#4711](https://github.com/niri-wm/niri/pull/4711)). |
 | Sway       | `swaymsg -t get_tree`                                        | none                                                                                                                       |
 | Hyprland   | `hyprctl -j activewindow`                                    | none                                                                                                                       |
+| Umbriel    | `umbriel focused-window --json`                              | Exits 1 when nothing has focus, so Neru then asks `umbriel windows --json` to tell that from a failure. |
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
 | Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so hints stay window-relative. |
 

@@ -52,6 +52,7 @@ const (
 	niriSocketEnv        = "NIRI_SOCKET"
 	swaySocketEnv        = "SWAYSOCK"
 	hyprlandSignatureEnv = "HYPRLAND_INSTANCE_SIGNATURE"
+	umbrielSocketEnv     = "UMBRIEL_SOCKET"
 )
 
 func TestNewWindowOriginSourceBackend(t *testing.T) {
@@ -94,6 +95,12 @@ func TestNewWindowOriginSourceBackend(t *testing.T) {
 			"*atspi.hyprlandOriginSource",
 		},
 		{
+			"wlroots picks Umbriel by its socket",
+			platform.BackendWaylandWlroots,
+			map[string]string{umbrielSocketEnv: "/run/umbriel.sock"},
+			"*atspi.umbrielOriginSource",
+		},
+		{
 			"a wlroots compositor with no IPC source reports no origin",
 			platform.BackendWaylandWlroots,
 			nil,
@@ -117,7 +124,9 @@ func TestNewWindowOriginSourceBackend(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			for _, name := range []string{niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv} {
+			for _, name := range []string{
+				niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv, umbrielSocketEnv,
+			} {
 				t.Setenv(name, testCase.sockets[name])
 			}
 
@@ -170,6 +179,7 @@ const (
 	cliHyprctl = "hyprctl"
 	cliSwaymsg = "swaymsg"
 	cliNiri    = "niri"
+	cliUmbriel = "umbriel"
 
 	cliExitsWithAnError = "exit 1"
 )
@@ -232,6 +242,24 @@ func TestWindowOriginSource_FailedQuery(t *testing.T) {
 			source:    func(l *zap.Logger) windowOriginSource { return newNiriOriginSource(l) },
 			scripts:   map[string]string{cliNiri: "echo 'not json'"},
 			wantNamed: cliNiri,
+		},
+		{
+			name:      "umbriel reports the focused window's position",
+			source:    func(l *zap.Logger) windowOriginSource { return newUmbrielOriginSource(l) },
+			scripts:   map[string]string{cliUmbriel: echoJSON(`{"x":958,"y":52,"w":946,"h":942}`)},
+			wantPoint: image.Pt(958, 52),
+			wantOK:    true,
+		},
+		{
+			name:    "an umbriel window of another size is not the walked one",
+			source:  func(l *zap.Logger) windowOriginSource { return newUmbrielOriginSource(l) },
+			scripts: map[string]string{cliUmbriel: echoJSON(`{"x":958,"y":52,"w":400,"h":300}`)},
+		},
+		{
+			name:      "an umbriel that could not reach the compositor is a failure",
+			source:    func(l *zap.Logger) windowOriginSource { return newUmbrielOriginSource(l) },
+			scripts:   map[string]string{cliUmbriel: cliExitsWithAnError},
+			wantNamed: cliUmbriel,
 		},
 		{
 			// On X11 AT-SPI already reports screen coordinates, so no origin

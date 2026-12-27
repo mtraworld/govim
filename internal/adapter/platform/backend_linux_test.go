@@ -103,6 +103,19 @@ func TestDetectLinuxBackendFromEnv(t *testing.T) {
 			want:           BackendWaylandWlroots,
 		},
 		{
+			name:           "wayland umbriel desktop",
+			currentDesktop: "umbriel",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
+			// Umbriel puts UMBRIEL_DESKTOP_ID before its own name.
+			name:           "wayland umbriel desktop under a session id",
+			currentDesktop: "sample:umbriel",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
 			name:           "wayland desktop tagged wlroots without a known name",
 			currentDesktop: "someshell:wlroots",
 			waylandDisplay: waylandDisplay,

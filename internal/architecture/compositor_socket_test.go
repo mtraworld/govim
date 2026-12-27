@@ -12,6 +12,7 @@ var compositorSocketEnv = []string{
 	"HYPRLAND_INSTANCE_SIGNATURE",
 	"NIRI_SOCKET",
 	"SWAYSOCK",
+	"UMBRIEL_SOCKET",
 }
 
 // compositorSocketReaders maps each file allowed to read these variables to

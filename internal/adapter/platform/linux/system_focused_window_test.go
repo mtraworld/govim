@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
@@ -18,6 +20,7 @@ const (
 	niriSocketEnv        = "NIRI_SOCKET"
 	swaySocketEnv        = "SWAYSOCK"
 	hyprlandSignatureEnv = "HYPRLAND_INSTANCE_SIGNATURE"
+	umbrielSocketEnv     = "UMBRIEL_SOCKET"
 	staleSwaySocket      = "/run/sway.sock"
 )
 
@@ -54,6 +57,12 @@ func TestWaylandFocusedWindowSource(t *testing.T) {
 			focusedWindowSourceHyprland,
 		},
 		{
+			"wlroots picks Umbriel by its socket",
+			backendWaylandWlroots,
+			map[string]string{umbrielSocketEnv: "/run/umbriel.sock"},
+			focusedWindowSourceUmbriel,
+		},
+		{
 			"cosmic asks its toplevel protocol and ignores a stale wlroots socket",
 			backendWaylandCOSMIC,
 			map[string]string{niriSocketEnv: "/run/niri.sock"},
@@ -75,7 +84,9 @@ func TestWaylandFocusedWindowSource(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			for _, name := range []string{niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv} {
+			for _, name := range []string{
+				niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv, umbrielSocketEnv,
+			} {
 				t.Setenv(name, testCase.sockets[name])
 			}
 
@@ -97,6 +108,7 @@ const (
 	cliHyprctl = "hyprctl"
 	cliSwaymsg = "swaymsg"
 	cliNiri    = "niri"
+	cliUmbriel = "umbriel"
 
 	cliExitsWithAnError = "exit 1"
 )
@@ -210,6 +222,99 @@ func TestHyprlandFocusedWindowBounds_Empty(t *testing.T) {
 				boundsAnswer{rect: testCase.wantRect, found: testCase.wantFound},
 				testCase.wantErr)
 		})
+	}
+}
+
+// umbrielCLI is a fake `umbriel <what> --json`. An empty body exits non-zero,
+// which is also how focused-window says nothing has focus.
+func umbrielCLI(focusedWindow, windows string) map[string]string {
+	answer := func(body string) string {
+		if body == "" {
+			return cliExitsWithAnError
+		}
+
+		return echoJSON(body)
+	}
+
+	return map[string]string{cliUmbriel: strings.Join([]string{
+		`case "$1" in`,
+		"focused-window) " + answer(focusedWindow) + " ;;",
+		"windows) " + answer(windows) + " ;;",
+		"*) exit 1 ;;",
+		"esac",
+	}, "\n")}
+}
+
+func TestUmbrielFocusedWindowBounds_Empty(t *testing.T) {
+	cases := []struct {
+		name      string
+		scripts   map[string]string
+		wantRect  image.Rectangle
+		wantFound bool
+		wantErr   bool
+	}{
+		{
+			name:      "a focused window is reported",
+			scripts:   umbrielCLI(`{"x":958,"y":52,"w":946,"h":942}`, ""),
+			wantRect:  image.Rect(958, 52, 1904, 994),
+			wantFound: true,
+		},
+		{
+			name:    "nothing focused is an answer, not a failure",
+			scripts: umbrielCLI("", `[]`),
+		},
+		{
+			name:    "umbriel is not installed",
+			wantErr: true,
+		},
+		{
+			name:    "umbriel answered with something undecodable",
+			scripts: umbrielCLI("not json", `[]`),
+			wantErr: true,
+		},
+		{
+			name:    "umbriel could not reach the compositor",
+			scripts: umbrielCLI("", ""),
+			wantErr: true,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(umbrielSocketEnv, "/run/umbriel.sock")
+
+			for _, name := range []string{niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv} {
+				t.Setenv(name, "")
+			}
+
+			fakeCompositorCLIs(t, testCase.scripts)
+
+			rect, found, err := waylandFocusedWindowBounds(backendWaylandWlroots)
+
+			assertBoundsAnswer(t, cliUmbriel,
+				boundsAnswer{rect, found, err},
+				boundsAnswer{rect: testCase.wantRect, found: testCase.wantFound},
+				testCase.wantErr)
+		})
+	}
+}
+
+func TestUmbrielFocusedWindow_Hang(t *testing.T) {
+	// Only focused-window hangs, so a second deadline would report no focus.
+	fakeCompositorCLIs(t, map[string]string{
+		cliUmbriel: `[ "$1" = windows ] && echo '[]' && exit 0; while :; do :; done`,
+	})
+
+	start := time.Now()
+	_, found, err := compositorcli.UmbrielFocusedWindow()
+	elapsed := time.Since(start)
+
+	if err == nil || found {
+		t.Errorf("got (found %v, error %v), want an error", found, err)
+	}
+
+	if elapsed >= 2*compositorcli.QueryTimeout {
+		t.Errorf("took %v, want one %v timeout", elapsed, compositorcli.QueryTimeout)
 	}
 }
 

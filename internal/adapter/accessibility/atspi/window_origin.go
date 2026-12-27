@@ -14,7 +14,8 @@ import (
 
 // Origin sources for Wayland. A Wayland client can't know its position, so
 // AT-SPI reports window coordinates and a per-compositor source gives the
-// screen origin. KWin pushes it over D-Bus. niri, Sway and Hyprland answer via
+// screen origin. KWin pushes it over D-Bus. niri, Sway, Hyprland and Umbriel
+// answer via
 // [github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli]. Every
 // source falls back to window coordinates, but keeps "no origin" (routine)
 // apart from a failed query (fixable).
@@ -154,6 +155,8 @@ func newWlrootsOriginSource(logger *zap.Logger) windowOriginSource {
 		return newSwayOriginSource(logger)
 	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
 		return newHyprlandOriginSource(logger)
+	case os.Getenv("UMBRIEL_SOCKET") != "":
+		return newUmbrielOriginSource(logger)
 	default:
 		return newNoWindowOrigin(logger, platform.BackendWaylandWlroots)
 	}
