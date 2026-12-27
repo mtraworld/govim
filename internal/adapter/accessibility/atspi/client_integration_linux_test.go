@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -58,6 +59,9 @@ type fakeAccessible struct {
 	// nameDelay and childrenDelay hold back the replies to Name and GetChildren.
 	nameDelay     atomic.Int64
 	childrenDelay atomic.Int64
+	// oneAtATime makes the elements that share it answer Name in turn, as a
+	// real app does.
+	oneAtATime atomic.Pointer[sync.Mutex]
 }
 
 func (f *fakeAccessible) GetRoleName() (string, *dbus.Error) { return f.role, nil }
@@ -98,6 +102,11 @@ func (f *fakeAccessible) Get(_, property string) (dbus.Variant, *dbus.Error) {
 
 		return dbus.MakeVariant(f.identifier), nil
 	default:
+		if turn := f.oneAtATime.Load(); turn != nil {
+			turn.Lock()
+			defer turn.Unlock()
+		}
+
 		time.Sleep(time.Duration(f.nameDelay.Load()))
 
 		return dbus.MakeVariant(f.name), nil
@@ -614,6 +623,48 @@ func TestClient_FindActiveFrameManyWindows(t *testing.T) {
 			windows,
 			limit,
 		)
+	}
+}
+
+// One window that answers too late must not hide the focused one.
+func TestClient_FindActiveFrameSlowWindow(t *testing.T) {
+	const windows = frameBatch + 6
+
+	tests := []struct {
+		name       string
+		oneAtATime *sync.Mutex
+		focused    int
+	}{
+		{"the focused window is in a later batch", nil, windows - 1},
+		{"the slow window holds up the focused one", &sync.Mutex{}, 1},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			address := startPrivateBus(t)
+
+			titles := make([]string, windows)
+			for index := range titles {
+				titles[index] = fmt.Sprintf("Document %d", index)
+			}
+
+			application := exportCopy(t, connectBus(t, address), titles...)
+			for _, frame := range application.children {
+				frame.oneAtATime.Store(test.oneAtATime)
+			}
+
+			application.children[0].nameDelay.Store(int64(atspiCallTimeout * 6 / 5))
+
+			exportRegistry(t, address, application)
+
+			want := application.children[test.focused].ref
+
+			got, ok := New(zap.NewNop(), nil).findActiveFrame(
+				t.Context(), connectBus(t, address), "neru-lab", titles[test.focused])
+			if !ok || got != want {
+				t.Errorf("findActiveFrame() = %v, %v, want %v", got, ok, want)
+			}
+		})
 	}
 }
 
