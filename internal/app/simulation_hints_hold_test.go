@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
+	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/element"
@@ -182,6 +183,30 @@ func TestSimulation_HintsHold_Action(t *testing.T) {
 	clicks := sim.ax.recordedClicks()
 	if len(clicks) != 1 || clicks[0].action != action.TypeLeftClick || clicks[0].point != target {
 		t.Errorf("clicks = %+v, want one left click at %v", clicks, target)
+	}
+}
+
+// A select_with entry runs with the cursor on the hint, as it does in follow
+// mode. The click comes after hints close, so it can't use the selection.
+func TestSimulation_HintsHold_SelectWith(t *testing.T) {
+	cfg := simConfig()
+	cfg.Hotkeys.Bindings[hintsHotkey] = []string{stepHintsHold}
+	cfg.Hints.SelectWith = map[string]config.StringOrStringArray{
+		selectWithCtrl: {stepIdle, stepLeftClick},
+	}
+
+	sim := newSimHarness(t, cfg, threeButtons(t))
+	labels := sim.openHints()
+	target := sim.overlay.lastHintCenter(t, labels[1])
+
+	sim.typeLabel(labels[0])
+	sim.waitHeld(sim.overlay.lastHintCenter(t, labels[0]))
+
+	sim.typeLabelWith("Ctrl", labels[1])
+	sim.waitFor("the entry clicked", func() bool { return len(sim.ax.recordedClicks()) == 1 })
+
+	if click := sim.ax.recordedClicks()[0]; click.point != target {
+		t.Errorf("clicked at %v, want the hint at %v", click.point, target)
 	}
 }
 

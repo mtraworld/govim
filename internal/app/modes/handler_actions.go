@@ -266,9 +266,7 @@ func (h *handlerState) cycleHint(ctx context.Context, backward bool, executeActi
 	center := selectedHint.Element().Center()
 	pendingAction := h.hints.Context.PendingAction()
 
-	runsAction := executeAction && pendingAction != nil && !isCopyTextAction(pendingAction)
-
-	if h.holdsHintSelection() && !runsAction {
+	if h.holdsHintSelection() && (!executeAction || pendingAction == nil) {
 		h.hints.Context.SetSelectionPoint(center)
 		h.refreshHintsVirtualPointer()
 	} else {
