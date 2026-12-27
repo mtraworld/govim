@@ -186,6 +186,82 @@ func TestSimulation_HintsHold_Action(t *testing.T) {
 	}
 }
 
+// Gliding the cursor with a [hotkeys] chord drops the selection, so the click
+// goes to the cursor.
+func TestSimulation_HoldSelection_HotkeyGlide(t *testing.T) {
+	const glideHotkey = "Primary+Shift+Right"
+
+	cases := []struct {
+		name   string
+		open   string
+		mode   domain.Mode
+		choose func(sim *simHarness)
+	}{
+		{
+			name: domain.ModeNameHints,
+			open: stepHintsHold,
+			mode: domain.ModeHints,
+			choose: func(sim *simHarness) {
+				sim.waitFor("hints drawn", func() bool {
+					return len(sim.overlay.lastHintLabels()) > 0
+				})
+				sim.typeLabel(sim.overlay.lastHintLabels()[0])
+			},
+		},
+		{
+			name:   "recursive grid",
+			open:   "recursive_grid --cursor-selection-mode hold",
+			mode:   domain.ModeRecursiveGrid,
+			choose: func(sim *simHarness) { sim.press("r") },
+		},
+		{
+			name: "bisect",
+			open: "bisect --cursor-selection-mode hold",
+			mode: domain.ModeBisect,
+			choose: func(sim *simHarness) {
+				sim.press("l")
+				sim.waitFor("the cut's selection drawn", func() bool {
+					frame, _ := sim.overlay.lastBisectFrame()
+
+					return frame.Pointer.Position == image.Pt(1440, 540)
+				})
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			cfg := simConfig()
+			cfg.HeldRepeat.Enabled = true
+			cfg.Hotkeys.Bindings[hintsHotkey] = []string{testCase.open}
+			cfg.Hotkeys.Bindings[glideHotkey] = []string{config.CmdMoveMouseRight}
+
+			sim := newSimHarness(t, cfg, threeButtons(t))
+			parked := image.Pt(900, 900)
+			sim.cursor.moveTo(parked)
+
+			sim.pressHotkey(hintsHotkey)
+			sim.waitMode(testCase.mode)
+			testCase.choose(sim)
+
+			sim.pressHotkey(glideHotkey)
+			sim.waitFor("cursor glided right", func() bool {
+				return sim.cursor.position().X > parked.X
+			})
+			sim.releaseHotkey(glideHotkey)
+
+			if resp := sim.leftClick(); !resp.Success {
+				t.Fatalf("left_click failed: %s (%s)", resp.Message, resp.Code)
+			}
+
+			clicks := sim.ax.recordedClicks()
+			if len(clicks) != 1 || clicks[0].point.Y != parked.Y || clicks[0].point.X <= parked.X {
+				t.Errorf("clicks = %+v, want one to the right of %v", clicks, parked)
+			}
+		})
+	}
+}
+
 // A select_with entry runs with the cursor on the hint, as it does in follow
 // mode. The click comes after hints close, so it can't use the selection.
 func TestSimulation_HintsHold_SelectWith(t *testing.T) {

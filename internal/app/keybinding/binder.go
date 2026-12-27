@@ -197,7 +197,14 @@ func (b *Binder) startMotion(key string, actions []string) bool {
 		return false
 	}
 
+	// Press first. Clearing waits for the mode handler, and the release must not
+	// get in before the press.
 	b.motion.Press(key, dir, step)
+
+	// The glide skips the move_mouse_relative action, which would clear it.
+	if b.modes != nil {
+		b.modes.ClearCurrentSelectionPoint()
+	}
 
 	return true
 }

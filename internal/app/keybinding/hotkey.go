@@ -12,9 +12,9 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
-// ModeBindings reports what the active mode does with a key, and clears
-// modifiers left held by the hotkey that opened it. Declared at the consumer
-// so this package doesn't import internal/app.
+// ModeBindings reports what the active mode does with a key, and updates the
+// mode for a hotkey the binder runs itself. Declared at the consumer so this
+// package doesn't import internal/app.
 type ModeBindings interface {
 	// ModeHotkeyOverride returns the actions the active mode binds to key, and
 	// whether it binds it.
@@ -22,6 +22,9 @@ type ModeBindings interface {
 	// SuppressModifiersForHotkey keeps held modifiers from leaking into the
 	// mode a hotkey just opened.
 	SuppressModifiersForHotkey(mods action.Modifiers)
+	// ClearCurrentSelectionPoint drops the active mode's selection, so the
+	// next action goes to the cursor.
+	ClearCurrentSelectionPoint() bool
 }
 
 // EnabledState is the app state that decides whether hotkeys are registered.

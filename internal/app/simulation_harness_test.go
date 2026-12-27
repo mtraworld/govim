@@ -1082,6 +1082,7 @@ type simHotkeyPort struct {
 	mu        sync.Mutex
 	nextID    ports.HotkeyID
 	callbacks map[ports.HotkeyID]ports.HotkeyCallback
+	releases  map[ports.HotkeyID]ports.HotkeyCallback
 	keys      map[ports.HotkeyID]string
 	// refused is a chord another program holds, which Register turns down.
 	refused string
@@ -1096,7 +1097,10 @@ type simHotkeyPort struct {
 	permissionDenied *atomic.Bool
 }
 
-var _ ports.HotkeyPort = (*simHotkeyPort)(nil)
+var (
+	_ ports.HotkeyPort             = (*simHotkeyPort)(nil)
+	_ ports.HotkeyReleaseRegistrar = (*simHotkeyPort)(nil)
+)
 
 func (p *simHotkeyPort) HealthCheck() bool {
 	p.mu.Lock()
@@ -1108,6 +1112,13 @@ func (p *simHotkeyPort) HealthCheck() bool {
 func (p *simHotkeyPort) Register(
 	keyString string,
 	callback ports.HotkeyCallback,
+) (ports.HotkeyID, error) {
+	return p.RegisterWithRelease(keyString, callback, func() {})
+}
+
+func (p *simHotkeyPort) RegisterWithRelease(
+	keyString string,
+	press, release ports.HotkeyCallback,
 ) (ports.HotkeyID, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -1122,11 +1133,13 @@ func (p *simHotkeyPort) Register(
 
 	if p.callbacks == nil {
 		p.callbacks = make(map[ports.HotkeyID]ports.HotkeyCallback)
+		p.releases = make(map[ports.HotkeyID]ports.HotkeyCallback)
 		p.keys = make(map[ports.HotkeyID]string)
 	}
 
 	p.nextID++
-	p.callbacks[p.nextID] = callback
+	p.callbacks[p.nextID] = press
+	p.releases[p.nextID] = release
 	p.keys[p.nextID] = keyString
 	p.registrations++
 
@@ -1138,6 +1151,7 @@ func (p *simHotkeyPort) Unregister(hotkeyID ports.HotkeyID) {
 	defer p.mu.Unlock()
 
 	delete(p.callbacks, hotkeyID)
+	delete(p.releases, hotkeyID)
 	delete(p.keys, hotkeyID)
 }
 
@@ -1146,6 +1160,7 @@ func (p *simHotkeyPort) UnregisterAll() {
 	defer p.mu.Unlock()
 
 	p.callbacks = nil
+	p.releases = nil
 	p.keys = nil
 }
 
@@ -1182,6 +1197,21 @@ func (p *simHotkeyPort) callbackFor(keyString string) ports.HotkeyCallback {
 	for id, key := range p.keys {
 		if key == keyString {
 			return p.callbacks[id]
+		}
+	}
+
+	return nil
+}
+
+// releaseFor returns the release callback registered for the given canonical
+// chord.
+func (p *simHotkeyPort) releaseFor(keyString string) ports.HotkeyCallback {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	for id, key := range p.keys {
+		if key == keyString {
+			return p.releases[id]
 		}
 	}
 
@@ -1813,6 +1843,18 @@ func (h *simHarness) pressHotkey(binding string) {
 	})
 
 	callback()
+}
+
+// releaseHotkey lifts a chord pressHotkey pressed.
+func (h *simHarness) releaseHotkey(binding string) {
+	h.t.Helper()
+
+	release := h.hotkeys.releaseFor(keyvocab.CanonicalHotkeyForPlatform(binding))
+	if release == nil {
+		h.t.Fatalf("hotkey %s is not registered", binding)
+	}
+
+	release()
 }
 
 // typeLabel presses a hint or grid label one character at a time.
