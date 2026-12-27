@@ -117,7 +117,7 @@ const (
 	usageConfirmOnLabel      = "Confirm the search as soon as a label typed after the search text leaves one match, without Return"
 	usageExitOnUnmatched     = "Exit when a key matches no hint"
 	usageRole                = "Only hint these roles, comma-separated, such as button,link (see 'neru roles'). Repeat to add more"
-	usageText                = "Only hint elements whose text contains one of these, comma-separated and case-insensitive. Repeat to add more"
+	usageText                = "Only hint elements whose text contains one of these, comma-separated and case-insensitive. Repeat to add more. The contour and segment strategies read no text, so nothing in the window matches there"
 	usageStrategy            = "How hints find elements: axtree (accessibility tree), vision (OCR), contour (shape detection) or segment (controls and labels from pixels). " + usageCycle + ", as in --strategy=axtree,vision. " + usageCycleToggle
 	usageCaptureScope        = "Region to work in: window (the focused window) or screen (the whole screen). " + usageCycle + ", as in --capture-scope=window,screen. " + usageCycleToggle
 	usageLabelDirection      = "Label order: normal (shorter labels first) or reverse (spread across the alphabet)"
