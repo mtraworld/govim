@@ -68,6 +68,13 @@ func WaylandFocusedAppIdentity() (string, string, bool) {
 	return wlrootsFocusedAppIdentity()
 }
 
+// KeepWaylandFocus keeps the focused app and title while the overlay holds the
+// keyboard, when the compositor activates no window. Turn it on before the
+// overlay takes the keyboard and off after it gives it back.
+func KeepWaylandFocus(keep bool) {
+	wlrootsKeepFocus(keep)
+}
+
 // WaylandFocusedWindowGeometry returns the focused toplevel's global bounds in
 // logical pixels on cosmic-comp, CodeNotSupported elsewhere. found=false with
 // nil error means nothing focused or no position yet.

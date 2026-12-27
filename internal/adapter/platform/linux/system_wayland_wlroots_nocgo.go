@@ -133,6 +133,9 @@ func wlrootsFocusedAppIdentity() (string, string, bool) {
 	return "", "", false
 }
 
+// wlrootsKeepFocus has no focus to keep without CGO.
+func wlrootsKeepFocus(bool) {}
+
 // wlrootsFocusEventFD is unavailable without CGO. Callers poll.
 func wlrootsFocusEventFD() (int, bool) {
 	return -1, false

@@ -528,7 +528,9 @@ static NeruToplevel *neru_wlr_find_cosmic_toplevel(NeruWlrootsClient *c, struct 
 
 // Releases a node's handles and frees it. Caller has unlinked it and holds
 // toplevel_mutex.
-static void neru_wlr_free_toplevel(NeruToplevel *t) {
+static void neru_wlr_free_toplevel(NeruWlrootsClient *c, NeruToplevel *t) {
+	if (c->focused_toplevel == t)
+		c->focused_toplevel = NULL;
 	if (t->handle)
 		zwlr_foreign_toplevel_handle_v1_destroy(t->handle);
 	if (t->cosmic_handle)
@@ -539,8 +541,8 @@ static void neru_wlr_free_toplevel(NeruToplevel *t) {
 }
 
 // Recomputes the cached focused app_id and title from committed state. The
-// last activated toplevel with a non-empty app_id wins, else the cache clears.
-// Caller must hold toplevel_mutex.
+// last activated toplevel with a non-empty app_id wins, else the cache clears,
+// or keeps its window under keep_focus. Caller must hold toplevel_mutex.
 static void neru_wlr_recompute_focused(NeruWlrootsClient *c) {
 	// Keep the old app_id so Go wakes only when the app changes.
 	char prev[NERU_APP_ID_LEN];
@@ -553,6 +555,9 @@ static void neru_wlr_recompute_focused(NeruWlrootsClient *c) {
 		if (t->activated && t->app_id[0] != '\0')
 			found = t;
 	}
+	if (!found && c->keep_focus)
+		found = c->focused_toplevel;
+	c->focused_toplevel = found;
 	if (found) {
 		strncpy(c->focused_app_id, found->app_id, NERU_APP_ID_LEN - 1);
 		c->focused_app_id[NERU_APP_ID_LEN - 1] = '\0';
@@ -670,7 +675,7 @@ static void neru_wlr_toplevel_closed(void *data, struct zwlr_foreign_toplevel_ha
 	NeruToplevel *t = neru_wlr_find_toplevel(c, handle);
 	if (t) {
 		wl_list_remove(&t->link);
-		neru_wlr_free_toplevel(t);
+		neru_wlr_free_toplevel(c, t);
 		neru_wlr_recompute_focused(c);
 	} else {
 		zwlr_foreign_toplevel_handle_v1_destroy(handle);
@@ -732,7 +737,7 @@ static void neru_wlr_manager_finished(void *data, struct zwlr_foreign_toplevel_m
 	NeruToplevel *tmp;
 	wl_list_for_each_safe(t, tmp, &c->toplevels, link) {
 		wl_list_remove(&t->link);
-		neru_wlr_free_toplevel(t);
+		neru_wlr_free_toplevel(c, t);
 	}
 	c->focused_app_id[0] = '\0';
 	c->focused_title[0] = '\0';
@@ -776,7 +781,7 @@ static void neru_wlr_ext_toplevel_closed(void *data, struct ext_foreign_toplevel
 	NeruToplevel *t = neru_wlr_find_ext_toplevel(c, handle);
 	if (t) {
 		wl_list_remove(&t->link);
-		neru_wlr_free_toplevel(t);
+		neru_wlr_free_toplevel(c, t);
 		neru_wlr_recompute_focused(c);
 	} else {
 		ext_foreign_toplevel_handle_v1_destroy(handle);
@@ -1019,7 +1024,7 @@ static void neru_wlr_ext_list_finished(void *data, struct ext_foreign_toplevel_l
 	NeruToplevel *tmp;
 	wl_list_for_each_safe(t, tmp, &c->toplevels, link) {
 		wl_list_remove(&t->link);
-		neru_wlr_free_toplevel(t);
+		neru_wlr_free_toplevel(c, t);
 	}
 	c->focused_app_id[0] = '\0';
 	c->focused_title[0] = '\0';
@@ -1461,7 +1466,7 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 		NeruToplevel *tmp;
 		wl_list_for_each_safe(t, tmp, &c->toplevels, link) {
 			wl_list_remove(&t->link);
-			neru_wlr_free_toplevel(t);
+			neru_wlr_free_toplevel(c, t);
 		}
 	}
 	if (c->toplevel_mgr) {
@@ -1984,6 +1989,15 @@ int neru_wlr_focused_toplevel_geometry(NeruWlrootsClient *c, int32_t *x, int32_t
 	}
 	neru_wlr_toplevel_unlock(c);
 	return ok;
+}
+
+void neru_wlr_keep_focus(NeruWlrootsClient *c, int keep) {
+	if (!c)
+		return;
+	neru_wlr_toplevel_lock(c);
+	c->keep_focus = keep;
+	neru_wlr_recompute_focused(c);
+	neru_wlr_toplevel_unlock(c);
 }
 
 int neru_wlr_focused_app_id(NeruWlrootsClient *c, char *out, int out_len) {

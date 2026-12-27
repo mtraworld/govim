@@ -92,6 +92,8 @@ typedef struct NeruWlrootsClient {
 	uint32_t cosmic_toplevel_info_name;
 	uint32_t cosmic_toplevel_info_version;
 	struct wl_list toplevels;              // list of NeruToplevel, guarded by toplevel_mutex
+	NeruToplevel *focused_toplevel;        // node behind focused_app_id or NULL, guarded by toplevel_mutex
+	int keep_focus;                        // see neru_wlr_keep_focus, guarded by toplevel_mutex
 	char focused_app_id[NERU_APP_ID_LEN];  // guarded by toplevel_mutex
 	char focused_title[NERU_TITLE_LEN];    // guarded by toplevel_mutex
 	int focused_has_geometry;              // guarded by toplevel_mutex
@@ -199,6 +201,11 @@ int neru_wlr_focused_app_id(NeruWlrootsClient *c, char *out, int out_len);
 // window. Returns 1 when an app_id is available. The title tells one app's
 // windows apart.
 int neru_wlr_focused_app_identity(NeruWlrootsClient *c, char *app_out, int app_len, char *title_out, int title_len);
+
+// While keep is 1, a window that loses activation to no other window stays the
+// focused one until it closes. The overlay turns this on while it holds the
+// keyboard, since the compositor then activates no window.
+void neru_wlr_keep_focus(NeruWlrootsClient *c, int keep);
 
 // Fd that turns readable when the focused app_id changes. Poll it, drain the
 // bytes, then call neru_wlr_focused_app_id again. -1 with no pipe. The client

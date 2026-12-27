@@ -55,7 +55,7 @@ jobs:
                     - os: ubuntu-latest
                       check: desktop
                       session: headless sway (wlroots Wayland)
-                      session_packages: sway wayland-utils
+                      session_packages: sway wayland-utils foot
                     - os: ubuntu-latest
                       check: desktop-x11
                       session: Xvfb with openbox (X11)
