@@ -55,8 +55,9 @@ type fakeAccessible struct {
 	// in window coordinates.
 	screenOrigin image.Point
 	windowOrigin image.Point
-	// nameDelay holds back the reply to a Name read.
-	nameDelay atomic.Int64
+	// nameDelay and childrenDelay hold back the replies to Name and GetChildren.
+	nameDelay     atomic.Int64
+	childrenDelay atomic.Int64
 }
 
 func (f *fakeAccessible) GetRoleName() (string, *dbus.Error) { return f.role, nil }
@@ -70,6 +71,8 @@ func (f *fakeAccessible) GetState() ([]uint32, *dbus.Error) {
 }
 
 func (f *fakeAccessible) GetChildren() ([]accRef, *dbus.Error) {
+	time.Sleep(time.Duration(f.childrenDelay.Load()))
+
 	refs := make([]accRef, 0, len(f.children))
 	for _, child := range f.children {
 		refs = append(refs, child.ref)
@@ -491,25 +494,50 @@ func TestClient_FindActiveFrameTwoProcesses(t *testing.T) {
 // The process with the focused window is too busy to answer. Once it answers,
 // the next scan finds it.
 func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
-	const appID = "neru-lab"
+	const (
+		appID = "neru-lab"
+		// second keeps the first process the first to answer.
+		second = copyScanTimeout / 4
+		busy   = 3 * copyScanTimeout
+	)
 
-	address, apps, frames := twoProcesses(t, appID)
-	scanner := connectBus(t, address)
-	client := New(zap.NewNop(), nil)
-
-	apps[1].nameDelay.Store(int64(3 * copyNamesTimeout))
-
-	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Outbox"); !ok ||
-		got != frames[0] {
-		t.Fatalf("findActiveFrame() = %v, ok %v while busy, want %v", got, ok, frames[0])
+	tests := []struct {
+		name          string
+		nameDelay     time.Duration
+		childrenDelay time.Duration
+	}{
+		{"it does not send its name", busy, 0},
+		{"it does not send its windows", second, busy},
 	}
 
-	// It still answers second, so the first process is read first again.
-	apps[1].nameDelay.Store(int64(copyNamesTimeout / 4))
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			address, apps, frames := twoProcesses(t, appID)
+			scanner := connectBus(t, address)
+			client := New(zap.NewNop(), nil)
 
-	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Outbox"); !ok ||
-		got != frames[1] {
-		t.Errorf("findActiveFrame() = %v, ok %v once it answers, want %v", got, ok, frames[1])
+			apps[1].nameDelay.Store(int64(test.nameDelay))
+			apps[1].childrenDelay.Store(int64(test.childrenDelay))
+
+			got, found := client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
+			if !found || got != frames[0] {
+				t.Fatalf(
+					"findActiveFrame() = %v, found %v while busy, want %v",
+					got,
+					found,
+					frames[0],
+				)
+			}
+
+			apps[1].nameDelay.Store(int64(second))
+			apps[1].childrenDelay.Store(0)
+
+			got, found = client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
+			if !found || got != frames[1] {
+				t.Errorf("findActiveFrame() = %v, found %v once it answers, want %v",
+					got, found, frames[1])
+			}
+		})
 	}
 }
 

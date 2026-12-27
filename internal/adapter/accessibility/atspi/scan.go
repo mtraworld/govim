@@ -220,9 +220,9 @@ func (c *Client) findActiveFrame(
 	return frame, ok
 }
 
-// copyNamesTimeout bounds the name reads in findFrameInOtherCopies, so a wedged
-// app can't cost atspiCallTimeout.
-const copyNamesTimeout = 100 * time.Millisecond
+// copyScanTimeout bounds all of findFrameInOtherCopies, so a wedged app can't
+// cost atspiCallTimeout on every read.
+const copyScanTimeout = 100 * time.Millisecond
 
 // findFrameInOtherCopies finds the focused window by title when an app runs as
 // several processes and the ones already read (indices in read) don't have it.
@@ -241,11 +241,11 @@ func (c *Client) findFrameInOtherCopies(
 	}
 
 	// An unrelated slow app must not fail the scan, so its error stays here.
-	nameErrs := &atspiScanDiag{}
+	diag := &atspiScanDiag{}
 
-	namesCtx, cancel := context.WithTimeout(
-		context.WithValue(ctx, atspiScanDiagKey{}, nameErrs),
-		copyNamesTimeout,
+	copyCtx, cancel := context.WithTimeout(
+		context.WithValue(ctx, atspiScanDiagKey{}, diag),
+		copyScanTimeout,
 	)
 	defer cancel()
 
@@ -254,7 +254,7 @@ func (c *Client) findFrameInOtherCopies(
 		copyNames []string
 	)
 
-	for index, name := range c.appNames(namesCtx, conn, apps) {
+	for index, name := range c.appNames(copyCtx, conn, apps) {
 		if slices.Contains(read, index) || !appMatchesFocusedID(name, focusedAppID) {
 			continue
 		}
@@ -263,11 +263,17 @@ func (c *Client) findFrameInOtherCopies(
 		copyNames = append(copyNames, name)
 	}
 
-	frame, scanned, found, none := c.findFrameByTitle(ctx, conn, copies, copyNames, focusedTitle)
+	frame, scanned, found, none := c.findFrameByTitle(
+		copyCtx,
+		conn,
+		copies,
+		copyNames,
+		focusedTitle,
+	)
 
 	// A process too busy to answer may be the one with the window, so look again
 	// next time.
-	if none && nameErrs.fatalErr() == nil {
+	if none && diag.fatalErr() == nil {
 		c.rememberTitleMiss(focusedAppID, focusedTitle, apps)
 	}
 
