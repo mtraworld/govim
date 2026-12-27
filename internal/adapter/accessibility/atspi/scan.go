@@ -5,6 +5,7 @@ package atspi
 import (
 	"context"
 	"hash/fnv"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -132,6 +133,18 @@ func (c *Client) findActiveFrame(
 				return cand.focusedTitleFrame, true
 			}
 
+			if haveFocusedTitle && cand.focusedTitleCount == 0 {
+				frame, copyScanned, ok := c.findFrameInOtherCopies(
+					ctx, conn, apps, matches, focusedAppID, focusedTitle)
+				scanned += copyScanned
+
+				if ok {
+					c.logFrameSelection(start, "focused-title-copy", len(apps), scanned)
+
+					return frame, true
+				}
+			}
+
 			if cand.focusedShowingCount == 1 {
 				c.logFrameSelection(start, "focused-showing", len(apps), scanned)
 
@@ -205,6 +218,60 @@ func (c *Client) findActiveFrame(
 	c.logFrameSelection(start, "full-scan", len(apps), scanned)
 
 	return frame, ok
+}
+
+// copyNamesTimeout bounds the name reads in findFrameInOtherCopies, so a wedged
+// app can't cost atspiCallTimeout.
+const copyNamesTimeout = 100 * time.Millisecond
+
+// findFrameInOtherCopies finds the focused window by title when an app runs as
+// several processes and the ones already read (indices in read) don't have it.
+// Each process is its own AT-SPI app with the same name. It returns the frame
+// and frames read. A miss is cached for titleMissTTL, so an app whose AT-SPI
+// title never matches the compositor's doesn't pay for this every time.
+func (c *Client) findFrameInOtherCopies(
+	ctx context.Context,
+	conn *dbus.Conn,
+	apps []accRef,
+	read []int,
+	focusedAppID, focusedTitle string,
+) (accRef, int, bool) {
+	if c.titleScanMissed(focusedAppID, focusedTitle, apps) {
+		return accRef{}, 0, false
+	}
+
+	// An unrelated slow app must not fail the scan, so its error stays here.
+	nameErrs := &atspiScanDiag{}
+
+	namesCtx, cancel := context.WithTimeout(
+		context.WithValue(ctx, atspiScanDiagKey{}, nameErrs),
+		copyNamesTimeout,
+	)
+	defer cancel()
+
+	var (
+		copies    []accRef
+		copyNames []string
+	)
+
+	for index, name := range c.appNames(namesCtx, conn, apps) {
+		if slices.Contains(read, index) || !appMatchesFocusedID(name, focusedAppID) {
+			continue
+		}
+
+		copies = append(copies, apps[index])
+		copyNames = append(copyNames, name)
+	}
+
+	frame, scanned, found, none := c.findFrameByTitle(ctx, conn, copies, copyNames, focusedTitle)
+
+	// A process too busy to answer may be the one with the window, so look again
+	// next time.
+	if none && nameErrs.fatalErr() == nil {
+		c.rememberTitleMiss(focusedAppID, focusedTitle, apps)
+	}
+
+	return frame, scanned, found
 }
 
 // titleMissTTL is how long a failed title scan is trusted. Short, since some
