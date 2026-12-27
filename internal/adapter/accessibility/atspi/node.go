@@ -12,6 +12,8 @@ import (
 type atspiWindow struct {
 	ref   accRef
 	valid bool
+	// shared is activeFrame.shared, until the PID settles ref.
+	shared bool
 	// focusedAppID and focusedTitle are the focus at selection (empty on X11
 	// and GNOME). ClickableNodes skips the frame if focus moved since, even to
 	// a sibling window.

@@ -35,6 +35,10 @@ func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 		return image.Point{}, false, err
 	}
 
+	if focused := tree.FocusedNode(); focused != nil {
+		frame = frame.inProcess(focused.PID)
+	}
+
 	origin, ok := swayComputeOrigin(&tree, frame.Width, frame.Height, s.logger)
 
 	return origin, ok, nil

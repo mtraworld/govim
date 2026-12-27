@@ -252,6 +252,9 @@ These are boundaries, not gaps:
   file lists, such as Dolphin's, report no change when files come and go, and
   Qt reports some panels only the first time they appear. A switch to another
   window of the same app counts only when one process owns both windows.
+- niri, Sway, Hyprland and X11 say which process owns the focused window. On
+  other Wayland compositors, when an app runs twice and both windows have the
+  same title, hints can read the wrong window or not appear.
 
 **Windows**: no gaps.
 

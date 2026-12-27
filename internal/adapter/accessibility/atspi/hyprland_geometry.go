@@ -29,6 +29,7 @@ func (h *hyprlandOriginSource) start() {}
 // hyprlandWindow mirrors the fields of `hyprctl -j activewindow` we use. "at"
 // is [x, y] and "size" is [w, h], in screen pixels.
 type hyprlandWindow struct {
+	PID  int   `json:"pid"`
 	At   []int `json:"at"`
 	Size []int `json:"size"`
 }
@@ -40,6 +41,8 @@ func (h *hyprlandOriginSource) originFor(frame windowFrame) (image.Point, bool, 
 	if err != nil {
 		return image.Point{}, false, err
 	}
+
+	frame = frame.inProcess(win.PID)
 
 	origin, ok := hyprlandComputeOrigin(win, frame.Width, frame.Height, h.logger)
 

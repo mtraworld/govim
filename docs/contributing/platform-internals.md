@@ -440,6 +440,13 @@ both, measured on niri.
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
 | Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so hints stay window-relative. |
 
+Two copies of an app can have windows with the same title. niri, Sway, Hyprland
+and X11 (`_NET_WM_PID`) also give the focused window's PID. Neru compares it
+with the PID behind the AT-SPI bus name and moves to the other copy when they
+differ. If it can't tell which window of that copy has focus, no hints appear.
+For a Flatpak app the bus has the PID of a proxy, so Neru keeps the window it
+found by title.
+
 Without an origin, positions stay unoffset. Neru warns when a compositor
 command fails or returns invalid output. The same sources scope vision,
 contour and segment detection, `neru action move_mouse --window`, and grid, recursive grid

@@ -53,6 +53,7 @@ const (
 	atspiEventDocumentIfc        = "org.a11y.atspi.Event.Document"
 	dbusIntrospect               = "org.freedesktop.DBus.Introspectable.Introspect"
 	dbusGetNameOwner             = "org.freedesktop.DBus.GetNameOwner"
+	dbusGetConnectionPID         = "org.freedesktop.DBus.GetConnectionUnixProcessID"
 )
 
 // uiWatchEvents are registered with the registry, since Qt and the ATK bridge
