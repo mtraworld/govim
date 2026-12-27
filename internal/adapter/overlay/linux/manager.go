@@ -211,8 +211,20 @@ func (m *Manager) SetKeyboardCaptureEnabled(enabled bool) {
 
 	m.keyboardCaptureEnabled = enabled
 
-	if m.wlroots != nil {
-		m.wlroots.setKeyboardCaptureEnabled(enabled)
+	if m.wlroots == nil {
+		platformlinux.KeepWaylandFocus(false)
+
+		return
+	}
+
+	if enabled {
+		platformlinux.KeepWaylandFocus(true)
+	}
+
+	m.wlroots.setKeyboardCaptureEnabled(enabled)
+
+	if !enabled {
+		platformlinux.KeepWaylandFocus(false)
 	}
 }
 

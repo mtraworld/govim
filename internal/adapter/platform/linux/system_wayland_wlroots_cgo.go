@@ -250,6 +250,38 @@ func wlrootsFocusedAppIdentity() (string, string, bool) {
 	return C.GoString(&appBuf[0]), C.GoString(&titleBuf[0]), true
 }
 
+// wlrootsKeepFocusSync bounds the wait for the compositor to activate a window
+// again after the overlay releases the keyboard.
+const wlrootsKeepFocusSync = 100 * time.Millisecond
+
+func wlrootsKeepFocus(keep bool) {
+	if keep {
+		// Connect now. A client that connects later sees no activated window.
+		err := ensureWlrootsState()
+		if err != nil {
+			return
+		}
+	}
+
+	globalWlrootsState.mu.RLock()
+	defer globalWlrootsState.mu.RUnlock()
+
+	client := globalWlrootsState.client
+	if client == nil {
+		return
+	}
+
+	if keep {
+		C.neru_wlr_keep_focus(client, 1)
+
+		return
+	}
+
+	// Read the activation first, so the focus doesn't clear and come back.
+	C.neru_wlr_sync(client, C.int(wlrootsKeepFocusSync.Milliseconds()))
+	C.neru_wlr_keep_focus(client, 0)
+}
+
 // wlrootsFocusEventFD returns an fd that turns readable when the focused
 // app_id changes. ok is false with no client or pipe. The client owns the fd,
 // so never close it.
