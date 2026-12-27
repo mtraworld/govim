@@ -411,7 +411,7 @@ func TestClient_FindFocusedFrameByTitle(t *testing.T) {
 }
 
 // twoProcesses puts two processes of one app on a private bus, one with a
-// window titled "Notes" and one with "Draft". It returns the bus address, the
+// window titled "Inbox" and one with "Outbox". It returns the bus address, the
 // applications and their frames.
 func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accRef) {
 	t.Helper()
@@ -426,9 +426,10 @@ func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accR
 
 	root := &fakeAccessible{ref: accRef{Name: atspiRegistryDest, Path: atspiRootPath}}
 
-	var frames []accRef
+	titles := []string{"Inbox", "Outbox"}
+	frames := make([]accRef, 0, len(titles))
 
-	for _, title := range []string{"Notes", "Draft"} {
+	for _, title := range titles {
 		conn := connectBus(t, address)
 		child := fixtureChild(conn.Names()[0])
 
@@ -465,8 +466,8 @@ func TestClient_FindActiveFrameTwoProcesses(t *testing.T) {
 		slowest int
 		want    int
 	}{
-		{"the first process is focused", "Notes", 0, 0},
-		{"the second process is focused", "Draft", 1, 1},
+		{"the first process is focused", "Inbox", 0, 0},
+		{"the second process is focused", "Outbox", 1, 1},
 		{"no window has the title", "Renamed", 1, 0},
 	}
 
@@ -498,7 +499,7 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 
 	apps[1].nameDelay.Store(int64(3 * copyNamesTimeout))
 
-	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Draft"); !ok ||
+	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Outbox"); !ok ||
 		got != frames[0] {
 		t.Fatalf("findActiveFrame() = %v, ok %v while busy, want %v", got, ok, frames[0])
 	}
@@ -506,7 +507,7 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 	// It still answers second, so the first process is read first again.
 	apps[1].nameDelay.Store(int64(copyNamesTimeout / 4))
 
-	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Draft"); !ok ||
+	if got, ok := client.findActiveFrame(t.Context(), scanner, appID, "Outbox"); !ok ||
 		got != frames[1] {
 		t.Errorf("findActiveFrame() = %v, ok %v once it answers, want %v", got, ok, frames[1])
 	}
