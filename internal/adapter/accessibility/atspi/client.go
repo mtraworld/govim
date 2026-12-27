@@ -949,16 +949,6 @@ func atspiStateBit(states []uint32, bit uint) bool {
 	return states[word]&(1<<(bit%atspiBitsPerWord)) != 0
 }
 
-// frameStates returns a frame's ACTIVE and SHOWING bits.
-func (c *Client) frameStates(ctx context.Context, conn *dbus.Conn, ref accRef) (bool, bool) {
-	states, ok := c.states(ctx, conn, ref)
-	if !ok {
-		return false, false
-	}
-
-	return atspiStateBit(states, atspiStateActive), atspiStateBit(states, atspiStateShowing)
-}
-
 // extents returns the rectangle of an accessible in coordType.
 func (c *Client) extents(
 	ctx context.Context,
