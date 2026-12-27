@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"io"
 	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -313,8 +315,8 @@ func TestClient_FindFrameByTitle(t *testing.T) {
 	editor, editorFrame := window("editor", "Notes - Text Editor", atspiStateShowing)
 	files, _ := window("files", "Home", atspiStateShowing)
 	hidden, _ := window("hidden", "Draft", atspiStateActive)
-	twinA, _ := window("twin_a", "Untitled", atspiStateShowing)
-	twinB, _ := window("twin_b", "Untitled", atspiStateShowing)
+	twinA, twinAFrame := window("twin_a", untitled, atspiStateShowing)
+	twinB, _ := window("twin_b", untitled, atspiStateShowing)
 
 	apps := []accRef{editor.ref, files.ref, hidden.ref, twinA.ref, twinB.ref}
 	names := []string{textEditorName, "org.gnome.Nautilus", "hidden", "twin_a", "twin_b"}
@@ -327,19 +329,33 @@ func TestClient_FindFrameByTitle(t *testing.T) {
 		name      string
 		title     string
 		apps      []accRef
-		want      accRef
+		want      activeFrame
 		wantFound bool
 		wantNone  bool
 	}{
-		{"one window has the title", "Notes - Text Editor", apps, editorFrame.ref, true, false},
-		{"two windows share the title", "Untitled", apps, accRef{}, false, false},
-		{"the window with the title is not showing", "Draft", apps, accRef{}, false, true},
-		{"no window has the title", "Nothing has this title", apps, accRef{}, false, true},
+		{
+			"one window has the title",
+			"Notes - Text Editor",
+			apps,
+			activeFrame{accRef: editorFrame.ref},
+			true,
+			false,
+		},
+		{
+			"two windows share the title",
+			untitled,
+			apps,
+			activeFrame{accRef: twinAFrame.ref, shared: true},
+			false,
+			false,
+		},
+		{"the window with the title is not showing", "Draft", apps, activeFrame{}, false, true},
+		{"no window has the title", "Nothing has this title", apps, activeFrame{}, false, true},
 		{
 			"a read failed",
 			"Nothing has this title",
 			append(slices.Clone(apps), gone),
-			accRef{},
+			activeFrame{},
 			false,
 			false,
 		},
@@ -415,7 +431,7 @@ func TestClient_FindFocusedFrameByTitle(t *testing.T) {
 	for _, test := range tests {
 		got, path, _, ok := client.findFocusedFrameByTitle(
 			t.Context(), scanner, apps, names, appID, test.title)
-		if !ok || got != test.want || path != test.wantPath {
+		if !ok || got.accRef != test.want || path != test.wantPath {
 			t.Errorf("findFocusedFrameByTitle(%q) = %v via %q, ok %v, want %v via %q",
 				test.title, got, path, ok, test.want, test.wantPath)
 		}
@@ -506,7 +522,7 @@ func TestClient_FindActiveFrameTwoProcesses(t *testing.T) {
 
 			got, ok := client.findActiveFrame(
 				t.Context(), connectBus(t, address), appID, test.title)
-			if !ok || got != frames[test.want] {
+			if !ok || got.accRef != frames[test.want] {
 				t.Errorf("findActiveFrame(%q) = %v, ok %v, want %v",
 					test.title, got, ok, frames[test.want])
 			}
@@ -543,7 +559,7 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 			apps[1].childrenDelay.Store(int64(test.childrenDelay))
 
 			got, found := client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
-			if !found || got != frames[0] {
+			if !found || got.accRef != frames[0] {
 				t.Fatalf(
 					"findActiveFrame() = %v, found %v while busy, want %v",
 					got,
@@ -556,7 +572,7 @@ func TestClient_FindActiveFrameBusyProcess(t *testing.T) {
 			apps[1].childrenDelay.Store(0)
 
 			got, found = client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
-			if !found || got != frames[1] {
+			if !found || got.accRef != frames[1] {
 				t.Errorf("findActiveFrame() = %v, found %v once it answers, want %v",
 					got, found, frames[1])
 			}
@@ -578,7 +594,7 @@ func TestClient_FindActiveFrameUnrelatedBusyApp(t *testing.T) {
 	apps[2].nameDelay.Store(int64(3 * copyReadTimeout))
 
 	got, found := client.findActiveFrame(t.Context(), scanner, appID, "Outbox")
-	if !found || got != frames[1] {
+	if !found || got.accRef != frames[1] {
 		t.Errorf("findActiveFrame() = %v, found %v, want %v", got, found, frames[1])
 	}
 }
@@ -612,7 +628,7 @@ func TestClient_FindActiveFrameManyWindows(t *testing.T) {
 
 	got, ok := New(zap.NewNop(), nil).
 		findActiveFrame(t.Context(), scanner, "neru-lab", titles[windows-1])
-	if !ok || got != want {
+	if !ok || got.accRef != want {
 		t.Errorf("findActiveFrame() = %v, %v, want %v", got, ok, want)
 	}
 
@@ -625,6 +641,12 @@ func TestClient_FindActiveFrameManyWindows(t *testing.T) {
 		)
 	}
 }
+
+// untitled is a title several windows share.
+const untitled = "Untitled"
+
+// copyBusEnv holds the bus address for TestCopyProcess.
+const copyBusEnv = "NERU_TEST_COPY_BUS"
 
 // One window that answers too late must not hide the focused one.
 func TestClient_FindActiveFrameSlowWindow(t *testing.T) {
@@ -661,7 +683,7 @@ func TestClient_FindActiveFrameSlowWindow(t *testing.T) {
 
 			got, ok := New(zap.NewNop(), nil).findActiveFrame(
 				t.Context(), connectBus(t, address), "neru-lab", titles[test.focused])
-			if !ok || got != want {
+			if !ok || got.accRef != want {
 				t.Errorf("findActiveFrame() = %v, %v, want %v", got, ok, want)
 			}
 		})
@@ -687,6 +709,176 @@ func exportCopy(t *testing.T, conn *dbus.Conn, titles ...string) *fakeAccessible
 	exportFixture(t, conn, application)
 
 	return application
+}
+
+// TestCopyProcess is not a test. startCopy runs it as the second copy of an app.
+func TestCopyProcess(t *testing.T) {
+	address := os.Getenv(copyBusEnv)
+	if address == "" {
+		t.Skip("runs only as a child of startCopy")
+	}
+
+	application := exportCopy(t, connectBus(t, address), untitled, "Twin", "Twin")
+	_, _ = fmt.Fprintln(os.Stderr, application.ref.Name)
+
+	_, _ = io.Copy(io.Discard, os.Stdin)
+}
+
+// startCopy runs a second copy of the app on the bus, and returns its app, its
+// "Untitled" window and its PID.
+func startCopy(t *testing.T, address string) (*fakeAccessible, accRef, int) {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCopyProcess$")
+
+	cmd.Env = append(os.Environ(), copyBusEnv+"="+address)
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("copy stdin: %v", err)
+	}
+
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatalf("copy stderr: %v", err)
+	}
+
+	err = cmd.Start()
+	if err != nil {
+		t.Fatalf("start the copy: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+	})
+
+	name, err := bufio.NewReader(stderr).ReadString('\n')
+	if err != nil {
+		t.Fatalf("read the copy's bus name: %v", err)
+	}
+
+	child := fixtureChild(strings.TrimSpace(name))
+
+	return child("app", "application"), child("frame0", "frame").ref, cmd.Process.Pid
+}
+
+// Two copies of an app have windows with the same title. The compositor's PID
+// tells which one has focus.
+func TestClient_PlacementForSameTitle(t *testing.T) {
+	address := startPrivateBus(t)
+	scanner := connectBus(t, address)
+
+	first := exportCopy(t, connectBus(t, address), untitled, "Twin")
+	firstFrame := first.children[0].ref
+	second, secondFrame, secondPID := startCopy(t, address)
+
+	exportRegistry(t, address, first, second)
+
+	const unknownPID = 1
+
+	tests := []struct {
+		name       string
+		title      string
+		pid        int
+		shared     bool
+		want       accRef
+		wantShared bool
+	}{
+		{"the other copy has focus", untitled, secondPID, false, secondFrame, false},
+		{"this copy has focus", untitled, os.Getpid(), false, firstFrame, false},
+		{"no app has the pid", untitled, unknownPID, false, firstFrame, false},
+		{"no pid", untitled, 0, false, firstFrame, false},
+		{"the other copy has two such windows", "Twin", secondPID, false, firstFrame, true},
+		{"a guess, and the other copy has focus", untitled, secondPID, true, secondFrame, false},
+		{"a guess, and this copy has focus", untitled, os.Getpid(), true, firstFrame, false},
+		{"a guess, and no app has the pid", untitled, unknownPID, true, firstFrame, true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fakeCompositorCLIs(t, niriCLI(fmt.Sprintf(`{"pid":%d,"layout":{"window_size":[10,10],`+
+				`"tile_pos_in_workspace_view":[70,50]}}`, test.pid), `{"logical":{"x":0,"y":0}}`))
+
+			client := New(zap.NewNop(), nil)
+			client.windowOrigin = newNiriOriginSource(nil)
+
+			win := &atspiWindow{ref: firstFrame, shared: test.shared, focusedTitle: test.title}
+
+			_, haveOrigin := client.placementFor(t.Context(), scanner, win)
+			if !haveOrigin {
+				t.Error("placementFor() found no origin")
+			}
+
+			if win.ref != test.want || win.shared != test.wantShared {
+				t.Errorf("window = %v, shared %v, want %v, shared %v",
+					win.ref, win.shared, test.want, test.wantShared)
+			}
+		})
+	}
+
+	// The app name matches no app_id, so the window is found by title alone.
+	t.Run("the app has another name", func(t *testing.T) {
+		fakeCompositorCLIs(t, niriCLI(fmt.Sprintf(`{"pid":%d,"layout":{"window_size":[10,10],`+
+			`"tile_pos_in_workspace_view":[70,50]}}`, secondPID), `{"logical":{"x":0,"y":0}}`))
+
+		client := New(zap.NewNop(), nil)
+		client.windowOrigin = newNiriOriginSource(nil)
+
+		got, ok := client.findActiveFrame(t.Context(), scanner, "org.example.Other", untitled)
+		if !ok {
+			t.Fatal("findActiveFrame() found no window")
+		}
+
+		win := &atspiWindow{ref: got.accRef, shared: got.shared, focusedTitle: untitled}
+
+		client.placementFor(t.Context(), scanner, win)
+
+		if win.ref != secondFrame || win.shared {
+			t.Errorf("window = %v, shared %v, want %v", win.ref, win.shared, secondFrame)
+		}
+	})
+
+	// Either copy can answer first, or both at once. Each way gives a window to
+	// check.
+	t.Run("a window is always found", func(t *testing.T) {
+		client := New(zap.NewNop(), nil)
+
+		for range 50 {
+			got, ok := client.findActiveFrame(t.Context(), scanner, "neru-lab", untitled)
+			if !ok || (got.accRef != firstFrame && got.accRef != secondFrame) {
+				t.Fatalf("findActiveFrame() = %+v, %v, want one of the copies", got, ok)
+			}
+		}
+	})
+}
+
+// Bus names start over when the accessibility bus restarts, so a PID from the
+// old bus says nothing about the new one.
+func TestClient_BusPIDsAfterBusRestart(t *testing.T) {
+	client := New(zap.NewNop(), nil)
+
+	oldAddress := startPrivateBus(t)
+	oldScanner := connectBus(t, oldAddress)
+	oldApp, _, copyPID := startCopy(t, oldAddress)
+
+	got := client.busPIDs(t.Context(), oldScanner, []accRef{oldApp.ref})[0]
+	if got != copyPID {
+		t.Fatalf("busPIDs() = %d, want %d", got, copyPID)
+	}
+
+	newAddress := startPrivateBus(t)
+	newScanner := connectBus(t, newAddress)
+	newApp := accRef{Name: connectBus(t, newAddress).Names()[0]}
+
+	if newApp.Name != oldApp.ref.Name {
+		t.Fatalf("app is %s on the new bus, want the old name %s", newApp.Name, oldApp.ref.Name)
+	}
+
+	got = client.busPIDs(t.Context(), newScanner, []accRef{newApp})[0]
+	if got != os.Getpid() {
+		t.Errorf("busPIDs() = %d on the new bus, want %d", got, os.Getpid())
+	}
 }
 
 func TestClient_WalkGTK4Sensitive(t *testing.T) {

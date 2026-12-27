@@ -9,6 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
@@ -71,6 +72,21 @@ type windowFrame struct {
 	// size check.
 	FocusedAppID string
 	FocusedTitle string
+
+	// moveToProcess moves the walk to the process that owns the focused window
+	// and returns its frame. Nil keeps this one.
+	moveToProcess func(pid int) windowFrame
+}
+
+// inProcess returns the frame to check the focused window against, given the
+// window's pid. A source that knows the pid calls it before the size check.
+// pid is 0 when unknown.
+func (f windowFrame) inProcess(pid int) windowFrame {
+	if pid == 0 || f.moveToProcess == nil {
+		return f
+	}
+
+	return f.moveToProcess(pid)
 }
 
 // windowOriginSource gives the focused window's screen origin, to offset
@@ -111,8 +127,10 @@ func (s noWindowOrigin) start() {
 // originFor returns no origin on X11, which is correct. On Wayland without a
 // source (River, Wayfire) it returns CodeNotSupported, per "Stubs are loud" in
 // internal/adapter/platform/AGENTS.md.
-func (s noWindowOrigin) originFor(_ windowFrame) (image.Point, bool, error) {
+func (s noWindowOrigin) originFor(frame windowFrame) (image.Point, bool, error) {
 	if s.backend == platform.BackendX11 {
+		frame.inProcess(linux.X11FocusedWindowPID())
+
 		return image.Point{}, false, nil
 	}
 

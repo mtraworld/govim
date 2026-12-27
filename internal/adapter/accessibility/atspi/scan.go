@@ -55,6 +55,15 @@ func isNonTargetSurfaceApp(name string) bool {
 	}
 }
 
+// activeFrame is the window findActiveFrame picked. shared means several
+// windows have the same app and title, so it is a guess until the PID confirms
+// it.
+type activeFrame struct {
+	accRef
+
+	shared bool
+}
+
 // findActiveFrame finds the focused top level window. The focused app_id
 // (Wayland toplevel, or WM_CLASS on X11) beats ACTIVE, which marks background
 // frames on wlroots and Chromium under X11. Without an app_id the order is
@@ -64,7 +73,7 @@ func (c *Client) findActiveFrame(
 	ctx context.Context,
 	conn *dbus.Conn,
 	focusedAppID, focusedTitle string,
-) (accRef, bool) {
+) (activeFrame, bool) {
 	root := accRef{Name: atspiRegistryDest, Path: atspiRootPath}
 
 	start := time.Now()
@@ -73,7 +82,7 @@ func (c *Client) findActiveFrame(
 	if frame, ok := c.activeWindowMatching(focusedAppID, focusedTitle); ok {
 		c.logFrameSelection(start, "event-cache", 0, 0)
 
-		return frame, true
+		return activeFrame{accRef: frame}, true
 	}
 
 	// The title tells apart windows sharing an app_id.
@@ -131,7 +140,7 @@ func (c *Client) findActiveFrame(
 			if cand.focusedTitleCount == 1 {
 				c.logFrameSelection(start, "focused-title", len(apps), scanned)
 
-				return cand.focusedTitleFrame, true
+				return activeFrame{accRef: cand.focusedTitleFrame}, true
 			}
 
 			if haveFocusedTitle && cand.focusedTitleCount == 0 {
@@ -149,7 +158,7 @@ func (c *Client) findActiveFrame(
 			if cand.focusedShowingCount == 1 {
 				c.logFrameSelection(start, "focused-showing", len(apps), scanned)
 
-				return cand.focusedShowingFrame, true
+				return activeFrame{accRef: cand.focusedShowingFrame}, true
 			}
 
 			if focusedActiveDisambiguates {
@@ -159,14 +168,24 @@ func (c *Client) findActiveFrame(
 				if frame, ok := selectFrame(cand); ok {
 					c.logFrameSelection(start, "focused-active", len(apps), scanned)
 
-					return frame, true
+					return activeFrame{accRef: frame}, true
 				}
+			}
+
+			// Two copies of the app can have the same title. The compositor's PID
+			// settles it later (moveToProcess).
+			if cand.focusedTitleCount > 1 &&
+				!focusedActiveDisambiguates && !activeStateIdentifiesFocus {
+				c.logFrameSelection(start, "focused-title-shared", len(apps), scanned)
+
+				return activeFrame{accRef: cand.focusedTitleFrame, shared: true}, true
 			}
 		}
 
 		if len(matches) == 0 && haveFocusedTitle {
-			if frame, path, scanned, ok := c.findFocusedFrameByTitle(
-				ctx, conn, apps, names, focusedAppID, focusedTitle); ok {
+			frame, path, scanned, ok := c.findFocusedFrameByTitle(
+				ctx, conn, apps, names, focusedAppID, focusedTitle)
+			if ok || (frame.shared && !focusedActiveDisambiguates && !activeStateIdentifiesFocus) {
 				c.logFrameSelection(start, path, len(apps), scanned)
 
 				return frame, true
@@ -183,7 +202,7 @@ func (c *Client) findActiveFrame(
 			// wlroots. ACTIVE is unreliable, so an unresolved app gets no frame.
 			c.logFrameSelection(start, "focused-unresolved", len(apps), 0)
 
-			return accRef{}, false
+			return activeFrame{}, false
 		}
 	}
 
@@ -218,7 +237,7 @@ func (c *Client) findActiveFrame(
 
 	c.logFrameSelection(start, "full-scan", len(apps), scanned)
 
-	return frame, ok
+	return activeFrame{accRef: frame}, ok
 }
 
 // copyReadTimeout bounds the name reads and the frame reads in
@@ -237,9 +256,9 @@ func (c *Client) findFrameInOtherCopies(
 	apps []accRef,
 	read []int,
 	focusedAppID, focusedTitle string,
-) (accRef, int, bool) {
+) (activeFrame, int, bool) {
 	if c.titleScanMissed(focusedAppID, focusedTitle, apps) {
-		return accRef{}, 0, false
+		return activeFrame{}, 0, false
 	}
 
 	// An unrelated slow app must not fail the scan, so its error stays here.
@@ -283,6 +302,121 @@ func (c *Client) findFrameInOtherCopies(
 	return frame, scanned, found
 }
 
+// moveToProcess points win at the focused window's process, given its pid. App
+// and title don't tell two copies of an app apart, so win may be in the other
+// one. It reports whether win moved. win stays as it is when no app on the bus
+// has the pid (Flatpak, where a proxy holds the connection). When the process is
+// known but not its window, win becomes shared.
+func (c *Client) moveToProcess(
+	ctx context.Context,
+	conn *dbus.Conn,
+	win *atspiWindow,
+	pid int,
+) bool {
+	if !win.shared && c.busPIDs(ctx, conn, []accRef{win.ref})[0] == pid {
+		return false
+	}
+
+	frame, onBus, found := c.frameInProcess(ctx, conn, pid, win.focusedTitle)
+	if !onBus {
+		return false
+	}
+
+	c.logger.Debug("AT-SPI frame checked against the focused process",
+		zap.String("from", win.ref.Name), zap.String("to", frame.Name), zap.Bool("found", found))
+
+	win.shared = !found
+
+	if !found || frame == win.ref {
+		return false
+	}
+
+	win.ref = frame
+	c.noteWatchFrame(true, frame)
+
+	return true
+}
+
+// frameInProcess finds the window titled focusedTitle, or the only one showing,
+// in the process pid. onBus reports whether an app on the bus has that pid.
+func (c *Client) frameInProcess(
+	ctx context.Context,
+	conn *dbus.Conn,
+	pid int,
+	focusedTitle string,
+) (accRef, bool, bool) {
+	// A failure here keeps the frame we have, so its error stays here.
+	ctx = context.WithValue(ctx, atspiScanDiagKey{}, &atspiScanDiag{})
+
+	apps := c.children(ctx, conn, accRef{Name: atspiRegistryDest, Path: atspiRootPath})
+	onBus := false
+
+	metas := make([]appMeta, len(apps))
+	for index, appPID := range c.busPIDs(ctx, conn, apps) {
+		metas[index] = appMeta{skip: appPID != pid, matchesFocused: true}
+		onBus = onBus || appPID == pid
+	}
+
+	if !onBus {
+		return accRef{}, false, false
+	}
+
+	scans, _ := c.scanApps(ctx, conn, apps, metas, focusedTitle != "", focusedTitle, true)
+
+	cand := mergeFrameScan(scans)
+	cand.haveFocused = true
+	cand.focusedActiveDisambiguates = platform.DetectLinuxBackend() == platform.BackendX11
+
+	frame, ok := selectFrame(cand)
+
+	return frame, true, ok
+}
+
+// maxKnownPIDs bounds the PID map. A full map is cleared.
+const maxKnownPIDs = 1024
+
+// busPIDs returns the process ID behind each app's bus name, 0 when unknown.
+// The bus answers this itself, so an app that hangs can't slow it down. A bus
+// name is never reused on one connection, so each one is asked once.
+func (c *Client) busPIDs(ctx context.Context, conn *dbus.Conn, apps []accRef) []int {
+	ctx, cancel := context.WithTimeout(ctx, copyReadTimeout)
+	defer cancel()
+
+	c.pidMu.Lock()
+	defer c.pidMu.Unlock()
+
+	if c.pidConn != conn || len(c.pids) >= maxKnownPIDs {
+		c.pidConn = conn
+		c.pids = make(map[string]int)
+	}
+
+	calls := make(map[string]*dbus.Call)
+
+	for _, app := range apps {
+		if _, known := c.pids[app.Name]; !known {
+			calls[app.Name] = conn.BusObject().
+				GoWithContext(ctx, dbusGetConnectionPID, 0, nil, app.Name)
+		}
+	}
+
+	for name, call := range calls {
+		var pid uint32
+
+		<-call.Done
+
+		if call.Store(&pid) == nil {
+			c.pids[name] = int(pid)
+		}
+	}
+
+	pids := make([]int, len(apps))
+	for index, app := range apps {
+		pids[index] = c.pids[app.Name]
+	}
+
+	return pids
+}
+
 // titleMissTTL is how long a failed title scan is trusted. Short, since some
 // windows get their title a moment after opening.
 const titleMissTTL = 10 * time.Second
@@ -311,7 +445,7 @@ func (c *Client) findFocusedFrameByTitle(
 	apps []accRef,
 	names []string,
 	focusedAppID, focusedTitle string,
-) (accRef, string, int, bool) {
+) (activeFrame, string, int, bool) {
 	if index, ok := c.rememberedTitleApp(focusedAppID, apps); ok {
 		frame, scanned, found, _ := c.findFrameByTitle(
 			ctx, conn, apps[index:index+1], names[index:index+1], focusedTitle)
@@ -321,7 +455,7 @@ func (c *Client) findFocusedFrameByTitle(
 	}
 
 	if c.titleScanMissed(focusedAppID, focusedTitle, apps) {
-		return accRef{}, "", 0, false
+		return activeFrame{}, "", 0, false
 	}
 
 	frame, scanned, found, none := c.findFrameByTitle(ctx, conn, apps, names, focusedTitle)
@@ -329,6 +463,10 @@ func (c *Client) findFocusedFrameByTitle(
 		c.rememberTitleMatch(focusedAppID, frame.Name)
 
 		return frame, "focused-title-only", scanned, true
+	}
+
+	if frame.shared {
+		return frame, "focused-title-shared", scanned, false
 	}
 
 	if none {
@@ -340,19 +478,20 @@ func (c *Client) findFocusedFrameByTitle(
 		zap.Int("frames_scanned", scanned),
 		zap.Bool("remembered", none))
 
-	return accRef{}, "", scanned, false
+	return activeFrame{}, "", scanned, false
 }
 
 // findFrameByTitle returns the single showing frame titled focusedTitle, and
-// frames read. found means one match. none means a clean scan with no match,
-// the only result worth caching.
+// frames read. found means one match. With several it returns the first as a
+// shared guess. none means a clean scan with no match, the only result worth
+// caching.
 func (c *Client) findFrameByTitle(
 	ctx context.Context,
 	conn *dbus.Conn,
 	apps []accRef,
 	names []string,
 	focusedTitle string,
-) (accRef, int, bool, bool) {
+) (activeFrame, int, bool, bool) {
 	// A private diagnostic tells a clean miss from a failure, which is passed on
 	// to the caller's.
 	diag := &atspiScanDiag{}
@@ -377,12 +516,16 @@ func (c *Client) findFrameByTitle(
 
 	cand := mergeFrameScan(scans)
 	if cand.focusedTitleCount == 1 {
-		return cand.focusedTitleFrame, scanned, true, false
+		return activeFrame{accRef: cand.focusedTitleFrame}, scanned, true, false
+	}
+
+	if cand.focusedTitleCount > 1 {
+		return activeFrame{accRef: cand.focusedTitleFrame, shared: true}, scanned, false, false
 	}
 
 	clean := failure == nil && ctx.Err() == nil
 
-	return accRef{}, scanned, false, cand.focusedTitleCount == 0 && clean
+	return activeFrame{}, scanned, false, clean
 }
 
 // rememberTitleMatch records that busName owned the window matching

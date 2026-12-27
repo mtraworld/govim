@@ -36,6 +36,17 @@ func FocusedAppIdentity(backend string) (string, string, bool) {
 	}
 }
 
+// X11FocusedWindowPID returns the focused window's PID on X11, or 0 when it is
+// unknown.
+func X11FocusedWindowPID() int {
+	pid, err := x11FocusedApplicationPID()
+	if err != nil {
+		return 0
+	}
+
+	return pid
+}
+
 // gnomeFocusedAppIdentity reads the extension's cache. EnsureStarted runs
 // every read since the shell can reload the extension.
 func gnomeFocusedAppIdentity() (string, string, bool) {

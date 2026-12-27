@@ -31,6 +31,7 @@ func (n *niriOriginSource) start() {}
 
 // niriWindow mirrors the fields of `niri msg -j focused-window` we use.
 type niriWindow struct {
+	PID    int `json:"pid"`
 	Layout struct {
 		WindowSize             []int     `json:"window_size"`                //nolint:tagliatelle // niri wire format is snake_case.
 		TilePosInWorkspaceView []float64 `json:"tile_pos_in_workspace_view"` //nolint:tagliatelle // niri wire format is snake_case.
@@ -56,6 +57,8 @@ func (n *niriOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 	if winErr != nil {
 		return image.Point{}, false, winErr
 	}
+
+	frame = frame.inProcess(win.PID)
 
 	tileX, tileY, ok := niriOriginTile(win, frame.Width, frame.Height, n.logger)
 	if !ok {

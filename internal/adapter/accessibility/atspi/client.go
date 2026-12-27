@@ -145,6 +145,11 @@ type Client struct {
 	titleMatched   map[string]string
 	titleMissed    map[string]titleMiss
 
+	// pids maps a bus name on pidConn to its process ID (busPIDs).
+	pidMu   sync.Mutex
+	pidConn *dbus.Conn
+	pids    map[string]int
+
 	// Last window:activate, so frame selection can skip the registry scan. See
 	// events.go.
 	activeMu     sync.Mutex
@@ -224,7 +229,7 @@ func (c *Client) FrontmostWindow(ctx context.Context) (ax.Window, error) {
 		return &atspiWindow{}, nil
 	}
 
-	c.noteWatchFrame(true, frame)
+	c.noteWatchFrame(true, frame.accRef)
 
 	// The app name costs a round trip, so read it only at debug.
 	if ce := c.logger.Check(zap.DebugLevel, "AT-SPI selected active frame"); ce != nil {
@@ -235,8 +240,9 @@ func (c *Client) FrontmostWindow(ctx context.Context) (ax.Window, error) {
 	}
 
 	return &atspiWindow{
-		ref:          frame,
+		ref:          frame.accRef,
 		valid:        true,
+		shared:       frame.shared,
 		focusedAppID: focusedAppID,
 		focusedTitle: focusedTitle,
 	}, nil
@@ -289,6 +295,18 @@ func (c *Client) ClickableNodes(
 	}
 
 	place, haveOrigin := c.placementFor(ctx, conn, win)
+
+	// Still a guess between windows, and hints in the wrong one would click it.
+	if win.shared {
+		c.noteWatchFrame(true, accRef{})
+
+		ferr := diag.fatalErr()
+		if ferr != nil {
+			return nil, scanFailureError(ferr)
+		}
+
+		return nil, nil
+	}
 
 	// Recheck so a focus change can't pair this frame with another window's
 	// origin.
@@ -434,7 +452,8 @@ type placement struct {
 // (correct on X11, window relative on native Wayland). With one, elements use
 // window coordinates plus the origin, minus the frame's window position (client
 // side decorations). GTK 4 needs this because it reports a zero screen origin.
-// The source matches the origin to the frame by size and identity.
+// The source matches the origin to the frame by size and identity. It can also
+// move win to another copy of the app (moveToProcess).
 func (c *Client) placementFor(
 	ctx context.Context,
 	conn *dbus.Conn,
@@ -442,19 +461,31 @@ func (c *Client) placementFor(
 ) (placement, bool) {
 	screen := placement{coordType: atspiCoordScreen}
 
+	// A guess that can't be read may be the wrong copy of the app, and the source
+	// can still move win to the right one.
 	frameRect, frameOK := c.extents(ctx, conn, win.ref, atspiCoordScreen)
-	if !frameOK {
+	if !frameOK && !win.shared {
 		return screen, false
 	}
 
-	screen.frame = frameRect
-
-	origin, originKnown, originErr := c.windowOrigin.originFor(windowFrame{
+	frame := windowFrame{
 		Width:        frameRect.Dx(),
 		Height:       frameRect.Dy(),
 		FocusedAppID: win.focusedAppID,
 		FocusedTitle: win.focusedTitle,
-	})
+	}
+	frame.moveToProcess = func(pid int) windowFrame {
+		if c.moveToProcess(ctx, conn, win, pid) {
+			frameRect, _ = c.extents(ctx, conn, win.ref, atspiCoordScreen)
+			frame.Width, frame.Height = frameRect.Dx(), frameRect.Dy()
+		}
+
+		return frame
+	}
+
+	origin, originKnown, originErr := c.windowOrigin.originFor(frame)
+	screen.frame = frameRect
+
 	if originErr != nil {
 		// No origin is routine. A source that fails to respond leaves every hint
 		// misplaced, so report it.
