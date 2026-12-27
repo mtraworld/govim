@@ -363,6 +363,7 @@ func (c *Client) findFrameByTitle(
 			skip: isVirtualKeyboardApp(name) || isNonTargetSurfaceApp(name) ||
 				isDesktopShellApp(name),
 			matchesFocused: true,
+			titleOnly:      true,
 		}
 	}
 
@@ -460,6 +461,8 @@ type appMeta struct {
 	skip           bool
 	isShell        bool
 	matchesFocused bool
+	// titleOnly skips windows without the focused title.
+	titleOnly bool
 }
 
 // scannedFrame is one app frame from the registry scan, with its state bits.
@@ -652,8 +655,9 @@ func (c *Client) scanApps(
 	return results, framesScanned
 }
 
-// scanOneApp reads an app's frames, their ACTIVE and SHOWING bits, and titles
-// of the focused app's showing frames. Safe for concurrent use.
+// scanOneApp reads an app's frames and their ACTIVE and SHOWING bits. In the
+// focused app, only windows with the focused title are read when one is showing.
+// An app can have hundreds of windows. Safe for concurrent use.
 func (c *Client) scanOneApp(
 	ctx context.Context,
 	conn *dbus.Conn,
@@ -664,25 +668,112 @@ func (c *Client) scanOneApp(
 ) appFramesScan {
 	res := appFramesScan{scanned: true, isShell: meta.isShell, matchesFocused: meta.matchesFocused}
 
-	for _, frame := range c.children(ctx, conn, app) {
-		role := c.roleName(ctx, conn, frame)
-		if !isWindowRole(role) {
-			continue
+	refs := c.children(ctx, conn, app)
+
+	if meta.matchesFocused && haveFocusedTitle {
+		res.frames = c.readFrames(ctx, conn, c.titledFrames(ctx, conn, refs, focusedTitle))
+		for index := range res.frames {
+			res.frames[index].titleMatches = true
 		}
 
-		active, showing := c.frameStates(ctx, conn, frame)
-
-		scanned := scannedFrame{ref: frame, active: active, showing: showing}
-
-		// Titles are read only to tell the focused app's windows apart.
-		if meta.matchesFocused && showing && haveFocusedTitle {
-			scanned.titleMatches = titleMatchesFocused(c.name(ctx, conn, frame), focusedTitle)
+		isShowing := func(frame scannedFrame) bool { return frame.showing }
+		if meta.titleOnly || slices.ContainsFunc(res.frames, isShowing) {
+			return res
 		}
-
-		res.frames = append(res.frames, scanned)
 	}
 
+	res.frames = c.readFrames(ctx, conn, refs)
+
 	return res
+}
+
+// titledFrames returns the refs whose name is focusedTitle.
+func (c *Client) titledFrames(
+	ctx context.Context,
+	conn *dbus.Conn,
+	refs []accRef,
+	focusedTitle string,
+) []accRef {
+	var titled []accRef
+
+	readBatched(ctx, conn, refs, func(ctx context.Context, obj dbus.BusObject) *dbus.Call {
+		return obj.GoWithContext(ctx, atspiPropertiesGet, 0, nil, atspiAccessibleIfc, "Name")
+	}, func(ref accRef, call *dbus.Call) {
+		if titleMatchesFocused(c.propertyString(ctx, call), focusedTitle) {
+			titled = append(titled, ref)
+		}
+	})
+
+	return titled
+}
+
+// readFrames returns the top level windows among refs, with their state bits.
+func (c *Client) readFrames(ctx context.Context, conn *dbus.Conn, refs []accRef) []scannedFrame {
+	var windows []accRef
+
+	readBatched(ctx, conn, refs, func(ctx context.Context, obj dbus.BusObject) *dbus.Call {
+		return obj.GoWithContext(ctx, atspiAccessibleIfc+".GetRoleName", 0, nil)
+	}, func(ref accRef, call *dbus.Call) {
+		var role string
+		if c.callStore(ctx, call, &role) && isWindowRole(role) {
+			windows = append(windows, ref)
+		}
+	})
+
+	frames := make([]scannedFrame, 0, len(windows))
+
+	readBatched(ctx, conn, windows, func(ctx context.Context, obj dbus.BusObject) *dbus.Call {
+		return obj.GoWithContext(ctx, atspiAccessibleIfc+".GetState", 0, nil)
+	}, func(ref accRef, call *dbus.Call) {
+		frame := scannedFrame{ref: ref}
+
+		var states []uint32
+		if c.callStore(ctx, call, &states) && len(states) > 0 {
+			frame.active = atspiStateBit(states, atspiStateActive)
+			frame.showing = atspiStateBit(states, atspiStateShowing)
+		}
+
+		frames = append(frames, frame)
+	})
+
+	return frames
+}
+
+// frameBatch is how many windows are asked at once. An app answers one call at
+// a time, so a larger batch could run into atspiCallTimeout.
+const frameBatch = 64
+
+// readBatched sends one call per ref, frameBatch at a time, and hands them to
+// read in order. read waits for the reply. It stops after a batch the app was
+// too slow for.
+func readBatched(
+	ctx context.Context,
+	conn *dbus.Conn,
+	refs []accRef,
+	send func(ctx context.Context, obj dbus.BusObject) *dbus.Call,
+	read func(ref accRef, call *dbus.Call),
+) {
+	readBatch := func(batch []accRef) bool {
+		callCtx, cancel := context.WithTimeout(ctx, atspiCallTimeout)
+		defer cancel()
+
+		calls := make([]*dbus.Call, len(batch))
+		for index, ref := range batch {
+			calls[index] = send(callCtx, conn.Object(ref.Name, ref.Path))
+		}
+
+		for index, call := range calls {
+			read(batch[index], call)
+		}
+
+		return callCtx.Err() == nil
+	}
+
+	for batch := range slices.Chunk(refs, frameBatch) {
+		if !readBatch(batch) {
+			return
+		}
+	}
 }
 
 // mergeFrameScan folds per-app scans into frameCandidates in registry order.

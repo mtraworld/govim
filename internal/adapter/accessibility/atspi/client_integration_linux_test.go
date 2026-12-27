@@ -413,13 +413,10 @@ func TestClient_FindFocusedFrameByTitle(t *testing.T) {
 	}
 }
 
-// twoProcesses puts two processes of one app on a private bus, one with a
-// window titled "Inbox" and one with "Outbox", then an unrelated app. It returns
-// the bus address, the applications and their frames.
-func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accRef) {
+// exportRegistry puts the AT-SPI registry on the bus, listing apps.
+func exportRegistry(t *testing.T, address string, apps ...*fakeAccessible) {
 	t.Helper()
 
-	address := startPrivateBus(t)
 	registry := connectBus(t, address)
 
 	reply, err := registry.RequestName(atspiRegistryDest, dbus.NameFlagDoNotQueue)
@@ -427,13 +424,26 @@ func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accR
 		t.Fatalf("own %s: reply %v, error %v", atspiRegistryDest, reply, err)
 	}
 
-	root := &fakeAccessible{ref: accRef{Name: atspiRegistryDest, Path: atspiRootPath}}
+	exportFixture(t, registry, &fakeAccessible{
+		ref:      accRef{Name: atspiRegistryDest, Path: atspiRootPath},
+		children: apps,
+	})
+}
+
+// twoProcesses puts two processes of one app on a private bus, one with a
+// window titled "Inbox" and one with "Outbox", then an unrelated app. It returns
+// the bus address, the applications and their frames.
+func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accRef) {
+	t.Helper()
+
+	address := startPrivateBus(t)
 
 	windows := []struct{ app, title string }{
 		{appID, "Inbox"},
 		{appID, "Outbox"},
 		{"unrelated", "Settings"},
 	}
+	apps := make([]*fakeAccessible, 0, len(windows))
 	frames := make([]accRef, 0, len(windows))
 
 	for _, window := range windows {
@@ -449,13 +459,13 @@ func twoProcesses(t *testing.T, appID string) (string, []*fakeAccessible, []accR
 
 		exportFixture(t, conn, application)
 
-		root.children = append(root.children, application)
+		apps = append(apps, application)
 		frames = append(frames, frame.ref)
 	}
 
-	exportFixture(t, registry, root)
+	exportRegistry(t, address, apps...)
 
-	return address, root.children, frames
+	return address, apps, frames
 }
 
 // An app running as two processes is two AT-SPI apps with one name. The one
@@ -562,6 +572,70 @@ func TestClient_FindActiveFrameUnrelatedBusyApp(t *testing.T) {
 	if !found || got != frames[1] {
 		t.Errorf("findActiveFrame() = %v, found %v, want %v", got, found, frames[1])
 	}
+}
+
+// An app can have hundreds of windows. Reading them one at a time would take
+// over a second here.
+func TestClient_FindActiveFrameManyWindows(t *testing.T) {
+	const (
+		windows = 300
+		delay   = 5 * time.Millisecond
+		limit   = windows * delay / 3
+	)
+
+	address := startPrivateBus(t)
+
+	titles := make([]string, windows)
+	for index := range titles {
+		titles[index] = fmt.Sprintf("Document %d", index)
+	}
+
+	application := exportCopy(t, connectBus(t, address), titles...)
+	for _, frame := range application.children {
+		frame.nameDelay.Store(int64(delay))
+	}
+
+	exportRegistry(t, address, application)
+
+	scanner := connectBus(t, address)
+	want := application.children[windows-1].ref
+	start := time.Now()
+
+	got, ok := New(zap.NewNop(), nil).
+		findActiveFrame(t.Context(), scanner, "neru-lab", titles[windows-1])
+	if !ok || got != want {
+		t.Errorf("findActiveFrame() = %v, %v, want %v", got, ok, want)
+	}
+
+	if elapsed := time.Since(start); elapsed > limit {
+		t.Errorf(
+			"findActiveFrame() took %v with %d windows, want under %v",
+			elapsed,
+			windows,
+			limit,
+		)
+	}
+}
+
+// exportCopy puts an app on conn with a window for each title, and returns the
+// app.
+func exportCopy(t *testing.T, conn *dbus.Conn, titles ...string) *fakeAccessible {
+	t.Helper()
+
+	child := fixtureChild(conn.Names()[0])
+
+	application := child("app", "application")
+	application.name = "neru-lab"
+
+	for index, title := range titles {
+		frame := child(fmt.Sprintf("frame%d", index), "frame", atspiStateShowing)
+		frame.name = title
+		application.children = append(application.children, frame)
+	}
+
+	exportFixture(t, conn, application)
+
+	return application
 }
 
 func TestClient_WalkGTK4Sensitive(t *testing.T) {
