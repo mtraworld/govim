@@ -48,7 +48,8 @@ Each problem it finds is either refused or warned about.
   a setting that loads but cannot take effect. The file loads anyway.
 - **Not checked.** The values under `[grid]`, `[recursive_grid]`, `[bisect]`,
   `[vim]`, `[monitor_select]` and `[sticky_modifiers]` while that table has
-  `enabled = false`. A mistake there shows up once you turn it on.
+  `enabled = false`. A mistake there shows up once you turn it on. Neru still
+  checks the table's hotkeys and their steps.
 
 `neru config validate` prints both without touching the daemon. The daemon
 logs each warning when it loads the file. Why a problem is refused or only
@@ -107,8 +108,9 @@ see [Getting started](../guide/getting-started.md#bind-your-first-hotkey).
 | Navigation | `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` (Linux and Windows only) |
 | Function   | `F1` to `F24` (`F21` to `F24` on Linux and Windows only)                                              |
 
-- Modifier and key names are case-sensitive, so write `Cmd+Space`. Neru refuses
-  `cmd+space`, and it refuses `Esc` for `Escape`.
+- Modifier names are case-sensitive and key names are not. So `Cmd+Space` and
+  `Cmd+space` both work, and Neru refuses `cmd+space`. Write `Escape`, because
+  Neru refuses `Esc`.
 - **Shift with a symbol** names the key, not the character Shift types.
   `Shift` plus the `;` key is `"Shift+;"`, not `"Shift+:"`. Neru refuses a
   file that names the character. That covers every symbol Shift types on a US
