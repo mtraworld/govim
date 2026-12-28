@@ -1,8 +1,8 @@
 # Roadmap
 
 What Neru intends to work on next, and in what order. What works today is in the
-[Capability Matrix](../reference/platform-support.md#capability-matrix), and
-what is missing under [Known Gaps](../reference/platform-support.md#known-gaps).
+[capability matrix](../reference/platform-support.md#capability-matrix), and
+what is missing under [Known gaps](../reference/platform-support.md#known-gaps).
 
 ## Where things stand
 
@@ -13,8 +13,8 @@ roadmap has no platform feature list.
 ## Near term
 
 1. **Bugs on any platform.** A bug on Linux or Windows comes before any new
-   capability, as one on macOS does. Both have fewer users than macOS, so please
-   report what you find there.
+   capability, as one on macOS does. Both have fewer users than macOS, so report
+   what you find there.
 2. **Reliability over features.** Startup, config reload and mode transitions
    fail loudly and recover cleanly. Regressions here are fixed before anything
    else ships.

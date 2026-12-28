@@ -17,8 +17,8 @@ run the command shown next to each one, such as `neru hints`.
    middle-clicks.
 4. Press `Escape` to leave the mode.
 
-In hints, the grids and scroll, the arrow keys nudge the cursor a few pixels,
-so you can correct a near miss before you click.
+In hints, the grids, bisect and scroll, the arrow keys nudge the cursor a few
+pixels, so you can correct a near miss before you click.
 
 ## Hints
 
@@ -35,16 +35,16 @@ so you can correct a near miss before you click.
 
 If you mistype, press `Backspace`. To find an element by its text, press `/`
 and type. The
-[`[hints]` default hotkeys](../reference/configuration.md#hints-default-hotkeys) list
-all the keys hints mode handles.
+[`[hints]` default hotkeys](../reference/configuration.md#hints-default-hotkeys)
+list all the keys hints mode handles.
 
 Hints read the app's accessibility tree, so they suit native apps, browsers
 and Electron. If an app shows few or no hints, use a grid mode, or try another
 [hint strategy](../reference/configuration.md#hints).
 
 `neru roles --explain` shows which native roles your `clickable_roles` select
-here. [Troubleshooting](troubleshooting.md#hints-and-grids)
-covers the common causes. A tool that knows where the controls are can also
+here. [Troubleshooting](troubleshooting.md#hints-and-grids) covers the common
+causes. A tool that knows where the controls are can also
 [supply the targets](../reference/cli.md#supplying-your-own-targets).
 
 **Click on select.** Most people want hints to click as soon as the label is
@@ -102,7 +102,14 @@ Grid suits coarse jumps across large monitors. `Space` starts over.
 
 `neru grid --no-subgrid` skips step 3. The label alone selects the cell's
 center, so `neru grid --no-subgrid --action move_mouse` saves a key on every
-jump. Bind it to a second hotkey to keep the subgrid on the first.
+jump. Binding it replaces the default grid hotkey, so bind both to keep the
+subgrid:
+
+```toml
+[hotkeys]
+"Primary+Shift+G" = "grid"
+"Primary+Shift+J" = "grid --no-subgrid --action move_mouse"
+```
 
 ## Scroll
 
@@ -159,8 +166,10 @@ remaps them.
 
 ## More than a left click
 
-These work in all modes except two. Monitor select only picks a display, and
-vim uses its own keys for them.
+These work in hints, the grids, bisect and scroll. Vim has its own keys for
+clicks and drags, and monitor select only picks a display. A
+[mode you declare](../reference/configuration.md#modes) starts with only `Escape`
+bound.
 
 **Double and triple click.** Bind a chain, such as
 `"Ctrl+Enter" = "action left_click,left_click"`. See
@@ -173,13 +182,12 @@ middle drag are in [Recipes](recipes.md#drag-with-any-mouse-button).
 
 **Sticky modifiers.** Tap `Cmd`, `Ctrl`, `Alt` or `Shift` by itself inside a
 mode. It stays held for the following clicks and scrolls, and shows next to
-the cursor. So `Cmd` then `Shift+L` is a Cmd-click. Tap it again to release it. See
-[`[sticky_modifiers]`](../reference/configuration.md#sticky_modifiers).
+the cursor. So `Cmd` then `Shift+L` is a Cmd-click. Tap it again to release it.
+See [`[sticky_modifiers]`](../reference/configuration.md#sticky_modifiers).
 
 **Glide.** With `[held_repeat] enabled = true`, holding an arrow key glides
 the cursor smoothly. With `accel_enabled = true` it speeds up the longer you
-hold. See
-[`[held_repeat]`](../reference/configuration.md#held_repeat).
+hold. See [`[held_repeat]`](../reference/configuration.md#held_repeat).
 
 ## Several monitors
 

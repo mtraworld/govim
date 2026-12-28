@@ -11,13 +11,13 @@ want to change. All options are in the
 neru config init
 ```
 
-This writes the default config, with each option set to its default value.
-It goes to the first path in [Where Neru looks for the file](#where-neru-looks-for-the-file)
-that applies to you. A missing key keeps its default, so you can delete the
-lines you do not change.
+This writes each option with its default value, to the first path in
+[Where Neru looks for the file](#where-neru-looks-for-the-file) that applies to
+you. You can delete the lines you do not change.
 
-On Linux the `[hotkeys]` table is commented out. See [Bind your first hotkey](getting-started.md#bind-your-first-hotkey).
-The flags are under [`neru config init`](../reference/cli.md#neru-config-init).
+On Linux the `[hotkeys]` table is commented out. See
+[Bind your first hotkey](getting-started.md#bind-your-first-hotkey). The flags
+are under [`neru config init`](../reference/cli.md#neru-config-init).
 
 The file starts with a `#:schema` line, which lets Taplo and the Even Better
 TOML extension complete keys and flag mistakes. See
@@ -53,13 +53,15 @@ neru config validate   # check the file, no daemon needed
 neru config reload     # apply it to the running daemon
 ```
 
-Run `neru config validate` after each edit. Besides errors, it prints
-warnings for unknown keys and options that do nothing on this platform. The
-file still loads with them, and a reload only writes them to the log.
+Besides errors, `neru config validate` prints warnings for unknown keys and
+options that do nothing on this platform. The file still loads with them, and a
+reload only writes them to the log. If you started Neru with `-c PATH`, pass the
+same `-c PATH` to `validate`.
 
-A reload rebuilds hotkeys, overlays and services. If the file has an error, the
-reload fails and Neru keeps the previous config. At launch, an error stops
-Neru instead. It shows the error, prints it to stderr, and exits.
+A reload rebuilds hotkeys, overlays and services, and closes an open mode. If
+the file has an error, the reload fails and Neru keeps the previous config. At
+launch, an error stops Neru instead. It shows the error, prints it to stderr,
+and exits.
 
 Options read only at startup, such as `[logging]` and `[systray] enabled`,
 take effect after you [restart the daemon](troubleshooting.md#restart-the-daemon).
@@ -106,8 +108,8 @@ Each layer overrides the one before it:
 
 1. Built-in defaults for your platform.
 2. `config.toml`, the file you edit.
-3. The override file, which holds all your `neru config set` changes. It sits next
-   to your config and takes its name, so `config.toml` gets
+3. The override file, which holds all your `neru config set` changes. It sits
+   next to your config and takes its name, so `config.toml` gets
    `config.override.toml`.
 
 To drop all `neru config set` changes, delete the override file and run
