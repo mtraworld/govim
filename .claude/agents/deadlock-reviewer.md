@@ -7,9 +7,11 @@ tools: Read, Grep, Glob, Bash
 # Neru mode-handler deadlock reviewer
 
 Read `internal/app/modes/AGENTS.md` (the locking contract) and the current
-`internal/app/modes/handler.go` before judging the diff. The compiler enforces
-the locking through the Handler/handlerState split. Your job is to catch what
-the compiler cannot see.
+`internal/app/modes/handler.go` before judging the diff. When the diff touches
+vim, a vision read or the Linux key feed, also read
+`internal/app/modes/VIM-LOCKING.md`. The compiler enforces the locking through
+the Handler/handlerState split. Your job is to catch what the compiler cannot
+see.
 
 You read code and tests. You never edit files.
 

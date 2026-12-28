@@ -1,14 +1,13 @@
 ---
 name: neru-add-platform-feature
-description: "Implement or stub Neru functionality for a specific OS/backend: port contract, build-tagged file slots, factory wiring, CodeNotSupported stubs, capability matrix, contract tests, and the docs ownership table. Use for any change under internal/adapter/platform or any *_darwin/_linux/_windows file. Not for pure-Go domain logic."
+description: "Implement or stub a Neru capability for one OS or backend: port, file slot, stub, capability matrix, contract test. Use when a change touches internal/adapter/platform or a build-tagged file."
 ---
 
 # Platform work in Neru
 
-Platform code has Neru's strictest guardrails, and agents guess here most
-often. A good change goes in an existing file slot and crosses the boundary
-through a port. It returns `CodeNotSupported` wherever it is unimplemented,
-and the capability matrix reports it honestly.
+A good change goes in an existing file slot and crosses the boundary through a
+port. It returns `CodeNotSupported` wherever it is unimplemented, and the
+capability matrix lists it as unimplemented there.
 
 ## Before writing code
 
@@ -44,15 +43,14 @@ Checklist"), and each fact has exactly one home. Capability status goes in
 `docs/contributing/architecture.md` (shape only).
 Linux setup details go in `docs/guide/linux.md` / `docs/guide/linux-desktops.md`.
 
-## Verify
+## Completion
 
-```bash
-just lint                      # depguard enforces the One Rule
-go test ./internal/architecture/
-just test-foundation
-```
+Done when all four hold:
 
-Cross-compile the platforms you touched (`just build-linux`,
-`just build-windows`) even when you can't run them. Build tags hide breakage
-from a darwin-only `just build`. Then run the standard pre-commit gate. If you
-can't run integration tests on the target OS, ask a maintainer to.
+- `just build-linux` and `just build-windows` pass for each target you touched,
+  since build tags hide breakage from a host-only build. `just check-cross` is
+  not enough alone, because it vets with CGO off.
+- The capability matrix, the stub and the contract test agree on what works.
+- The `platform-boundary-reviewer` agent has no open finding on the diff.
+- The pre-commit gate from the root `AGENTS.md` passes. Name every platform you
+  could not run the change on, so a maintainer can.
