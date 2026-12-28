@@ -115,6 +115,11 @@ func TestDoctorCmd_ReportHidesUserText(t *testing.T) {
 
 	const secret = "sekret"
 
+	foreignRole := "ax:AXButton"
+	if runtime.GOOS == "darwin" {
+		foreignRole = "uia:Button"
+	}
+
 	valid := `
 [general]
 excluded_apps = ["com.` + secret + `.app"]
@@ -171,6 +176,11 @@ strategy = "contour"
 			name:     "other text in a disabled mode",
 			contents: "grid.enabled = false\ngrid.capture_scope = \"" + secret + "\"\n",
 			want:     []string{"values not shown: grid.capture_scope"},
+		},
+		{
+			name:     "roles for another platform only",
+			contents: "[hints]\nclickable_roles = [\"" + foreignRole + "\"]\n",
+			want:     []string{"no role in hints.clickable_roles applies here"},
 		},
 		{
 			name: "an empty config",

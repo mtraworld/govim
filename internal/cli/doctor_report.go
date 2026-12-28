@@ -175,6 +175,10 @@ func reportConfig(line func(string, ...any), loadResult *config.LoadResult) {
 		line("  - warnings: %d, see neru config validate", count)
 	}
 
+	if !checkClickableRoles(loadResult).Usable {
+		line("  - no role in hints.clickable_roles applies here, see neru roles --explain")
+	}
+
 	inert := make([]string, 0, len(loadResult.Inert))
 	for _, word := range loadResult.Inert {
 		inert = append(inert, word.Written())
