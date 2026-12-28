@@ -417,7 +417,7 @@ Remove-Item "$env:APPDATA\neru" -Recurse
 Remove-Item "$env:LOCALAPPDATA\neru" -Recurse
 ```
 
-In your PowerShell `$PROFILE`, delete the line
+In the file `$PROFILE.CurrentUserAllHosts` names, delete the line
 `# neru shell completion (managed by install.ps1)` and the one after it.
 
 Remove the PATH entry under *Edit environment variables for your account* in
