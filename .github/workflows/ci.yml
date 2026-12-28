@@ -105,7 +105,7 @@ jobs:
             # matches its tag.
             - name: Setup the toolchain
               id: toolchain
-              uses: y3owk1n/oku@v0.18.5
+              uses: y3owk1n/oku@v0.19.0
               env:
                   GITHUB_TOKEN: ${{ github.token }}
 
