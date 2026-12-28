@@ -12,12 +12,12 @@ installed the login service.
 - **Windows:** open Neru from the Start Menu, or run `neru launch`.
 - **Linux:** run `neru launch`.
 
-Check it with `neru status`.
+In a terminal, `neru launch` keeps running until you quit Neru. Open a second
+terminal and check it with `neru status`.
 
 ## Grant permissions
 
 Run `neru doctor`. It lists each permission and backend with its state.
-For a bug report, attach the output of `neru doctor --json`.
 
 ### macOS
 
@@ -56,21 +56,20 @@ neru config init
 ```
 
 Neru runs on built-in defaults without a file. To change them, write a config
-file. On first launch, macOS and Windows offer to write it for you.
-On Linux, Neru runs on defaults and posts a notification naming
-`neru config init`.
-[Configuring Neru](configuring.md) covers where it lives and how to apply
-edits.
+file. On first launch, macOS and Windows offer to write it for you. Linux posts a
+notification naming `neru config init`. [Configuring Neru](configuring.md) covers
+where the file lives and how to apply edits.
 
 ## Bind your first hotkey
 
 ### macOS and Windows
 
 Neru ships a hotkey for each built-in mode except vim and monitor select.
-Monitor select is also disabled. Modes you declare yourself get no hotkey.
-Hints is `Primary+Shift+Space`, where `Primary` is `Cmd` on macOS and `Ctrl`
-on Windows by default. The [default hotkeys](../reference/configuration.md#global-hotkeys)
-list the rest. Go on to [Try it](#try-it).
+Monitor select is also disabled. Modes you declare yourself get no hotkey. Hints
+is `Primary+Shift+Space`, where `Primary` is `Cmd` on macOS and `Ctrl` on
+Windows by default. The
+[default hotkeys](../reference/configuration.md#global-hotkeys) list the rest.
+Go on to [Try it](#try-it).
 
 ### Linux
 

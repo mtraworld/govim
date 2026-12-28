@@ -7,10 +7,10 @@ Wayland also needs two device permissions. Per-desktop notes are in
 ## Supported desktops
 
 Neru picks a backend once at startup from `XDG_CURRENT_DESKTOP`,
-`WAYLAND_DISPLAY` and `DISPLAY`. `neru doctor` shows it as `display_server`.
-A Wayland session takes `wayland-wlroots` when `XDG_CURRENT_DESKTOP` is unset,
-names a compositor in the first row, or contains `wlroots`, as labwc's
-`labwc:wlroots` does.
+`WAYLAND_DISPLAY` and `DISPLAY`. The `Platform` line of `neru status` names it,
+as in `linux/wayland-kde`. A Wayland session takes `wayland-wlroots` when
+`XDG_CURRENT_DESKTOP` is unset, names a compositor in the first row, or contains
+`wlroots`, as labwc's `labwc:wlroots` does.
 
 | Desktop                                                          | Backend           | Status                                                     |
 | ---------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
@@ -48,7 +48,8 @@ names a compositor in the first row, or contains `wlroots`, as labwc's
 5. Run `neru doctor`. All rows should be healthy.
 
 The install script offers step 2 for you. If you skip steps 2 and 3, Neru
-still runs with fewer features. See [Running without the permissions](#running-without-the-permissions).
+still runs with fewer features, except on GNOME, where modes need both. See
+[Running without the permissions](#running-without-the-permissions).
 
 ## Runtime libraries
 
@@ -57,9 +58,8 @@ before any Neru code runs. The install script lists each missing library
 first. On apt, dnf and pacman it also prints the command that finds the
 package.
 
-- **pipewire** handles screen capture on KDE. A missing
-  `libpipewire-0.3.so` stops the daemon on all desktops.
-- **libei** injects input on KDE, COSMIC and GNOME.
+- **pipewire** handles screen capture on KDE, COSMIC and GNOME.
+- **libei** and **liboeffis** inject input on KDE, COSMIC and GNOME.
 - **cairo**, **fontconfig**, **xkbcommon**, the Wayland client library and
   `libX11`, `libXtst`, `libXrandr`, `libXrender`, `libXext`, `libXfixes` draw
   overlays and talk to the display server.
@@ -73,17 +73,23 @@ clipboard tool. Install `wl-copy` (package `wl-clipboard`) on Wayland, or
 ### Debian / Ubuntu
 
 ```bash
-sudo apt-get install -y fonts-dejavu-core
+sudo apt-get install -y \
+  libei1 liboeffis1 libpipewire-0.3-0 libcairo2 libfontconfig1 \
+  libxkbcommon0 libwayland-client0 \
+  libx11-6 libxtst6 libxrandr2 libxrender1 libxext6 libxfixes3 \
+  fonts-dejavu-core
 ```
 
-Find the package for any other missing library with
-`apt-file search <library>` after `sudo apt-file update`.
+These are the names on Ubuntu 24.04 and Debian 13. If a release names one
+differently, find it with `apt-file search <library>` after
+`sudo apt-file update`.
 
 ### Fedora
 
 ```bash
 sudo dnf install -y \
-  libei pipewire-libs cairo libxkbcommon \
+  libei liboeffis pipewire-libs cairo fontconfig \
+  libxkbcommon libwayland-client \
   libX11 libXtst libXrandr libXrender libXext libXfixes \
   dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts
 ```
@@ -96,8 +102,9 @@ sudo pacman -S --needed \
   libxkbcommon libei fontconfig libpipewire ttf-dejavu
 ```
 
-On KDE, approve [screen sharing](linux-desktops.md#screen-sharing-consent)
-once, the first time a hint strategy needs a screen capture.
+On KDE, COSMIC and GNOME, approve
+[screen sharing](linux-desktops.md#screen-sharing-consent) once, the first time
+Neru needs a screen capture.
 
 ## Wayland keyboard capture permissions
 
@@ -109,8 +116,8 @@ modes, keys pass straight through. This needs [steps 2 and 3](#setup-steps).
 The `input` group can read every keyboard on the system. If that is too broad,
 use a tighter distro `udev` or ACL setup.
 
-On success Neru logs `Evdev keyboard proxy running` at startup and
-`Using Wayland evdev keyboard capture` when a mode opens.
+At startup Neru logs `Evdev keyboard proxy running`. Its `forwarding` field is
+true when `/dev/uinput` is writable too.
 
 ### Key remappers (kanata, keyd)
 
@@ -170,9 +177,10 @@ On Hyprland, Neru scrolls through a virtual wheel on `/dev/uinput`, because
 Chromium and Electron apps there ignore a scroll sent through the compositor.
 Elsewhere it scrolls through the compositor.
 
-Most distros make `/dev/uinput` root-only. The udev rule in [step 3](#setup-steps) opens it to the `input`
-group. The same device lets the keyboard proxy re-emit keys and gives
-`neru action feed` its fast path. Restart the daemon after adding the rule.
+Most distros make `/dev/uinput` root-only. The udev rule in
+[step 3](#setup-steps) opens it to the `input` group. The same device lets the
+keyboard proxy re-emit keys and gives `neru action feed` its fast path. Restart
+the daemon after adding the rule.
 
 ## Running without the permissions
 
@@ -183,7 +191,8 @@ Without the `input` group, Neru's `[hotkeys]` do nothing on Wayland. Bind
 Without a writable `/dev/uinput`:
 
 - Modes capture keys through the overlay's keyboard focus, so a hotkey chord
-  also reaches the focused app.
+  also reaches the focused app. On GNOME the overlay cannot take that focus, so
+  modes get no keys.
 - On Hyprland, scrolling goes through the compositor instead, which Chromium
   and Electron apps there ignore. `neru doctor` reports this under `scroll`.
 - Modified clicks may degrade, and `general.passthrough_unbounded_keys` does
@@ -194,41 +203,54 @@ Without a writable `/dev/uinput`:
 `neru services install` writes `neru.service` to
 `$XDG_CONFIG_HOME/systemd/user` (default `~/.config/systemd/user`), enables it
 at login, and starts it. `ExecStart` is the resolved path of the binary you ran,
-so reinstall after moving it. Other subcommands are in the
+so after moving it, run `neru services uninstall` and then
+`neru services install` again. Other subcommands are in the
 [CLI reference](../reference/cli.md#neru-services).
 
 The unit is anchored on `graphical-session.target` and needs your session's
 display variables. Desktop environments such as KDE Plasma and wrappers such as
-`uwsm` export them. A bare compositor started from a TTY needs this first in
-its config:
+`uwsm` export them. A bare compositor started from a TTY has to do this itself.
+systemd refuses to start `graphical-session.target` by name, so write a target
+that starts it:
+
+```ini
+# ~/.config/systemd/user/sway-session.target
+[Unit]
+Description=Sway session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+```
+
+Then start it from the compositor's config:
 
 ```sway
 # ~/.config/sway/config
-exec systemctl --user import-environment \
-  WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
 exec dbus-update-activation-environment --systemd \
-  WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
-exec systemctl --user start graphical-session.target
+  WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && \
+  systemctl --user start sway-session.target
 ```
 
-Hyprland, niri, Umbriel and River use their own socket variable, such as
-`HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET` or `UMBRIEL_SOCKET`, in place of
-`SWAYSOCK`. If the service does not start, check
-`systemctl --user status neru.service` and
+Keep it as one `exec`. Sway does not wait for one `exec` before it runs the next,
+so a separate line could start Neru before the variables are set.
+
+In place of `SWAYSOCK`, Hyprland uses `HYPRLAND_INSTANCE_SIGNATURE`, niri uses
+`NIRI_SOCKET` and Umbriel uses `UMBRIEL_SOCKET`. If the service does not start,
+check `systemctl --user status neru.service` and
 `systemctl --user is-active graphical-session.target`. If the target stays
 inactive, run `neru launch` from your compositor's autostart instead.
 
-- **oku's service.** With oku 0.18.0 or later,
-  `oku add -g github:y3owk1n/neru --service` writes `oku-neru.service` on the
-  same target, so the setup above applies to it too. Check it with
-  `oku service status neru`. Use it or `neru services install`, not both.
+- **oku's service.** `oku-neru.service` uses the same target, so the setup above
+  applies to it too. See [oku](installation.md#oku).
 - **Other init systems.** On runit, OpenRC or s6, `neru services` reports that
   it is not supported. Run `neru launch` from your session instead.
 - **A unit Neru did not write.** Neru manages only units starting with
   ``# Installed by `neru services install` ``. `install` and `uninstall` refuse
   any other `neru.service`, such as one from Nix or your distribution. To
-  switch, remove yours, for example with
-  `systemctl --user disable --now neru.service`, then run `neru services install`.
+  switch from a unit you wrote, run
+  `systemctl --user disable --now neru.service`, delete its file, run
+  `systemctl --user daemon-reload`, then `neru services install`. To switch from
+  a packaged one, remove the package that ships it.
 - **Relocated `$XDG_CONFIG_HOME`.** Set it in your session, not only a shell
   rc, because the user manager fixes its unit search path at login.
   `neru services install` refuses a directory outside that path.
@@ -243,15 +265,16 @@ Linux has under [Known gaps](../reference/platform-support.md#known-gaps).
 
 General problems are in [Troubleshooting](troubleshooting.md).
 
-### "WAYLAND_DISPLAY is not set"
+### "neru could not detect a Linux display server"
 
-Neru runs under X11 or a TTY, and uses the X11 backend when `DISPLAY` is set.
-When the error comes from the systemd service, see [Systemd user service](#systemd-user-service).
+Neither `WAYLAND_DISPLAY` nor `DISPLAY` is set, for example on a bare TTY. When
+the error comes from the systemd service, see
+[Systemd user service](#systemd-user-service).
 
 ### "neru does not recognize this Wayland compositor"
 
 `XDG_CURRENT_DESKTOP` resolved to `wayland-other`. Check it against
-[Supported backends](#supported-desktops) and
+[Supported desktops](#supported-desktops) and
 [Checking compositor protocols](linux-desktops.md#checking-compositor-protocols).
 
 ### "failed to connect to Wayland compositor"
@@ -266,8 +289,8 @@ See [Wayland keyboard capture permissions](#wayland-keyboard-capture-permissions
 
 ### "Keyboard capture unavailable: /dev/uinput is not writable"
 
-Modes fall back to the overlay's keyboard focus. Add the udev rule from
-[step 3](#setup-steps) and restart the daemon.
+Modes fall back to the overlay's keyboard focus, which GNOME does not allow. Add
+the udev rule from [step 3](#setup-steps) and restart the daemon.
 
 ### The touchpad stays active while typing
 

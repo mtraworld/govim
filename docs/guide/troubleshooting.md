@@ -16,8 +16,8 @@ neru hints    # does a mode open from the CLI?
 ```
 
 If the CLI cannot reach the daemon, start it with `neru launch`. For a bug
-report, paste the output of `neru doctor --json`. It holds all checks in one
-object. For more detail, see [Collecting diagnostics](#collecting-diagnostics).
+report, paste the output of `neru doctor --json`. For more detail, see
+[Collecting diagnostics](#collecting-diagnostics).
 
 ## Installing
 
@@ -49,8 +49,9 @@ profile. Allow signed scripts for your user, then open a new window:
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
 
-To drop the completion instead, delete the two lines under
-`# neru shell completion (managed by install.ps1)` in the profile.
+To drop the completion instead, delete the line
+`# neru shell completion (managed by install.ps1)` and the one after it from the
+profile.
 
 ### "error while loading shared libraries"
 
@@ -144,8 +145,8 @@ Neru does not hint. See
 
 ### Hints appear on things I cannot see
 
-Neru may be hinting invisible elements such as `row`, `list_item` and `cell`. Copy the
-`clickable_roles` list from the
+Neru may be hinting invisible elements such as `row`, `list_item` and `cell`.
+Copy the `clickable_roles` list from the
 [default config](https://github.com/y3owk1n/neru/blob/main/configs/default-config.toml),
 remove those roles, and run `neru config reload`.
 
@@ -195,8 +196,8 @@ additional_menubar_hints_targets = [
 5. Run `neru doctor`. Its `hotkeys` row counts the bindings the system
    refused, and the log names each one. On Linux X11 and Windows a binding is
    refused when another app has already registered the chord, so try another
-   chord. On macOS
-   a binding is refused only when Neru lacks the Accessibility permission.
+   chord. On macOS it is refused when Neru lacks the Accessibility permission, or
+   when macOS has no code for the key, such as `Insert`.
 
 On Linux, see [Bind your first hotkey](getting-started.md#bind-your-first-hotkey)
 first.
@@ -321,8 +322,8 @@ Windows, and end it.
 Neru does not watch the file. See
 [Apply your changes](configuring.md#apply-your-changes). Run
 `neru config validate`, then `neru config reload`. If the file has one error,
-Neru rejects the reload and keeps the previous config. To check which
-file the daemon read, see
+Neru rejects the reload and keeps the previous config. To check which file the
+daemon read, see
 [Where Neru looks for the file](configuring.md#where-neru-looks-for-the-file).
 
 A misspelled key is not an error. Neru skips it, and `neru config validate`
@@ -397,6 +398,10 @@ pkill neru && neru launch            # macOS, Linux
 taskkill /IM neru.exe; neru launch   # Windows PowerShell
 ```
 
+If `neru launch` says Neru is already running, the old daemon is still exiting.
+Run it again. If oku, Nix or home-manager installed the service, restart it with
+that tool, because `neru services` manages only its own.
+
 ### Log file locations
 
 By default the daemon logs only to the terminal that started it. To write a
@@ -444,11 +449,3 @@ Search the [issues](https://github.com/y3owk1n/neru/issues), then open one
 with the bug-report form. It asks for `neru doctor` output, your OS version,
 `neru --version`, the app, the relevant config, and the
 [log](#log-file-locations).
-
-## Emergency reset
-
-1. Force Neru to quit, as in
-   [The daemon stops responding](#the-daemon-stops-responding-or-will-not-quit).
-2. Remove it as [Uninstallation](installation.md#uninstallation) describes.
-3. Reinstall and run `neru launch`.
-4. On macOS, grant Accessibility permission again.

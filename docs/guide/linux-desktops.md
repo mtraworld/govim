@@ -23,7 +23,7 @@ Supported on Plasma 6.
 
 Neru keeps the grant in `remote-desktop.<desktop>.token` under
 `$XDG_STATE_HOME/neru/`, by default `~/.local/state/neru/`. `<desktop>` is the
-backend `neru doctor` shows as `display_server`, such as `wayland-kde`.
+backend in the `Platform` line of `neru status`, such as `wayland-kde`.
 
 Each desktop has a separate grant, so switching between them does not prompt
 again. To see the prompt again, delete that file or revoke the permission in
@@ -31,10 +31,10 @@ System Settings.
 
 ### Screen-sharing consent
 
-The `vision`, `contour` and `segment` hint strategies read the screen. The first time
-one needs a frame, KDE shows a source picker. Pick each screen Neru may read.
+The `vision`, `contour` and `segment` hint strategies read the screen. The first
+time one needs a frame, KDE shows a source picker. Pick each screen Neru may read.
 Hints on an unshared screen fail. Neru asks for monitors only, without the
-pointer. A capture never raises the picker by itself.
+pointer.
 
 Neru keeps this grant in `screen-cast.<desktop>.token` in the same directory.
 Delete that file, or revoke it in **System Settings > Apps & Window Management >
@@ -105,8 +105,7 @@ Hints read window positions from the compositor.
 On River, Wayfire and labwc, `--capture-scope window` falls back to the full
 screen. This applies to grid modes, `vision`, `contour` and `segment` alike.
 Neru logs a warning each time. `neru query window` and `move_mouse --window`
-refuse.
-Grid modes with the default screen scope are not affected. See also
+refuse. Grid modes with the default screen scope are not affected. See also
 [Known gaps](../reference/platform-support.md#known-gaps).
 
 ## X11 sessions
@@ -125,8 +124,9 @@ are untested.
 
 1. Make sure Xwayland is enabled. The daemon refuses to start without
    `DISPLAY`, because its overlay is an Xwayland window.
-2. Follow [Linux setup](linux.md#setup-steps). On GNOME the `input` group is
-   required, since keyboard capture has no fallback.
+2. Follow [Linux setup](linux.md#setup-steps). On GNOME the `input` group and a
+   writable `/dev/uinput` are both required, since keyboard capture has no
+   fallback.
 3. Start Neru. It installs and enables its extension, and warns once.
 4. **Log out and back in**, so GNOME Shell loads the extension.
 5. Approve the input and screen-sharing prompts, as on
@@ -153,13 +153,12 @@ scaled monitors. Turn it off. The daemon warns at startup when it sees this.
 ### Budgie, Cinnamon and Pantheon
 
 Budgie identifies as GNOME, so Neru gives it this backend. That path is
-untested, and Budgie's shell cannot load the extension. For Cinnamon and Pantheon, see
-[Supported desktops](linux.md#supported-desktops).
+untested, and Budgie's shell cannot load the extension. For Cinnamon and
+Pantheon, see [Supported desktops](linux.md#supported-desktops).
 
 ## Global hotkeys on Wayland
 
-Bind modes in one of two ways. X11 needs neither, since its `[hotkeys]` work
-with no permissions.
+Bind modes in one of two ways:
 
 | | Neru's `[hotkeys]` | Compositor keybindings |
 | --- | --- | --- |
@@ -197,8 +196,9 @@ binds {
 }
 ```
 
-On KDE Plasma, add them in **System Settings > Shortcuts > Custom Shortcuts**
-with the binary's full path, such as `/home/<you>/.local/bin/neru hints`.
+On KDE Plasma, add them in **System Settings > Keyboard > Shortcuts** with
+**Add New > Command or Script**. Use the binary's full path, such as
+`/home/<you>/.local/bin/neru hints`.
 
 ## Checking compositor protocols
 
