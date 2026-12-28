@@ -16,7 +16,7 @@ neru hints    # does a mode open from the CLI?
 ```
 
 If the CLI cannot reach the daemon, start it with `neru launch`. For a bug
-report, paste the output of `neru doctor --json`. For more detail, see
+report, paste the output of `neru doctor --report`. For more detail, see
 [Collecting diagnostics](#collecting-diagnostics).
 
 ## Installing
@@ -446,6 +446,7 @@ because debug logging slows hint activation.
 ## Getting help
 
 Search the [issues](https://github.com/y3owk1n/neru/issues), then open one
-with the bug-report form. It asks for `neru doctor` output, your OS version,
-`neru --version`, the app, the relevant config, and the
-[log](#log-file-locations).
+with the bug-report form. It asks for `neru --version`, your OS version,
+`neru doctor --report` output, the relevant config, and any other keyboard or
+window tools you run. Attach the [log](#log-file-locations) if it shows an
+error.

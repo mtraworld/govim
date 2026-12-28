@@ -18,14 +18,16 @@ body:
                 required: true
 
     - type: input
+      id: version
       attributes:
           label: Neru version
-          description: Run `neru --version` and paste the output.
+          description: Run `neru --version` and paste the first line.
           placeholder: "1.26.0"
       validations:
           required: true
 
     - type: dropdown
+      id: os
       attributes:
           label: Operating system
           description: Which OS are you running Neru on?
@@ -37,6 +39,7 @@ body:
           required: true
 
     - type: input
+      id: os-version
       attributes:
           label: OS version
           description: |
@@ -48,19 +51,24 @@ body:
           required: true
 
     - type: dropdown
+      id: mode
       attributes:
           label: Navigation mode
           description: Which mode were you using when the bug occurred?
           options:
-              - Recursive Grid
-              - Grid
               - Hints
+              - Grid
+              - Recursive Grid
+              - Bisect
               - Scroll
+              - Monitor Select
+              - Vim
               - N/A (startup / config / general)
       validations:
           required: true
 
     - type: textarea
+      id: what-happened
       attributes:
           label: What happened?
           description: Describe the bug clearly. What actually happened?
@@ -68,6 +76,7 @@ body:
           required: true
 
     - type: textarea
+      id: expected
       attributes:
           label: What did you expect?
           description: What did you expect to happen instead?
@@ -75,6 +84,7 @@ body:
           required: true
 
     - type: textarea
+      id: steps
       attributes:
           label: Steps to reproduce
           description: Minimal steps to reliably reproduce the issue.
@@ -87,6 +97,28 @@ body:
           required: true
 
     - type: textarea
+      id: doctor
+      attributes:
+          label: Output of `neru doctor --report`
+          description: |
+              Run `neru doctor --report` and paste all of it. It leaves out your hotkeys, commands and other text from your config.
+              If your version does not know `--report`, paste `neru doctor` instead. Leave this empty if Neru does not install or run.
+          render: text
+      validations:
+          required: false
+
+    - type: input
+      id: other-tools
+      attributes:
+          label: Other keyboard, mouse or window tools
+          description: |
+              Tools that remap keys, move windows or add virtual displays often cause or change a bug. List any that are running, and say if the bug still happens with them closed.
+          placeholder: "e.g., Karabiner-Elements, kanata, AutoHotkey, PowerToys, yabai, a KWin script, BetterDisplay, or none"
+      validations:
+          required: true
+
+    - type: textarea
+      id: config
       attributes:
           label: Config (relevant sections)
           description: Paste the relevant sections of your config TOML. Remove any parts that aren't related to the bug.
@@ -95,6 +127,7 @@ body:
           required: false
 
     - type: textarea
+      id: screenshots
       attributes:
           label: Screenshots / recordings
           description: For UI issues (overlay misalignment, missing hints, etc.), a screenshot or short recording is very helpful.
@@ -102,12 +135,13 @@ body:
           required: false
 
     - type: textarea
+      id: context
       attributes:
           label: Additional context
           description: |
               Any other relevant details:
-              - **macOS**: Mac model, keyboard type, other input apps (Karabiner-Elements, BetterTouchTool, Hammerspoon, etc.)
-              - **Linux**: Desktop environment (GNOME, KDE, etc.), display server (X11/Wayland), accessibility toolkit
+              - **macOS**: Mac model, keyboard type
+              - **Linux**: Desktop environment or compositor
               - **Windows**: Input method editors, accessibility tools
               - **General**: Affected application, workarounds you've found
       validations:
