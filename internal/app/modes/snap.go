@@ -179,9 +179,9 @@ func (h *Handler) snapStrategy(bundleID, override string) (string, bool) {
 }
 
 // askScreenCapturePermission opens the permission dialog on a goroutine and
-// calls answered off h.mu with the choice. While a dialog is open, the latest
-// caller gets its answer and no other dialog opens, since each one holds a
-// thread.
+// calls answered off h.mu with the choice, or restarts Neru when only a new
+// process has the grant. While a dialog is open, the latest caller gets its
+// answer and no other dialog opens, since each one holds a thread.
 func (h *Handler) askScreenCapturePermission(answered func(ports.ScreenCaptureConsent)) {
 	if h.captureAnswer.Swap(&answered) != nil {
 		return
@@ -192,26 +192,21 @@ func (h *Handler) askScreenCapturePermission(answered func(ports.ScreenCaptureCo
 	go func() {
 		consent := system.RequestScreenCapturePermission(ctx)
 
+		// Neru ends here, so captureAnswer stays set and no other dialog opens.
+		if consent == ports.ScreenCaptureRestart {
+			h.restart()
+
+			return
+		}
+
 		(*h.captureAnswer.Swap(nil))(consent)
 	}()
 }
 
 // requestScreenCapturePermission opens the permission dialog for a snap or vim
-// press that already failed, so a grant helps the next press. Quit shuts Neru
-// down.
+// press that already failed, so a grant helps the next press.
 func (h *Handler) requestScreenCapturePermission() {
-	h.askScreenCapturePermission(func(consent ports.ScreenCaptureConsent) {
-		if consent != ports.ScreenCaptureQuit {
-			return
-		}
-
-		h.mu.Lock()
-		defer h.mu.Unlock()
-
-		if h.ctx.Err() == nil {
-			h.shutdown()
-		}
-	})
+	h.askScreenCapturePermission(func(ports.ScreenCaptureConsent) {})
 }
 
 // readSnapScope reads what a snap needs from the active mode.

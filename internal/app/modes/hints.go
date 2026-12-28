@@ -392,8 +392,8 @@ func (h *Handler) resumeHintActivationAfterPermission(
 	}
 
 	switch consent {
-	case ports.ScreenCaptureQuit:
-		h.shutdown()
+	case ports.ScreenCaptureRestart:
+		// askScreenCapturePermission handled it.
 	case ports.ScreenCaptureCanceled:
 		// Canceled is also returned when the gate is unreachable (a stopped
 		// xdg-desktop-portal on KDE), so log it.

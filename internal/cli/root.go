@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
 	"github.com/y3owk1n/neru/v2/internal/buildinfo"
 	"github.com/y3owk1n/neru/v2/internal/cli/cliutil"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
@@ -20,12 +22,17 @@ const (
 	// activation), or the client hangs up first and the daemon logs a spurious
 	// "broken pipe".
 	DefaultIPCTimeoutSeconds = 10
+
+	// lockRetries and lockRetryDelay bound the wait for the instance lock.
+	lockRetries    = 5
+	lockRetryDelay = 20 * time.Millisecond
 )
 
 var (
 	configPath string
-	// LaunchFunc is set by main to handle daemon launch.
-	LaunchFunc func(configPath string)
+	// LaunchFunc is set by main to handle daemon launch. It returns when the
+	// daemon ends, and reports whether to start it again.
+	LaunchFunc func(configPath string) bool
 	// timeoutSec is set by --timeout. Defaults to DefaultIPCTimeoutSeconds so
 	// pre-parse use matches.
 	timeoutSec = DefaultIPCTimeoutSeconds
@@ -149,7 +156,7 @@ func launchProgram(cmd *cobra.Command, cfgPath string) error {
 	}
 
 	// The ping misses a daemon still in a startup dialog. The lock does not.
-	release, lockErr := ipcendpoint.AcquireInstanceLock()
+	release, lockErr := acquireInstanceLock()
 	if errors.Is(lockErr, ipcendpoint.ErrAlreadyRunning) {
 		cmd.Println("Neru is already running")
 
@@ -176,9 +183,51 @@ func launchProgram(cmd *cobra.Command, cfgPath string) error {
 		}
 	}
 
-	LaunchFunc(cfgPath)
+	if !LaunchFunc(cfgPath) {
+		return nil
+	}
 
-	return nil
+	// The new daemon takes the lock.
+	release()
+
+	return restartDaemon()
+}
+
+// daemonStartingState says why a running daemon doesn't answer. Only macOS has
+// startup alerts that wait for the user.
+func daemonStartingState() string {
+	if platform.IsDarwin() {
+		return "still starting, or waiting for your answer in an alert on screen"
+	}
+
+	return "still starting, or not responding"
+}
+
+// acquireInstanceLock takes the instance lock. It retries while the lock is
+// held, since daemonStarting holds it for a moment.
+func acquireInstanceLock() (func(), error) {
+	for range lockRetries {
+		release, err := ipcendpoint.AcquireInstanceLock()
+		if !errors.Is(err, ipcendpoint.ErrAlreadyRunning) {
+			return release, err
+		}
+
+		time.Sleep(lockRetryDelay)
+	}
+
+	return ipcendpoint.AcquireInstanceLock()
+}
+
+// daemonStarting reports whether a daemon runs that doesn't answer yet, which
+// on macOS may be one waiting for a permission. Call it only when no server
+// answers. Always false on Windows, which has no instance lock.
+func daemonStarting() bool {
+	release, err := acquireInstanceLock()
+	if err == nil {
+		release()
+	}
+
+	return errors.Is(err, ipcendpoint.ErrAlreadyRunning)
 }
 
 // sendCommand transmits a command to the running Neru daemon via IPC.
@@ -195,6 +244,10 @@ func needsDaemon(_ *cobra.Command, _ []string) error {
 
 func requiresRunningInstance() error {
 	if !ipc.IsServerRunning() {
+		if daemonStarting() {
+			return derrors.New(derrors.CodeIPCServerNotRunning, "neru is "+daemonStartingState())
+		}
+
 		return derrors.New(
 			derrors.CodeIPCServerNotRunning,
 			"neru is not running. Start it first with 'neru' or 'neru launch'",

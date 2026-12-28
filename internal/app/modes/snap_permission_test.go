@@ -20,9 +20,9 @@ import (
 
 func TestHandler_SnapNoPermission(t *testing.T) {
 	modal := newPermissionModal()
-	shutdownCalled := make(chan struct{})
+	restarted := make(chan struct{})
 
-	handler := newVisionHintsHandler(modal.system, zap.NewNop(), func() { close(shutdownCalled) })
+	handler := newVisionHintsHandler(modal.system, zap.NewNop(), func() { close(restarted) })
 
 	_, err := handler.Snap(context.Background(), SnapOptions{})
 	if !derrors.IsCode(err, derrors.CodeActionFailed) {
@@ -43,12 +43,12 @@ func TestHandler_SnapNoPermission(t *testing.T) {
 		t.Fatalf("second Snap() error = %v, want an action failure", err)
 	}
 
-	modal.consent <- ports.ScreenCaptureQuit
+	modal.consent <- ports.ScreenCaptureRestart
 
 	select {
-	case <-shutdownCalled:
+	case <-restarted:
 	case <-time.After(2 * time.Second):
-		t.Fatal("quit consent never reached shutdown")
+		t.Fatal("Neru never restarted to use the grant")
 	}
 }
 

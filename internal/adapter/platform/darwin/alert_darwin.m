@@ -208,47 +208,46 @@ int NeruShowAccessibilityPermissionStartupAlert(void) {
 	}
 }
 
+// Set once a check finds the Accessibility permission.
+static atomic_bool gAccessibilityGranted = false;
+
+void NeruAccessibilityWasGranted(void) { NeruPermissionGranted(&gAccessibilityGranted); }
+
 /// Internal function to show the accessibility permission alert on main thread.
 static int showAccessibilityPermissionStartupAlertOnMainThread(void) {
 	ensureApplication();
 
 	// macOS 27.3 has no prompt, so the user adds Neru to the list by hand.
 	static const NSOperatingSystemVersion macOS273 = {27, 3, 0};
-	NSString *steps = [[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS273]
-	                      ? @"Click Request Permission to open System Settings. Click +, pick Neru under Recently "
-	                        @"Requested, then click Override System Protections, not Choose Apps. Return here and "
-	                        @"click Granted, Start Neru."
-	                      : @"Click Request Permission to open the macOS permission flow, grant access in System "
-	                        @"Settings, then return here and click Granted, Start Neru.";
+	BOOL byHand = [[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS273];
+	NSString *steps = byHand ? @"Click Open System Settings. There, click +, pick Neru under Recently Requested, then "
+	                           @"click Override System Protections, not Choose Apps."
+	                         : @"Click Request Permission, then turn on Neru in System Settings.";
+	BOOL requested = NO;
 
-	while (NeruCheckAccessibilityPermissions() != 1) {
+	while (!atomic_load(&gAccessibilityGranted) && NeruCheckAccessibilityPermissions() != 1) {
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = @"Accessibility Permission Needed";
-		alert.informativeText = [@"Neru needs Accessibility permission to respond to your keys, find what you can "
-		                         @"click, and move and click the pointer.\n\n" stringByAppendingString:steps];
+		alert.informativeText = [NSString stringWithFormat:@"Neru needs Accessibility permission to respond to your "
+		                                                   @"keys, find what you can click, and move and click the "
+		                                                   @"pointer.\n\n%@ Neru then starts by itself.",
+		                                                   steps];
 		alert.alertStyle = NSAlertStyleWarning;
 
-		[alert addButtonWithTitle:@"Request Permission"];
-		[alert addButtonWithTitle:@"Granted, Start Neru"];
+		[alert addButtonWithTitle:byHand ? @"Open System Settings" : @"Request Permission"];
 		[alert addButtonWithTitle:@"Quit"];
 
-		[[alert window] setLevel:NSFloatingWindowLevel];
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-		[[alert window] center];
-		[[alert window] makeKeyAndOrderFront:nil];
-		[NSApp activateIgnoringOtherApps:YES];
-
-		NSModalResponse response = NeruRunAlert(alert);
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+		NSModalResponse response = NeruRunPermissionAlert(alert, !requested, &gAccessibilityGranted);
 
 		if (response == NSAlertFirstButtonReturn) {
 			NeruRequestAccessibilityPermissions();
-		} else if (response == NSAlertThirdButtonReturn) {
+			requested = YES;
+		} else if (response == NSAlertSecondButtonReturn) {
 			return 2;
 		}
 	}
 
-	return 1;
+	return NeruCheckAccessibilityPermissions() == 1 ? 1 : 3;
 }
 
 #pragma mark - Notification Delegate

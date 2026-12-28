@@ -19,7 +19,14 @@ func printClientDoctorWithoutDaemon(cmd *cobra.Command) error {
 	profile := platform.CurrentProfile()
 
 	cmd.Println()
-	cmd.Println("Daemon not running. Showing what this platform declares.")
+
+	state, next := "Daemon not running.", "Start the daemon with: neru launch"
+	if daemonStarting() {
+		state = "Daemon " + daemonStartingState() + "."
+		next = "Run neru doctor again once it has started."
+	}
+
+	cmd.Println(state + " Showing what this platform declares.")
 
 	caps, known := declaredCapabilities(profile.OS)
 	if known {
@@ -37,7 +44,7 @@ func printClientDoctorWithoutDaemon(cmd *cobra.Command) error {
 	cmd.Printf("  Primary:  %s\n", profile.PrimaryModifier)
 	cmd.Printf("  Display:  %s\n", profile.DisplayServer)
 	cmd.Println()
-	cmd.Println("Start the daemon with: neru launch")
+	cmd.Println(next)
 
 	return &silentError{err: errDaemonNotRunning}
 }

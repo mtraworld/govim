@@ -67,8 +67,11 @@ Neru needs Accessibility permission. See
 
 Neru is not signed with a developer certificate, so macOS treats each update
 as a new app. The old entry stays in the list but no longer applies. Neru
-shows its permission alert at launch. Click **Request Permission** to remove
-the stale entry, then add Neru again as Grant permissions describes.
+shows its permission alert at launch. Click **Open System Settings**
+(**Request Permission** before macOS 27.3) to remove the stale entry, then add
+Neru again as Grant permissions describes. The alert closes and Neru starts by
+itself. Until then `neru doctor` and `neru status` say that Neru waits for your
+answer.
 
 On macOS 27.3, Neru treats a **Choose Apps** grant as not granted. Pick
 **Override System Protections** instead.
@@ -76,19 +79,18 @@ On macOS 27.3, Neru treats a **Choose Apps** grant as not granted. Pick
 If `neru doctor` still reports an error, remove Neru from the list with **-**,
 add it again, and [restart the daemon](#restart-the-daemon).
 
-**Request Permission** removes the stale entry only when `neru` runs from
-`Neru.app`. For a plain binary such as `bin/neru`, remove the old entry with
-**-** after each rebuild.
+That button removes the stale entry only when `neru` runs from `Neru.app`. For
+a plain binary such as `bin/neru`, remove the old entry with **-** after each
+rebuild.
 
 ### Screen Recording stays not granted after you grant it
 
-`neru doctor` shows the grant as `screen_recording`. If it says `not granted`
-while Neru is switched on in System Settings, [restart the
-daemon](#restart-the-daemon) first. macOS applies the grant only after a
-restart. If it still says `not granted`, the entry belongs to an older build,
+`neru doctor` shows the grant as `screen_recording`. Neru restarts by itself
+when you allow it while its alert is open. If it says `not granted` while Neru
+is switched on in System Settings, [restart the daemon](#restart-the-daemon)
+first. If it still says `not granted`, the entry belongs to an older build,
 which can happen after an update. Run `neru vim`, click **Request Permission**
-once in Neru's alert to reset the entry, switch Neru on, and restart the
-daemon.
+once in Neru's alert to reset the entry, and switch Neru on.
 
 ### Modes do not open while a password field is focused
 

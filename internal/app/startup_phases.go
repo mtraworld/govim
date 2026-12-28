@@ -283,7 +283,7 @@ func initializeModeHandler(app *App) {
 		BisectComponent:        app.bisectComponent,
 		RefreshHotkeys:         func() { app.hotkeys.RefreshFor("") },
 		ExecuteActionSequence:  app.runActionSequenceWithEnv,
-		Shutdown:               app.Quit,
+		Restart:                app.Restart,
 		System:                 app.systemPort,
 		Clipboard:              app.clipboard,
 		Vision:                 app.vision,
