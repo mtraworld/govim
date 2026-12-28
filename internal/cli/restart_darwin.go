@@ -106,13 +106,12 @@ func runNewDaemon() error {
 
 	daemon := exec.CommandContext(context.Background(), path, os.Args[1:]...)
 	daemon.Stdin, daemon.Stdout, daemon.Stderr = os.Stdin, os.Stdout, os.Stderr
-
-	// The terminal sends Ctrl-C to both processes, and a second one would force
-	// the daemon to quit. Catch it here only to keep waiting.
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGINT)
+	// Its own group, so each signal reaches it once, from here. A second Ctrl-C
+	// or SIGTERM would force it to quit.
+	daemon.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGTERM)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGTSTP, syscall.SIGCONT)
 
 	// Leave a hangup ignored under nohup.
 	if !signal.Ignored(syscall.SIGHUP) {
@@ -126,7 +125,15 @@ func runNewDaemon() error {
 
 	go func() {
 		for sig := range signals {
-			_ = daemon.Process.Signal(sig)
+			if sig != syscall.SIGTSTP {
+				_ = daemon.Process.Signal(sig)
+
+				continue
+			}
+
+			// Ctrl-Z stops both. SIGCONT is passed on once the shell resumes this one.
+			_ = daemon.Process.Signal(syscall.SIGSTOP)
+			_ = syscall.Kill(os.Getpid(), syscall.SIGSTOP)
 		}
 	}()
 
