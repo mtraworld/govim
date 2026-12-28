@@ -1,0 +1,4 @@
+interface:
+  display_name: "Troubleshoot Neru"
+  short_description: "Find out why Neru misbehaves, then fix the config or prepare a bug report"
+  default_prompt: "Use $neru-troubleshoot to find out why Neru is not working for me and fix it or prepare a bug report."
