@@ -106,11 +106,13 @@ func runNewDaemon() error {
 
 	daemon := exec.CommandContext(context.Background(), path, os.Args[1:]...)
 	daemon.Stdin, daemon.Stdout, daemon.Stderr = os.Stdin, os.Stdout, os.Stderr
-	// Its own group, so Ctrl-C reaches it once, from here.
-	daemon.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	// The terminal sends Ctrl-C to both processes, and a second one would force
+	// the daemon to quit. Catch it here only to keep waiting.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGINT)
 
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(signals, syscall.SIGTERM)
 
 	// Leave a hangup ignored under nohup.
 	if !signal.Ignored(syscall.SIGHUP) {
