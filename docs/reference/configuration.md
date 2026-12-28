@@ -46,6 +46,9 @@ Each problem it finds is either refused or warned about.
   sees `NERU_OK=false`.
 - **Warned.** An unknown key, an option that does nothing on this platform, or
   a setting that loads but cannot take effect. The file loads anyway.
+- **Not checked.** The values under `[grid]`, `[recursive_grid]`, `[bisect]`,
+  `[vim]`, `[monitor_select]` and `[sticky_modifiers]` while that table has
+  `enabled = false`. A mistake there shows up once you turn it on.
 
 `neru config validate` prints both without touching the daemon. The daemon
 logs each warning when it loads the file. Why a problem is refused or only
@@ -104,6 +107,8 @@ see [Getting started](../guide/getting-started.md#bind-your-first-hotkey).
 | Navigation | `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` (Linux and Windows only) |
 | Function   | `F1` to `F24` (`F21` to `F24` on Linux and Windows only)                                              |
 
+- Modifier and key names are case-sensitive, so write `Cmd+Space`. Neru refuses
+  `cmd+space`, and it refuses `Esc` for `Escape`.
 - **Shift with a symbol** names the key, not the character Shift types.
   `Shift` plus the `;` key is `"Shift+;"`, not `"Shift+:"`. Neru refuses a
   file that names the character. That covers every symbol Shift types on a US
@@ -143,8 +148,10 @@ Neru drops every default chord that opens the same mode, so in the example
 both. This holds with flags too, as in `"Ctrl+Space" = "hints --action
 left_click"`.
 
-Disabling a mode (`enabled = false`) also removes its default launcher hotkey,
-and `neru <mode>` then fails with [`ERR_MODE_DISABLED`](ipc.md#response-codes).
+Disabling a mode (`enabled = false`) also removes each `[hotkeys]` binding
+whose only step opens it, including one you wrote. `neru <mode>` then fails with
+[`ERR_MODE_DISABLED`](ipc.md#response-codes). Keep at least one of hints, grid,
+recursive grid, bisect and vim enabled, or Neru refuses the file.
 
 ### Per-mode hotkeys
 
@@ -174,27 +181,20 @@ defaults listed in its own section:
 "Right"     = "action move_mouse_relative --dx=10 --dy=0"
 ```
 
-A binding runs one sequence at a time. A binding is a key in the mode it is
-bound in, so the same key bound in two modes runs in each without waiting for
-the other.
+A binding runs one sequence at a time. Neru drops a press that arrives while
+the binding's sequence still runs, whether the key repeats or you tap it again.
+So a binding whose steps sleep or wait on a mode ignores its own key until the
+run finishes. See [`[held_repeat]`](#held_repeat) for the cadence this gives a
+held key.
 
-A press that arrives while the binding's sequence is still running is dropped,
-not queued. It is the key repeating, or a second tap during the run. Two copies
-of one binding would share the cursor slot their steps save and restore, and
-their `left_mouse_down` and `left_mouse_up` steps would interleave on the way
-to the application.
-
-So a binding whose sequence sleeps or waits on a mode ignores its own key until
-that run finishes. Different bindings do not wait for each other, and nothing
-is left to run once the key is released. See [`[held_repeat]`](#held_repeat)
-for the cadence this gives a held key.
+Different bindings do not wait for each other. The same key bound in two modes
+counts as two bindings.
 
 ### Per-app hotkey overrides
 
 `[[<mode>.app_configs]]` overrides `[<mode>.hotkeys]` for `hints`, `grid`,
 `recursive_grid`, `bisect`, `vim`, `scroll` and declared modes
-(`[[modes.<name>.app_configs]]`), under the same
-[merging rules](#merging-behavior).
+(`[[modes.<name>.app_configs]]`).
 
 ```toml
 [[hints.app_configs]]
@@ -203,18 +203,18 @@ hotkeys = { "Return" = "action left_click", "Shift+L" = "__disabled__" }
 ```
 
 An entry applies while its app is focused. Its `hotkeys` merge over the
-mode's table, and each other field it sets replaces the mode's value. A field
-left out, or a string left empty, keeps the mode's value.
+mode's table, and `"__disabled__"` removes one key. An empty `hotkeys` changes
+nothing. Each other field the entry sets replaces the mode's value. A field left
+out, or a string left empty, keeps the mode's value.
 
 The bool fields have a third state, unset. So an entry can write
 `ignore_clickable_check = false` to turn off for one app what `[hints]` turns
 on.
 
 Neru refuses two entries in one mode with the same `bundle_id`, compared
-regardless of case. It also refuses a field that belongs to another mode, such
-as `scroll_step` under
-`[[hints.app_configs]]` or `additional_clickable_roles` under
-`[[grid.app_configs]]`.
+regardless of case. Write only the fields listed for that mode. Neru refuses
+some others, such as `scroll_step` under `[[hints.app_configs]]`, and ignores
+the rest.
 
 #### Per-app global hotkey overrides
 
@@ -225,6 +225,9 @@ A root-level `[[app_configs]]` entry overrides `[hotkeys]` for one app:
 bundle_id = "com.apple.Terminal"
 hotkeys = { "Cmd+Space" = "hints", "Cmd+Shift+Space" = "__disabled__" }
 ```
+
+Here a new chord for a mode does not remove the old one, so the example disables
+it.
 
 #### App identity across platforms (`bundle_id`)
 
@@ -324,9 +327,8 @@ indicator = "Window"
 
 The name is the table key: letters, digits, `_` and `-`, starting with a
 letter. Neru refuses the built-in mode names (`hints`, `grid`,
-`recursive_grid`, `bisect`, `scroll`, `monitor_select`, `vim`, `idle`) and `mode`. The
-indicator style comes
-from [`[mode_indicator.ui]`](#mode_indicator).
+`recursive_grid`, `bisect`, `scroll`, `monitor_select`, `vim`, `idle`) and
+`mode`. The indicator style comes from [`[mode_indicator.ui]`](#mode_indicator).
 
 ### Declared mode per-app config
 
@@ -469,7 +471,7 @@ passthrough_unbounded_keys = true
 | `hide_overlay_in_screen_share`         | bool   | `false`       | Hide overlay in screen sharing apps. On Windows it also leaves the overlay out of screenshots and recordings |
 | `passthrough_unbounded_keys`           | bool   | `false`       | Let unbound Cmd/Ctrl/Alt shortcuts pass through                                             |
 | `should_exit_after_passthrough`        | bool   | `false`       | Exit mode after a passthrough shortcut                                                      |
-| `passthrough_unbounded_keys_blacklist` | array  | `[]`          | Shortcuts to keep consumed when passthrough is on                                           |
+| `passthrough_unbounded_keys_blacklist` | array  | `[]`          | Shortcuts to keep consumed when passthrough is on. Each needs Cmd, Ctrl or Alt              |
 | `shell`                                | per platform | see below | The shell and arguments an `exec` step runs, with the command string appended last. See below |
 | `primary_modifier`                     | per platform | see below | The modifier `Primary` stands for. See below                                          |
 
@@ -481,8 +483,7 @@ chord through.
 
 `kb_layout_to_use`, `shell` and `primary_modifier` take a separate value on
 each platform, so one config file works on all your machines. Write a table
-keyed by
-`darwin`, `linux` and `windows`:
+keyed by `darwin`, `linux` and `windows`:
 
 ```toml
 [general]
@@ -506,11 +507,9 @@ To change one entry at runtime, name it, as in
 alone, as in `neru config set general.kb_layout_to_use 00010409`, gives every
 platform that value.
 
-`shell` is the command line an `exec` step runs, with the step's command string
-appended as the last argument. Each entry needs at least one argument. The
-entry for the platform Neru runs on has to start with an absolute path. So one
-value such as `shell = ["/bin/zsh", "-lc"]` loads on macOS and Linux, and
-Windows refuses it.
+Each `shell` entry needs at least one argument. The entry for the platform Neru
+runs on has to start with an absolute path. So `shell = ["/bin/zsh", "-lc"]`
+loads on macOS and Linux, and Windows refuses it.
 
 The default is `["/bin/bash", "-lc"]` on macOS and Linux and
 `['C:\Windows\System32\cmd.exe', "/c"]` on Windows. If Windows is installed on
@@ -619,7 +618,7 @@ font_size = 12
 | `enabled`                          | bool         | `true`                   | Turn hints mode on or off                                                                                                                                  |
 | `strategy`                         | string       | `"axtree"`               | Element detection: `"axtree"`, `"vision"`, `"contour"` or `"segment"`. Overridable per app                                                                              |
 | `capture_scope`                    | string       | `"window"`               | Region `vision`, `contour` and `segment` scan: `"window"` (the screen if nothing is focused) or `"screen"`. Overridable per app and with `neru hints --capture-scope` |
-| `hint_characters`                  | string       | `"asdfghjkl"`            | Characters used for labels. Refused if empty, shorter than 2, non-ASCII, or with a repeated character |
+| `hint_characters`                  | string       | `"asdfghjkl"`            | Characters used for labels. Refused if fewer than 2, non-ASCII, or repeated in either case, such as `aA`                                                   |
 | `label_direction`                  | string       | `"normal"`               | `"normal"` or `"reverse"`, see [Choosing a label direction](#choosing-a-label-direction). Overridable per app and with `neru hints --label-direction`      |
 | `label_alternation`                | string       | `"none"`                 | `"none"` or `"halves"`, see [Alternating hands](#alternating-hands) |
 | `max_depth`                        | int          | `50`                     | Deepest accessibility tree level to read, `0` for unlimited                                                                                                               |
@@ -631,7 +630,7 @@ font_size = 12
 | `include_screen_capture_hints`     | bool         | `false`                  | Show hints on Screen Capture controls                                                                                                                      |
 | `detect_mission_control`           | bool         | `false`                  | Detect Mission Control, so hints target its windows and desktops instead of the frontmost window. Refused without `include_dock_hints = true` |
 | `additional_menubar_hints_targets` | array        | macOS-specific defaults  | Extra menubar bundle IDs                                                                                                                                   |
-| `clickable_roles`                  | array        | shared semantic defaults | Roles that generate hints. See [Clickable roles](#clickable-roles)                                                                                         |
+| `clickable_roles`                  | array        | shared semantic defaults | Roles that generate hints. Cannot be empty. See [Clickable roles](#clickable-roles)                                                                        |
 | `ignore_clickable_check`           | bool         | `false`                  | Hint elements of the clickable roles even when the app reports them as disabled. On macOS it also skips the press-action, hidden and hit tests |
 | `visible_check_enabled`            | bool         | `false`                  | Enable visibility hit-test (slower but fewer noisy hints)                                                                                                  |
 | `select_with`                      | table        | none                     | Steps to run in place of the session's `--action` when a label is finished with modifiers held. See [Select with modifiers](#select-with-modifiers). Overridable per app |
@@ -798,9 +797,9 @@ Element outlines for dense layouts, in `[hints.boundary_highlight]`.
 
 ### Vision
 
-`[hints.vision]` is read only when the global or per-app `strategy` is
-`"vision"`. Turning off both `detect_text` and `detect_rectangles` refuses the
-file, whatever the strategy.
+Neru reads `[hints.vision]` only for a `vision` scan, whether the config or
+`--strategy` chose it. Turning off both `detect_text` and `detect_rectangles`
+refuses the file, whatever the strategy.
 
 | Option                             | Type  | Default | Description                                                                   |
 | ---------------------------------- | ----- | ------- | ----------------------------------------------------------------------------- |
@@ -925,7 +924,7 @@ cmd = "action left_click --modifier cmd"   # open a link in a new tab
 ```
 
 - **Keys** are modifier sets: one or more of `cmd`, `ctrl`, `alt`, `shift` and
-  `primary`, joined with `+`, as in `"cmd+shift"`. Aliases such as `command`,
+  `primary`, joined with `+`, as in `"ctrl+alt"`. Aliases such as `command`,
   `control` and `option` work too. A set matches only when exactly those
   modifiers are held.
 - **Values** are steps, written as in a hotkey binding, so actions, macros,
@@ -948,8 +947,9 @@ cmd = "action left_click --modifier cmd"   # open a link in a new tab
   plus a hint character is label input, so a binding for that chord could
   never run. Rebind the key or drop the character from `hint_characters`. With
   the defaults, `shift` collides with `Shift+L`, since `l` is a hint
-  character. Neru checks every hotkey table in force, including global and
-  per-app ones.
+  character. `cmd+shift` on macOS and `ctrl+shift` on Windows collide with the
+  default launchers for grid and scroll. Neru checks `[hints.hotkeys]` and
+  `[hotkeys]`, with their per-app overrides.
 - **Only a physically held modifier selects an entry.** A sticky modifier
   still means "hold this on the next click", so a label typed with one runs
   the session's action holding it.
@@ -995,7 +995,7 @@ capture_scope = "window"
 | `max_label_length`  | int    | `4`                           | Maximum coarse-grid label length (2 to 4). A lower limit enlarges the coarse grid to still cover the screen      |
 | `row_labels`        | string | `""`                          | Custom row labels. Empty infers them from `characters`                                                            |
 | `col_labels`        | string | `""`                          | Custom column labels. Empty infers them from `characters`                                                         |
-| `live_match_update` | bool   | `true`                        | Highlight cells as you type                                                                                       |
+| `live_match_update` | bool   | `true`                        | Has no effect. Neru always highlights cells as you type                                                           |
 | `hide_unmatched`    | bool   | `true`                        | Hide non-matching cells                                                                                           |
 | `prewarm_enabled`   | bool   | `true`                        | Pre-compute grid on startup                                                                                       |
 | `enable_gc`         | bool   | `false`                       | Periodic memory cleanup. Needs a daemon restart |
@@ -1010,9 +1010,9 @@ Neru checks the label sets at three levels.
   warns when `row_labels` or `col_labels` has non-ASCII.
 
   The grid then drops each repeat. A `characters` with fewer than two distinct
-  characters falls back to `a-z`. Short row or column labels limit the grid to
-  the cells they can name. Neru infers an empty `row_labels` or `col_labels`
-  from `characters`, so it reports their faults as `characters`.
+  characters falls back to the default set. Short row or column labels limit the
+  grid to the cells they can name. Neru infers an empty `row_labels` or
+  `col_labels` from `characters`, so it reports their faults as `characters`.
 - **Silent.** `sublayer_keys` gets no warning. The grid drops its repeats, so a
   9-character set with a repeat leaves one subgrid cell unlabeled.
 
@@ -1352,9 +1352,9 @@ invert_scroll = true
 
 | Option             | Type | Default   | Description                                                                       |
 | ------------------ | ---- | --------- | --------------------------------------------------------------------------------- |
-| `scroll_step`      | int  | `50`      | Pixels per line scroll action                                                     |
-| `scroll_step_half` | int  | `500`     | Pixels per half-page action                                                       |
-| `scroll_step_full` | int  | `1000000` | Pixels for top/bottom jump actions                                                |
+| `scroll_step`      | int  | `50`      | Pixels per line scroll action, at least 1                                         |
+| `scroll_step_half` | int  | `500`     | Pixels per half-page action, at least 1                                           |
+| `scroll_step_full` | int  | `1000000` | Pixels for top/bottom jump actions, at least 1                                    |
 | `invert_scroll`    | bool | `false`   | Invert scroll direction (for tools like Mos that reverse synthetic scroll events) |
 
 ### Scroll default hotkeys
@@ -1397,7 +1397,7 @@ characters = "asdf"
 | Option       | Type   | Default       | Description                        |
 | ------------ | ------ | ------------- | ---------------------------------- |
 | `enabled`    | bool   | `false`       | Enable interactive monitor picking |
-| `characters` | string | `"123456789"` | Characters used for monitor labels |
+| `characters` | string | `"123456789"` | Characters used for monitor labels, at least 2 |
 
 ### Monitor select UI
 
@@ -1431,9 +1431,9 @@ characters = "asdf"
 ## [virtual_pointer]
 
 Styles the pointer character Neru draws in place of the cursor. The standalone
-overlay, drawn when `hide_cursor` hides the system cursor, is macOS-only. The
-in-frame indicator in grid and recursive-grid overlays uses the same options on
-every platform.
+overlay, drawn when `hide_cursor` hides the system cursor, is macOS-only. On
+every platform, a mode's overlay marks a selection the real cursor does not
+follow, using the same options.
 
 ```toml
 [virtual_pointer.ui]
@@ -1445,7 +1445,7 @@ font_size = 12
 
 | Option        | Type   | Default | Description                                                                                                                |
 | ------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `char`        | string | `"●"`   | Character to display                                                                                                       |
+| `char`        | string | `"●"`   | Character to display, exactly one                                                                                          |
 | `font_size`   | int    | `8`     | Font size in points                                                                                                        |
 | `font_family` | string | `""`    | Font family. Accepts [generic aliases](#fonts), and empty means the platform's sans family |
 | `text_color`  | color  | derived | Character color                                                                                                            |
@@ -1476,7 +1476,7 @@ shape = "square"
 
 | Option             | Type   | Default    | Description          |
 | ------------------ | ------ | ---------- | -------------------- |
-| `size`             | int    | `36`       | Diameter in points   |
+| `size`             | int    | `36`       | Diameter in points, at least 1 |
 | `border_width`     | int    | `2`        | Border width         |
 | `background_color` | color  | derived    | Fill color           |
 | `border_color`     | color  | derived    | Stroke color         |
@@ -1486,11 +1486,11 @@ shape = "square"
 
 | Option          | Type   | Default      | Description                                    |
 | --------------- | ------ | ------------ | ---------------------------------------------- |
-| `duration_ms`   | int    | `260`        | Animation duration, in ms                       |
+| `duration_ms`   | int    | `260`        | Animation duration, in ms, at least 1          |
 | `start_scale`   | float  | `0.55`       | Starting scale                                 |
 | `end_scale`     | float  | `1.35`       | Ending scale                                   |
-| `start_opacity` | float  | `0.85`       | Starting opacity                               |
-| `end_opacity`   | float  | `0.0`        | Ending opacity                                 |
+| `start_opacity` | float  | `0.85`       | Starting opacity, 0 to 1                       |
+| `end_opacity`   | float  | `0.0`        | Ending opacity, 0 to 1                         |
 | `easing`        | string | `"ease_out"` | `linear`, `ease_in`, `ease_out`, `ease_in_out` |
 
 On macOS, the indicator fades without scaling while Reduce Motion is on in
@@ -1517,9 +1517,9 @@ default, and the default `text` is the mode's name in title case, such as
 | ------------------ | ------ | -------------- | --------------------------------- |
 | `enabled`          | bool   | varies by mode | Show the indicator for this mode |
 | `text`             | string | varies by mode | Label text                        |
-| `background_color` | color  | derived        | Override background color         |
-| `text_color`       | color  | derived        | Override text color               |
-| `border_color`     | color  | derived        | Override border color             |
+| `background_color` | color  | derived        | Override background color. Unset takes the one in `[mode_indicator.ui]` |
+| `text_color`       | color  | derived        | Override text color. Unset takes the one in `[mode_indicator.ui]` |
+| `border_color`     | color  | derived        | Override border color. Unset takes the one in `[mode_indicator.ui]` |
 
 ### Mode indicator UI
 
@@ -1575,7 +1575,7 @@ max_duration = 150
 | Option                       | Type  | Default | Description                                    |
 | ---------------------------- | ----- | ------- | ---------------------------------------------- |
 | `move_mouse_enabled`         | bool  | `false` | Enable animated mouse movement                 |
-| `steps`                      | int   | `10`    | Number of animation steps                      |
+| `steps`                      | int   | `10`    | Number of animation steps, at least 1          |
 | `max_duration`               | int   | `200`   | Longest animation, in ms                   |
 | `duration_per_pixel`         | float | `0.1`   | Ms per point for jumps, giving constant speed  |
 | `relative_movement_duration` | int   | `50`    | Fixed duration per relative move, in ms, at least 10 |
@@ -1599,7 +1599,7 @@ enabled = true
 | Option               | Type  | Default | Description                        |
 | -------------------- | ----- | ------- | ---------------------------------- |
 | `enabled`            | bool  | `false` | Enable smooth scrolling            |
-| `steps`              | int   | `20`    | Number of animation steps          |
+| `steps`              | int   | `20`    | Number of animation steps, at least 1 |
 | `max_duration`       | int   | `180`   | Longest animation, in ms       |
 | `duration_per_pixel` | float | `1.0`   | Ms per pixel for adaptive duration |
 
@@ -1631,11 +1631,11 @@ accel_enabled = true
 | Option                 | Type     | Default                   | Description                                             |
 | ---------------------- | -------- | ------------------------- | ------------------------------------------------------- |
 | `enabled`              | bool     | `false`                   | Master toggle for held-key repeat and the glide         |
-| `initial_delay_ms`     | int      | `50`                      | Delay before the first repeat, in ms                      |
-| `interval_ms`          | int      | `50`                      | Interval between repeats, in ms                           |
+| `initial_delay_ms`     | int      | `50`                      | Delay before Neru starts repeating, in ms. The first repeat comes one `interval_ms` later |
+| `interval_ms`          | int      | `50`                      | Interval between repeats, in ms, at least 1             |
 | `accel_enabled`        | bool     | `false`                   | Ramp the glide's speed up the longer the key stays held |
 | `accel_ramp_ms`        | int      | `500`                     | Hold time to reach `accel_max_multiplier`, in ms          |
-| `accel_max_multiplier` | float    | `4.0`                     | Speed multiplier at full ramp                           |
+| `accel_max_multiplier` | float    | `4.0`                     | Speed multiplier at full ramp, 1 to 100                 |
 | `accel_targets`        | string[] | `["move_mouse_relative"]` | Action names eligible for acceleration                  |
 
 ### Glide
@@ -1687,7 +1687,7 @@ the icon as is. On Windows, notifications need the tray, see
 
 Neru always logs to the console. Set `disable_file_logging = false` to also
 write a JSON log file. Its path is under
-[Log File Locations](../guide/troubleshooting.md#log-file-locations).
+[Log file locations](../guide/troubleshooting.md#log-file-locations).
 
 ```toml
 [logging]

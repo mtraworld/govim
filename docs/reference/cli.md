@@ -3,10 +3,10 @@
 Every `neru` command and flag. The same content ships as man pages
 (`man neru`). To drive Neru from scripts, see [Scripting](../guide/scripting.md).
 
-`neru launch` starts the daemon. Every other command sends one request to it
-and prints the reply, except `doctor`, `roles`, `describe`, `schema`,
-`agent-guide`, `services`, `docs`, `config init` and `config validate`, which
-run without a daemon.
+`neru launch` starts the daemon. Most other commands send one request to it and
+print the reply. `doctor`, `roles`, `describe`, `schema`, `agent-guide`,
+`services`, `docs`, `completion`, `config init` and `config validate` run
+without a daemon.
 
 Synopses use `<value>` for a required value, `[--flag]` for an optional flag,
 `a|b` for a choice, and `[<key>...]` for a repeatable argument. Every command
@@ -19,7 +19,8 @@ Every command exits 0 on success and 1 on any failure. When the daemon
 refuses a request, the error line on stderr ends with its
 [response code](ipc.md#response-codes), as in `(code: ERR_NOT_RUNNING)`.
 The exit status is the same for every failure, so scripts should read that
-code.
+code. An error with no code comes from the CLI itself, such as when no daemon is
+running or a flag is unknown.
 
 ## Global flags
 
@@ -39,9 +40,9 @@ It works on `neru` itself, not after a subcommand.
 neru launch [-c <path>] [--timeout <seconds>]
 ```
 
-Start the daemon that runs the event tap, overlays and IPC server. Takes only
-the [global flags](#global-flags). With a daemon already running, it prints
-`Neru is already running` and exits 0.
+Start the daemon that runs the event tap, overlays and IPC server. It runs in
+the foreground until it quits. Takes only the [global flags](#global-flags).
+With a daemon already running, it prints `Neru is already running` and exits 0.
 
 ### neru start
 
@@ -99,7 +100,7 @@ stderr with a non-zero exit status.
 | ------------------------------------------------------- | ------ | -------------------------------------------------------- |
 | `enabled`                                               | bool   | `false` after `neru stop`, `true` after `neru start`.     |
 | `mode`                                                  | string | The active mode, same values as `Mode`.                   |
-| `config`                                                | string | Path of the config file in use.                           |
+| `config`                                                | string | Path of the config file in use, or `using default config` without one. |
 | `hints_enabled`, `grid_enabled`, `recursive_grid_enabled`, `bisect_enabled` | bool | Whether each mode is enabled in the config. |
 | `scroll_inverted`                                       | bool   | Set by [`toggle-scroll-invert`](#neru-toggle-scroll-invert). |
 | `hidden_for_screen_share`                               | bool   | Set by [`toggle-screen-share`](#neru-toggle-screen-share). `true` means hidden. Always `false` on Linux, where nothing hides the overlay. |
@@ -260,8 +261,8 @@ It takes the `hints` flags that decide which elements it collects, and
 | ------------------- | ------------------- | ----------------------- | ----------- |
 | `--role`            | string, repeatable  | none                    | Only these roles. |
 | `--text`            | string, repeatable  | none                    | Only elements whose text contains one of these. `contour` and `segment` read no text, so nothing in the window matches. |
-| `--strategy`        | string              | `hints.strategy`        | How to find elements. |
-| `--capture-scope`   | string              | `hints.capture_scope`   | Region `vision`, `contour` and `segment` scan. |
+| `--strategy`        | string              | `hints.strategy`        | How to find elements. One value, not a list. |
+| `--capture-scope`   | string              | `hints.capture_scope`   | Region `vision`, `contour` and `segment` scan. One value, not a list. |
 | `--split-word`      | bool                | `false`                 | One element per word of detected text. Needs `vision`. |
 | `--label-direction` | string              | `hints.label_direction` | Label order. |
 
@@ -527,11 +528,9 @@ typing its label. Takes the `hints` flags in the
 [mode flag reference](#mode-flag-reference). To list what it would label
 without the overlay, use [`neru query hints`](#neru-query).
 
-Element discovery uses the full accessibility tree on macOS, an AT-SPI walk
-on Linux whose coverage depends on the application, and a cached UI Automation
-walk on Windows. The `vision` strategy is the fallback where the tree is thin.
-It works on every platform. See
-[Accessibility and hints](platform-support.md#notes).
+Which elements an app exposes depends on the app and the platform. See
+[Platform support](platform-support.md#notes). Where the accessibility tree is
+thin, use the `vision` strategy.
 
 ```bash
 neru hints --action left_click --role button --text submit
@@ -542,10 +541,11 @@ neru hints --action left_click --role button --text submit
 When no strategy finds what you need to click, another tool can supply the
 targets. `--targets` takes JSON in the shape
 [`neru query hints --json`](#neru-query) prints, and hints mode labels those
-targets in place of a scan. Each target needs `x`, `y`, `width` and `height`
-in the coordinates `move_mouse` takes. `role`, `title`, `description` and
-`value` are optional, and other keys, such as a query's `label`, are ignored.
-From the command line, `--targets -` reads the JSON from stdin.
+targets in place of a scan. Send at least one target. Each needs `x`, `y`, and a
+positive `width` and `height`, in the coordinates `move_mouse` takes. `role`,
+`title`, `description` and `value` are optional, and other keys, such as a
+query's `label`, are ignored. From the command line, `--targets -` reads the
+JSON from stdin.
 
 ```bash
 neru query hints --json | jq '.hints |= map(select(.width > 20))' \
@@ -693,7 +693,7 @@ turn off.
 | `Ctrl+L` | Read the screen again, keeping registers, macros and the last search |
 | `:s` | Replace as in vim. While it is typed, each place it would change is highlighted and the status bar counts them. One command changes at most 64 places, and the changes on one line take one click. Across lines it waits for the screen to show each line changed before it clicks the next, and stops with what it left in the status bar when the screen does not show it within a second |
 | `:q` | Leave |
-| `:leftclick`, `:rightclick`, `:middleclick` + optional number | Click at the cursor that many times, once without one, as `:leftclick 2` |
+| `:leftclick`, `:rightclick`, `:middleclick` + optional number | Click at the cursor that many times, up to three, as `:leftclick 2`. The default is once |
 | `:leftdown`, `:leftup`, `:rightdown`, `:rightup`, `:middledown`, `:middleup` | Press or release the button at the cursor, so a motion between them drags. Leaving the mode releases a button still held |
 | `Tab`, `Shift+Tab` | On the `:` line, cycle forward or back through the commands that start with the name typed. The status bar lists them, and after the last the name typed comes back |
 | `Escape` | Cancel what is pending, then leave. [`[vim.keymaps]`](configuration.md#vim-keymaps) can stop it from leaving |
@@ -721,10 +721,10 @@ sends the app at most 2000 keys. That is a Shift+Right for each character it
 selects and a key for each it types.
 
 yomi, built into Neru, reads the text on every platform. It finds each line's
-script, so it reads Chinese, Japanese, Korean, Thai, Russian, Arabic, the Indic
-scripts and the others [platform support](platform-support.md#notes) lists,
-with no language to set. It also reads the pronunciations in a dictionary,
-such as /ˈskedʒuːl/, and many Arabic words with vowel signs, such as شكرًا.
+script, so it reads Chinese, Japanese, Korean, Thai, Russian, Arabic and the
+Indic scripts, among others, with no language to set. It also reads the
+pronunciations in a dictionary, such as /ˈskedʒuːl/, and many Arabic words with
+vowel signs, such as شكرًا.
 
 A wide character such as 中 takes two columns. A character the app moves over
 in one step, such as a Thai consonant with its vowel sign, is one character to
@@ -762,14 +762,14 @@ rebinds it. The only flag is `--toggle`. An undeclared name is refused with
 neru action <subcommand> [flags]
 ```
 
-One-shot input that runs without entering a mode. A subcommand refuses any
-flag not listed in its section with `ERR_INVALID_INPUT`, and the message names
-the actions that accept it.
+One-shot input that runs without entering a mode. A subcommand refuses any flag
+not listed in its section.
 
 ### Targeting
 
 Point-targeted actions use the active mode selection when one exists, and the
-cursor position otherwise.
+cursor position otherwise. [`move_mouse`](#neru-action-move_mouse) with no flags
+needs a selection.
 
 | Flag          | Type | Default | Description                                                  |
 | ------------- | ---- | ------- | ------------------------------------------------------------ |
@@ -792,7 +792,7 @@ These names work as a mode `--action`, in a hotkey binding, or after
 | Mode     | `reset`, `backspace`, `move_cell`, `bisect`, `cycle_hint`, `refresh_hints`, `session_action`, `copy_text`, `search_hints` ³, `wait_for_mode_exit` |
 | Cursor   | `save_cursor_pos`, `restore_cursor_pos`, `hide_cursor`, `show_cursor`                               |
 | Keys     | `feed`                                                                                              |
-| Timing   | `sleep`, in [hotkey bindings only](#action-sleep-hotkey-bindings-only)                                |
+| Timing   | `sleep`, in [sequences only](#action-sleep)                                                       |
 
 ³ No `neru action` subcommand. `search_hints` opens the hint search field in
 hints mode. Bind it as `"action search_hints"` in a mode's `[hotkeys]`, or run
@@ -818,7 +818,7 @@ Press and release a mouse button, or one half of that.
 
 | Flag         | Type   | Default | Description                                                    |
 | ------------ | ------ | ------- | -------------------------------------------------------------- |
-| `--modifier` | string |         | Comma-separated modifiers held during the click: `cmd`, `shift`, `alt`, `ctrl`. |
+| `--modifier` | string |         | Comma-separated modifiers held during the click: `primary`, `cmd`, `shift`, `alt`, `ctrl`. |
 | `--state`    | string |         | `down` presses and holds, `up` releases. Without it, a full click. |
 | `--toggle`   | bool   | `false` | Release the button if held, press and hold it otherwise.       |
 | `--selection`, `--bare` | bool | `false` | See [Targeting](#targeting).                    |
@@ -846,10 +846,12 @@ Move the cursor to an absolute position.
 
 | Flag          | Type | Default | Description                                                     |
 | ------------- | ---- | ------- | --------------------------------------------------------------- |
-| `--x`, `--y`  | int  | `0`     | Coordinates in pixels. With `--center` or `--window`, an offset. |
+| `--x`, `--y`  | int  | `0`     | Coordinates in pixels, both required. With `--center` or `--window`, an optional offset. |
 | `--center`    | bool | `false` | Target the center of the active screen.                         |
 | `--window`    | bool | `false` | Target the center of the focused window.                        |
 | `--selection`, `--bare` | bool | `false` | See [Targeting](#targeting).                       |
+
+`--selection` cannot be combined with the other targets.
 
 ```bash
 neru action move_mouse --center --x 50 --y -30
@@ -880,7 +882,8 @@ neru action move_monitor [--name <name>] [--previous]
 Move the cursor to the next display, in
 [`monitor_select`](configuration.md#monitor_select)'s order: top to bottom,
 then left to right. An active mode overlay follows it. With one display
-connected, the action fails with `ERR_INVALID_INPUT`.
+connected, the action fails with `ERR_ACTION_FAILED`. `--name` and `--previous`
+cannot be combined.
 
 | Flag         | Type   | Default | Description                                                            |
 | ------------ | ------ | ------- | ---------------------------------------------------------------------- |
@@ -951,11 +954,9 @@ mode. It prints the cursor's new position and the element's role.
   `move_mouse_relative` in the mode while it scans, the snap returns
   `ERR_CHAIN_BAIL`, whether or not it found anything. That stops the binding,
   since you aimed the rest of it at a target you have left.
-- On Windows before Windows 10 version 2004 the screen capture includes Neru's
-  overlay, so snap refuses `vision`, `contour` and `segment` with
-  `ERR_NOT_SUPPORTED` while a mode is open. On Linux the overlay disappears for
-  the moment of the capture. [Platform support](platform-support.md#notes) has
-  the detail. `axtree` works everywhere.
+- Where a capture would include Neru's overlay, snap refuses `vision`, `contour`
+  and `segment` with `ERR_NOT_SUPPORTED` while a mode is open. `axtree` works
+  everywhere. See [Platform support](platform-support.md#notes).
 
 ```json
 {"x":120,"y":120,"role":"ax:AXButton","source":"axtree","bounds":{"x":100,"y":100,"width":40,"height":40}}
@@ -994,7 +995,7 @@ Scroll one step in a direction.
 
 | Flag          | Type   | Default              | Description                                    |
 | ------------- | ------ | -------------------- | ---------------------------------------------- |
-| `--modifier`  | string |                      | Comma-separated modifiers held during the scroll: `cmd`, `shift`, `alt`, `ctrl`. |
+| `--modifier`  | string |                      | Comma-separated modifiers held during the scroll: `primary`, `cmd`, `shift`, `alt`, `ctrl`. |
 | `--steps`     | int    | `scroll.scroll_step` | Scroll amount in pixels.                       |
 | `--selection`, `--bare` | bool | `false`    | See [Targeting](#targeting).                   |
 
@@ -1013,10 +1014,9 @@ neru action page_up|page_down|go_top|go_bottom [--modifier <mods>] [--selection]
 ```
 
 Scroll by a page, or to the top or bottom. Flags are as for `scroll_up`,
-without `--steps`. Page actions use `scroll.scroll_step_half` and
-`scroll.scroll_step_full`. `go_top` and `go_bottom` scroll
-`scroll.scroll_step_full` pixels, a million by default, so `--modifier ctrl`
-on them sends a million pixels of zoom.
+without `--steps`. `page_up` and `page_down` scroll `scroll.scroll_step_half`
+pixels. `go_top` and `go_bottom` scroll `scroll.scroll_step_full` pixels, a
+million by default, so `--modifier ctrl` on them sends a million pixels of zoom.
 
 ### neru action feed
 
@@ -1039,7 +1039,7 @@ Key names: `a` to `z`, `0` to `9`, symbols such as `=`, `-`, `[`, `]`,
 `RightShift`.
 
 On Linux and Windows a character is typed with your keyboard layout. See
-[note 18](platform-support.md#notes).
+[note 17](platform-support.md#notes).
 
 ### neru action bisect
 
@@ -1103,7 +1103,7 @@ neru action session_action
 ```
 
 Run the action the hints session was opened with, holding its `--modifier`
-and any sticky modifiers, at the cursor. The mode stays open. Use it as a step
+and any sticky modifiers, at the selection. The mode stays open. Use it as a step
 in a [`[hints.select_with]`](configuration.md#select-with-modifiers) entry. The
 entry runs once the cursor is on the selected hint, so it can do what the
 session does and then something more. Hints mode only. In a session opened
@@ -1122,10 +1122,9 @@ neru action copy_text
 
 Copy the text of the hint most recently selected to the clipboard. The text is
 the hint's value, such as a field's contents. Without a value it is the title,
-such as a button's or link's name, and then the description. For a hint found by reading the screen, with the
-`vision`, `contour` or `segment` strategy, it is the text recognized there. See
-[Platform support](platform-support.md#capability-matrix) for how each
-platform reads it.
+such as a button's or link's name, and then the description. For a hint found by
+reading the screen, with the `vision`, `contour` or `segment` strategy, it is the
+text recognized there. See [Platform support](platform-support.md#notes).
 
 Use it as a step in a
 [`[hints.select_with]`](configuration.md#select-with-modifiers) entry or a
@@ -1158,7 +1157,8 @@ you type without clicking it:
 neru action wait_for_mode_exit [--bail]
 ```
 
-Block an action chain until the current mode exits.
+Block an action chain until the current mode exits. After five minutes it gives
+up with `ERR_ACTION_FAILED`.
 
 | Flag     | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -1205,17 +1205,17 @@ peek = ["action save_cursor_pos --slot peek", "action move_mouse --x 0 --y 0",
         "action left_click", "action restore_cursor_pos --slot peek"]
 ```
 
-### action sleep (hotkey bindings only)
+### action sleep
 
 ```
 "action sleep <duration>"
 ```
 
-Pause between steps of a hotkey action array. `<duration>` is seconds as a
-plain number (`0.2`), or takes a `ms` or `s` unit. There is no
-`neru action sleep`, and the shell refuses it with `ERR_INVALID_INPUT`.
-`sleep` must be a separate array entry, and config validation refuses it in a
-comma chain such as `action left_click,sleep`.
+Pause between the steps of a [sequence](../concepts/bindings.md#sequences),
+such as a hotkey array or `neru run`. `<duration>` is seconds as a plain number
+(`0.2`), or takes a unit such as `ms`, `s` or `m`. There is no
+`neru action sleep`. `sleep` must be a separate step, and config validation
+refuses it in a comma chain such as `action left_click,sleep`.
 
 ```toml
 [hotkeys]
@@ -1248,6 +1248,7 @@ action, a mode, `exec <command>`, or `macro <name> [arg...]` from
 - A sequence may start another sequence, up to five levels deep. Neru refuses
   one nested deeper with `ERR_INVALID_INPUT` before any of its steps run, and
   the sequence that started it counts that as one failed step.
+- Neru stops an `exec` command after 30 seconds.
 - A sequence with sleeps or `wait_for_mode_exit` can outlast the 10-second
   IPC timeout. Raise it with `--timeout`, or bind the sequence to a hotkey,
   which runs with no caller waiting.
@@ -1317,7 +1318,8 @@ neru config validate [-c <path>]
 ```
 
 Check a config file for syntax errors and invalid values, including the mode
-flags in your bindings. Exits successfully when no config file exists.
+flags in your bindings. With no config file it succeeds, but a missing `-c`
+path fails.
 
 A setting that loads but will not take effect is a warning, such as
 `grid --search` or a clickable role this platform has no name for. The command
@@ -1339,8 +1341,9 @@ These settings load but will not take effect. Change each one as its line says.
 neru config set [--no-reload] <key> <value>
 ```
 
-Change a value on the running daemon. The change applies at once and is saved
-to the [override file](../guide/configuring.md#how-the-layers-combine).
+Change a value on the running daemon. The change applies at once, exits any open
+mode, and is saved to the
+[override file](../guide/configuring.md#how-the-layers-combine).
 `<key>` is a dotted TOML path, such as `hints.strategy`. `neru config dump`
 prints the whole configuration as nested JSON, where each path is a chain of
 keys.
@@ -1363,7 +1366,9 @@ Setting several dependent values with `--no-reload` is shown in
 The CLI checks the key and the value before it sends them, so a bad one fails
 with the field's type and no response code.
 
-Errors: `ERR_ACTION_FAILED` when the daemon cannot apply or save the change.
+Errors: `ERR_INVALID_INPUT` when the value would make the whole config invalid,
+such as a grid size that no longer fits its keys. `ERR_ACTION_FAILED` when the
+daemon cannot save the change.
 
 ### neru config reset
 
@@ -1398,13 +1403,15 @@ The output matches the [config schema](configuration.md#editor-support).
 neru config reload
 ```
 
-Reload the config from disk. Some settings, such as `systray.enabled`, need a
-daemon restart.
+Reload the config from disk, and exit any open mode. Some settings, such as
+`systray.enabled`, need a daemon restart.
 
 ## Runtime toggles
 
-Each toggle lasts until the daemon restarts, and works while Neru is stopped.
-All three take one flag.
+`toggle-scroll-invert` and `toggle-screen-share` last until the daemon restarts
+or the config reloads, including after `neru config set`. They work while Neru
+is stopped. `toggle-cursor-follow-selection` lasts as long as the open mode. All
+three take one flag.
 
 | Flag      | Type   | Default  | Description |
 | --------- | ------ | -------- | ----------- |
@@ -1445,11 +1452,10 @@ neru toggle-screen-share [--state on|off|toggle]
 ```
 
 Hide overlays from screen sharing while keeping them visible locally.
-`--state on` hides, matching `hidden_for_screen_share`. macOS and Windows can
-hide the overlay from a screen share. On Linux the command fails with
-`ERR_NOT_SUPPORTED` and changes nothing. On Windows it needs Windows 10 version
-2004 or later, and it also leaves the overlay out of screenshots and
-recordings. On macOS Neru uses the deprecated `NSWindow.sharingType` API:
+`--state on` hides, matching `hidden_for_screen_share`. On Linux the command
+fails with `ERR_NOT_SUPPORTED` and changes nothing. The Windows limits are in
+[Platform support](platform-support.md#notes). On macOS Neru uses the deprecated
+`NSWindow.sharingType` API:
 
 | macOS version  | Behavior                              |
 | -------------- | -------------------------------------- |
@@ -1581,8 +1587,8 @@ home-manager manages the service, use that tool instead.
 `install` writes the service definition and enables it for login, and
 `uninstall` disables and removes it. `stop` stops the service and disables it,
 so it stays stopped across logins until `start`, which enables it again and
-starts it. The definition stays installed. `restart` restarts a running service
-and refuses a stopped one, saying to run `start`. `status` reports whether it is
+starts it. The definition stays installed. `restart` refuses a service that
+`stop` turned off, saying to run `start`. `status` reports whether it is
 installed and running.
 
 | Platform | Definition | Notes |
@@ -1611,6 +1617,16 @@ key is stable.
 | `starts_at_login` | bool   | Whether the service starts Neru at login. `neru services stop` turns it off. |
 | `message`         | string | The line `neru services status` prints without `--json`. |
 | `error`           | string | Why the state could not be read, empty when it was. When set, the booleans say nothing. |
+
+### neru completion
+
+```
+neru completion bash|zsh|fish|powershell
+```
+
+Print a completion script for the shell. Where to put it is in
+[Shell completions](../guide/installation.md#shell-completions). It needs no
+daemon.
 
 ### neru docs
 
