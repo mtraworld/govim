@@ -11,6 +11,9 @@ import (
 
 // Adapter implements ports.VisionPort. Methods live in adapter_darwin.go,
 // adapter_linux.go, adapter_windows.go and adapter_other.go.
+//
+// Vim mode reads under the mode handler's lock, so a new wait or lock on that
+// path has rules in internal/app/modes/VIM-LOCKING.md.
 type Adapter struct {
 	logger *zap.Logger
 	// lastRead is the last fast read. ReadLinesOnceChanged waits for the

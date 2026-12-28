@@ -1,6 +1,6 @@
 ---
 name: neru-build-integration
-description: "Help a Neru user build a tool on top of Neru, such as a status bar, a launcher, voice control, a companion UI, automation from another hotkey tool, a Go program, or a client for the IPC socket in another language. Picks the interface, checks the installed version has it, reads the contract from that version's docs, and runs the result against the live daemon. Routes config and hooks work to neru-setup-config. Use when a Neru user wants to script Neru, read its state, follow its events, drive it from another program, or write code against its CLI, socket, or Go client."
+description: "Build a tool on Neru's CLI, IPC socket, or Go client, against the installed version. Use when a Neru user wants a script, status bar, launcher or program that reads Neru's state or drives it."
 ---
 
 # Building on Neru
@@ -19,12 +19,9 @@ The interfaces grow between releases, so check before writing code.
 
 The table in `guide/integrations.md` maps what the user wants to the
 interface that does it. Fetch it as shown in "Read the contract" below, and
-choose from that table. Then:
-
-- Hooks, and any other change to the user's config, go to `neru-setup-config`.
-- A socket client also needs `reference/ipc.md` for the protocol, and a Go
-  program needs `go doc` on the module. Both need `reference/cli.md` for what
-  each command's fields mean.
+choose from that table. A socket client also needs `reference/ipc.md` for the
+protocol, and a Go program needs `go doc` on the module. Both need
+`reference/cli.md` for what each command's fields mean.
 
 Prefer the CLI for a script. It handles the endpoint, the timeout and the
 error codes, and a shell tool needs nothing else. Use the socket or the Go
@@ -33,89 +30,47 @@ process per update.
 
 ## Check the installed version has it
 
-Start with `neru agent-guide`. A build that has it prints a guide written for
-that build. `neru describe --json` and `neru schema ipc` then give its full
-vocabulary and wire shapes without fetching anything. An older build prints
-`unknown command`, so go on with the checks below.
+Start with `neru agent-guide`, which describes the installed build.
+`neru describe --json` and `neru schema ipc` then give its full vocabulary and
+wire shapes offline. All three exist since v1.63.0.
 
-Run these before writing anything. When the binary and the docs disagree,
-the binary is right. Check the flags the plan uses, such as these:
+When the binary and the docs disagree, the binary is right. Check each command
+and flag the plan uses against its `--help`, and prefer `--help` to a man page,
+which can belong to another install.
 
-```bash
-neru --version
-neru status            # is the daemon running, and does the CLI reach it
-neru watch --help      # --event present?
-neru query hints --help   # --json and --label-direction present?
-neru hints --help      # --targets present?
-neru doctor --help     # --json present?
-```
+If the plan needs something the binary lacks, say what is missing and where it
+exists: a later release, the nightly channel, or a build of `main`. Then stop,
+or offer what this version can do and name the difference. Polling
+`neru status --json` can stand in for `neru watch`, for example, but it wakes on
+every tick and not only on a change.
 
-A command or flag is missing when `--help` does not list it or the CLI
-prints `unknown command`. If the plan needs one, say which interface the
-installed version lacks. Say where to get it: the nightly channel, a source
-build of `main`, or a later release if the
-[releases page](https://github.com/y3owk1n/neru/releases) lists one. Then
-stop, or offer what the installed version can do and name the difference.
-For example, polling `neru status --json` on a timer can replace
-`neru watch`. It wakes on every tick, not only on a change, so tell the user.
-Never write code against a command or flag the installed binary does not
-have. Skip the steps below that use one.
-
-Trust `--help` over a man page. `man neru-watch` and the other pages list
-each command's flags offline on macOS and Linux. A machine with two installs
-can have man pages from the other one, though. Use a man page only when the
-version in its footer matches `neru --version`.
-
-For the Go client, get the module at the same ref as the docs below. That
-is the release tag for a release, or `@main` for a nightly or source build.
-Then read its API with `go doc`. The guide shows only part of it:
+For the Go client, get the module at the release tag, or `@main` for a nightly
+or source build, then read its API:
 
 ```bash
-go get github.com/y3owk1n/neru/v2/client@v2.0.0   # or @main
+go get github.com/y3owk1n/neru/v2/client@<ref>
 go doc -all github.com/y3owk1n/neru/v2/client
 ```
 
-The client needs a daemon from the release that added the package, or later.
-A daemon from before that release does not know the request's `protocol`
-field and refuses with `ERR_INVALID_INPUT`. A later daemon that speaks an
-older protocol refuses with `ERR_VERSION_MISMATCH`. `Ping` returns the
-protocol the daemon speaks, to compare with the package's `ProtocolVersion`.
-`ERR_VERSION_MISMATCH` from the CLI means the `neru` binary and the running
-daemon are different builds, usually after an upgrade. Restart the daemon to
-fix it. Run `neru services restart` when it runs as a service. Otherwise quit
-Neru from its menu bar or tray icon and run `neru launch`.
+`ERR_VERSION_MISMATCH` means the binary or client and the running daemon are
+different builds, usually after an upgrade. Restarting the daemon fixes it.
 
 ## Read the contract at the installed version
 
-Fetch the doc that matches the binary. A release prints its tag, such as
-`v1.2.3`. Anything else is newer than any tag, so read `main` for it. That
-includes a nightly or a source build like `v1.2.3-14-gabcdef`.
+`neru agent-guide` prints a link to the docs of the installed version, as
+`https://github.com/y3owk1n/neru/blob/<ref>/docs/README.md`. Fetch a page from
+`https://raw.githubusercontent.com/y3owk1n/neru/<ref>/docs/<page>`. A release
+older than v1.63.0 has no `agent-guide`, so use the tag `neru --version`
+prints, or `main` when it is not of the form `v1.2.3`. Before v1.57.0 the pages
+had other names, listed in `docs/` at that tag.
 
-```bash
-v=$(neru --version | sed -n '1s/^Neru version //p')
-case $v in v*.*.*-*) ref=main ;; v*.*.*) ref=$v ;; *) ref=main ;; esac
-base="https://raw.githubusercontent.com/y3owk1n/neru/$ref/docs"
-curl -fsSL "$base/guide/integrations.md"
-curl -fsSL "$base/reference/ipc.md"
-curl -fsSL "$base/reference/cli.md"
-```
+Read `guide/integrations.md`, then `reference/ipc.md` and `reference/cli.md`
+as the interface needs. A 404 means the release is older than the page. Read it
+at `main` instead, and tell the user that anything it describes beyond what
+`--help` lists is newer than their install.
 
-On Windows, in PowerShell:
-
-```powershell
-$v = ((neru --version)[0] -replace '^Neru version ', '')
-$ref = if ($v -match '^v\d+\.\d+\.\d+$') { $v } else { 'main' }
-$base = "https://raw.githubusercontent.com/y3owk1n/neru/$ref/docs"
-Invoke-RestMethod "$base/reference/ipc.md"
-```
-
-A 404 means that release is older than the doc. Read `main` instead. Tell
-the user that anything it describes beyond what `--help` lists is newer than
-their install.
-
-The IPC reference is the source for the request and response shape, the
-endpoint paths, the response codes and the compatibility rule. Read them
-there. Do not restate them from memory in code comments or in answers.
+Take the wire shapes, endpoint paths and response codes from the IPC reference,
+and link to it from the code where a comment is needed.
 
 ## Look at real output first
 
@@ -147,38 +102,22 @@ Do not guess at a field.
 
 ## Follow the documented guarantees
 
-- **Errors.** The CLI exits 1 on every failure and prints the response code
-  on stderr. Branch on the code, not the message. Over the socket, a refused
-  request has the code in the reply. The Go client returns `ErrNoDaemon`
-  when nothing listens, and a `*client.Error` with `Code` when the daemon
-  refuses. Anything else is a transport failure, such as a broken
-  connection. The tool reports it as is. To tell a missing daemon from a
-  refusal, a CLI script reads `ipc_endpoint.reachable` from
-  `neru doctor --json`, which runs without the daemon.
-- **No daemon, or paused.** Most commands need the daemon. Show its absence
-  as a state in the tool. Do not crash. `doctor`, `roles` and
-  `config validate` run without it. `neru stop` pauses Neru without
-  quitting. The IPC reference lists which commands still work while it is
-  paused.
-- **Compatibility.** Ignore fields and events the tool does not know. Neru
-  adds them in minor releases and removes them only at a major one.
-- **Labels go stale.** A hint label from `query hints` holds only while the
-  screen does not change and only for the same flags. Select it right after
-  querying, by opening hints with the same flags and typing the label with
+The Rules in `neru agent-guide` apply to every tool: branch on error codes,
+ignore unknown keys, use labels at once, keep screen text private. Beyond them:
+
+- **No daemon, or paused.** Show each as a state of the tool. A CLI script tells
+  a missing daemon from a refusal with `ipc_endpoint.reachable` in
+  `neru doctor --json`. The Go client returns `ErrNoDaemon` for the first and a
+  `*client.Error` with a `Code` for the second. The IPC reference lists which
+  commands work while paused.
+- **Transport failures**, such as a broken connection, are neither. Report them
+  as they are.
+- **Labels.** Select one by opening hints with the same flags and typing it with
   `neru action feed --mode`.
-- **Watch.** The stream starts with a snapshot of the full state, then sends
-  one line per event. A reader that falls behind gets a new snapshot in
-  place of the events it missed. Rebuild the tool's state from every
-  snapshot, not only the first. Read the `reason` on `mode_exit` in the
-  `neru watch` table before showing a mode. Otherwise the display flashes
-  idle on every switch between modes.
-  The stream ends when the daemon exits. Ask the user whether the tool
-  should then exit or reconnect.
-- **Output.** A tool another program reads line by line, such as a status
-  bar script, flushes after every line.
-- **Privacy.** Neru never logs keystrokes, element text or hint search
-  terms. A tool built on it should not store them either, unless that is
-  the tool's purpose and the user asked for it.
+- **Watch.** Read the `reason` on `mode_exit` before showing a mode, or the
+  display flashes idle on every switch. The stream ends when the daemon exits,
+  so ask the user whether the tool should then exit or reconnect.
+- **Output.** Flush after every line when another program reads it line by line.
 
 ## Run it
 
@@ -201,14 +140,18 @@ Then check the two states it will meet:
   On Windows, ask the user to quit Neru from its tray icon, then relaunch it
   with `neru launch`.
 
-For a Go program, `go vet` and a run against the daemon must both pass
-before you hand it over.
-
 ## Routing
 
 - Hooks, hotkeys, macros, declared modes and any other config work go to
   `neru-setup-config`.
-- What a command does, or why Neru itself misbehaves, goes to `neru-ask`.
-- A missing interface the tool needs is a feature request. Blank issues are
-  disabled, so point the user at the issue forms on `y3owk1n/neru`, or
-  Discussions for an idea.
+- What a command does goes to `neru-ask`. Neru itself misbehaving goes to
+  `neru-troubleshoot`.
+- A missing interface the tool needs is a feature request for
+  `neru-file-issue`.
+
+## Completion
+
+Done when the tool has run against the live daemon and done its job, it shows
+a paused Neru and a missing daemon as states, and Neru is left running or
+paused as it was found. A Go program also passes `go vet`. Report any of these
+you could not run.

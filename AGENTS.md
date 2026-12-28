@@ -30,17 +30,14 @@ When a feature doesn't clearly fit, park it in a GitHub Discussion instead of im
 Everything goes through `just` (`just --list` shows the full set). `oku sync && oku allow` provides the toolchain.
 
 ```bash
-just build              # dev build -> bin/neru; no `just run` — build then ./bin/neru launch
-just build-darwin       # or build-linux / build-windows [ARCH]
+just build              # dev build -> bin/neru; no `just run`, so build then ./bin/neru launch
 just test               # unit + integration, desktop-safe; test-desktop adds the cursor/keyboard-driving tests
 just test-foundation    # fast cross-platform-safe slice (config, action, ports)
 just lint               # golangci-lint + clang-tidy on .m files (macOS)
 just fmt                # golangci-lint fmt, then clang-format on .h/.m/.c
-just genman             # man pages via ./cmd/genman
-just genflagref         # mode-flag reference in docs/reference/cli.md via ./cmd/genflagref
-just gensupportref      # platform-support table in docs/reference/platform-support.md via ./cmd/gensupportref
-just genhookref         # hooks tables in docs/reference/configuration.md via ./cmd/genhookref
 ```
+
+Several docs and schemas are generated from code: `just genflagref`, `genschema`, `gensupportref`, `genhookref`, and `genman` for the man pages. The first four have a guardrail test that names the recipe to run when its output is stale.
 
 Pre-commit gate: `just fmt && just lint && just test && just build`.
 
@@ -60,9 +57,7 @@ internal/app        wiring, lifecycle, modes, services, IPC controller
 internal/domain     pure logic: hint, grid, recursivegrid, element, action, state, event, modecmd, parity
 internal/ports      interface contracts + `mocks/`
 internal/derrors    the shared error vocabulary
-internal/flagref    renders the mode-flag reference in docs/reference/cli.md from the modecmd descriptor table
-internal/supportref renders the platform-support table in docs/reference/platform-support.md from the declarations
-internal/hookref    renders the [hooks] tables in docs/reference/configuration.md from the event catalog
+internal/{flagref,supportref,hookref}   render the generated tables in docs/reference
 internal/describe   joins the vocabularies into the manifest `neru describe` and the describe IPC command return
 internal/adapter    adapters: accessibility, eventtap, hotkeys, overlay, ipc, vision, systray, platform/*
 internal/config     TOML schema, defaults, validators, theme (+ loader)
@@ -99,15 +94,20 @@ One of the five is the option's **platform column**. Every option, mode flag and
   - Log an error once, where it is handled. A function that returns an error does not also log it.
   - Messages are sentence case with no trailing period or decoration. Values go in snake_case fields and are never interpolated into the message.
   - **Never log UI text, element titles/values, hint search terms, keystreams, exec output, or raw config subtrees.** Log counts, durations, IDs and booleans instead.
-- Tests: unit tests use port mocks from `internal/ports/mocks`. Real-OS tests are `*_integration_<os>_test.go` tagged `//go:build integration && <os>`. Tests are table-driven. Name the subject, `Test<Type>_<Method>` for a method or the function or guardrail otherwise (`TestSelectFrame`), and put the case in the table entry or `t.Run` name, which a failure already prints. Keep top-level names short. A guide file may claim a test exists only by naming it, and `internal/architecture/guide_test_citations_test.go` fails when a name one cites resolves to nothing. Platform stubs return `derrors.CodeNotSupported`. Contract tests pin that per subsystem rather than for every stub in the tree, and `internal/adapter/platform/AGENTS.md` names the ones that exist. Full user journeys (hotkey, then overlay draw, then cursor or click) run as plain unit tests through the simulation harness in `internal/app/simulation_harness_test.go`. Extend those journeys when changing user-visible mode behavior.
+- Tests:
+  - Unit tests use port mocks from `internal/ports/mocks`. Real-OS tests are `*_integration_<os>_test.go` tagged `//go:build integration && <os>`.
+  - Tests are table-driven. Name the subject, `Test<Type>_<Method>` for a method or the function or guardrail otherwise (`TestSelectFrame`), and put the case in the table entry or `t.Run` name, which a failure already prints. Keep top-level names short.
+  - Platform stubs return `derrors.CodeNotSupported`. Contract tests pin that per subsystem, not for every stub, and `internal/adapter/platform/AGENTS.md` names the ones that exist.
+  - Full user journeys (hotkey, then overlay draw, then cursor or click) run as plain unit tests through the simulation harness in `internal/app/simulation_harness_test.go`. Extend those journeys when changing user-visible mode behavior.
+  - A guide file may claim a test exists only by naming it. `internal/architecture/guide_test_citations_test.go` fails when a cited name resolves to nothing.
 - Comments say what in a line or two, and fragments are fine. No semicolons or dashes joining clauses. History, rejected alternatives and incident write-ups go in the commit message or an ADR, with a one-line pointer in the code.
 - Commits are conventional commits, and so is the PR title. Only the **title** reaches users. The repo squash-merges, so Release Please ships the title verbatim in the changelog and nothing from the branch (the `neru-create-pr` skill covers this).
 - Each documented fact has exactly one home, listed in the ownership table in `docs/contributing/porting.md`. Capability *status* goes there, never in `docs/contributing/architecture.md` (shape, not status). Update docs in the same change as platform work.
 
 ## Agent Resources
 
-- `.agents/skills/` is the canonical home for project skills. `.claude/skills` is a directory symlink to it, so never add skill bodies there. Each skill may carry an `agents/openai.yaml` overlay for Codex.
-- `neru-add-config-option`, `neru-add-cli-command`, `neru-add-platform-feature`, `neru-create-pr` and `neru-file-issue` are for contributors. `neru-ask`, `neru-setup-config` and `neru-build-integration` are for users. They must work without a checkout, since every install method ships only the binary and man pages.
+- `.agents/skills/` is the canonical home for project skills, and `.claude/skills` is a symlink to it. Each skill may carry an `agents/openai.yaml` overlay for Codex. A skill ends in a `## Completion` section that says how to check the work is done, and its `description` is loaded every session, so keep it to what the skill does and when to use it.
+- `neru-add-config-option`, `neru-add-cli-command`, `neru-add-platform-feature` and `neru-create-pr` are for contributors. `neru-ask`, `neru-setup-config`, `neru-troubleshoot`, `neru-file-issue` and `neru-build-integration` are for users. Those five must work without a checkout, since every install method ships only the binary and man pages.
 - `.claude/agents/` contains review profiles (`platform-boundary-reviewer`, `deadlock-reviewer`) that read the current contract from these guide files.
 - `.claude/settings.json` wires a non-blocking format-on-edit hook.
 - `internal/architecture/agent_contract_test.go` checks the layout. Every `AGENTS.md` (root and nested) keeps a sibling `CLAUDE.md` symlink, and `.claude/skills` stays a symlink to `.agents/skills`.

@@ -1,6 +1,6 @@
 ---
 name: neru-setup-config
-description: "Set up or change a user's Neru config.toml: find or create the file, bind or disable hotkeys, tune hints, grids, or scroll, add per-app overrides, macros, or declared modes, set up the login service, then validate and apply it the way the running daemon needs. Use when a Neru user asks to configure Neru, bind a key, change hint or grid behaviour, make one app work, or fix a config that does not take effect."
+description: "Write, change, validate and apply a user's Neru config.toml, and install the login service. Use when a Neru user wants to bind a key, change a mode, tune one app, add a macro, or fix a config that does not take effect."
 ---
 
 # Setting up a Neru config
@@ -9,56 +9,28 @@ Neru reads one TOML file. Every key in it has a documented default and a
 platform column that says where it does anything. The work is choosing what
 to change, then applying it correctly. Most keys reload on demand, and a few
 need a daemon restart. A one-value change is faster with `neru config set`
-than by editing the file. The reference is `docs/reference/configuration.md`
-in the repo, `man neru-config` on any install, and `neru docs config` in a
-browser.
+than by editing the file. `neru docs config` opens the reference in a browser
+for the user.
 
 ## Where the reference lives
 
-The user rarely has a checkout. Every install method ships only the binary
-and man pages. Look for the docs in this order:
+Use the first of these that answers the question:
 
-1. A checkout in the working directory: `docs/reference/configuration.md` exists.
-2. The binary, on a build that has them. `neru schema config` prints each
-   key's type and default, and `neru describe --json` lists each key's
-   platforms under `options`. An older build prints `unknown command`, so go
-   on to the next step.
-3. Man pages on macOS and Linux: `man neru-config-init`,
-   `man neru-config-set`, `man neru-config-validate`, `man neru-services`,
-   and `man neru-hints` or another mode page for the flags a hotkey may pass.
-   On Windows, `neru <command> --help` has the same text.
-4. The doc at the installed version, fetched from GitHub:
+1. The user's own file, when `neru config init` wrote it. It is fully commented
+   and names every key.
+2. `neru schema config` for each key's type and default, and
+   `neru describe --json` for its platforms under `options`. Both exist since
+   v1.63.0.
+3. `neru <command> --help` for the flags a hotkey may pass.
+4. `reference/configuration.md` in the docs. `neru agent-guide` prints a link
+   to the docs of the installed version, as
+   `https://github.com/y3owk1n/neru/blob/<ref>/docs/README.md`. Fetch a page from
+   `https://raw.githubusercontent.com/y3owk1n/neru/<ref>/docs/<page>`. A release
+   older than v1.63.0 has no `agent-guide`, so use the tag `neru --version`
+   prints, or `main` when it is not of the form `v1.2.3`. Before v1.57.0 the pages
+   had other names, listed in `docs/` at that tag.
 
-   ```bash
-   tag=$(neru --version | sed -n '1s/^Neru version //p' | cut -d- -f1)
-   case $tag in v*.*.*) ;; *) tag=main ;; esac
-   base="https://raw.githubusercontent.com/y3owk1n/neru/$tag/docs"
-   curl -fsSL "$base/reference/configuration.md" || curl -fsSL "$base/CONFIGURATION.md"
-   ```
-
-   A release build prints its tag. A dev build prints `v1.2.3-14-gabcdef`,
-   which the `cut` maps to the release it was built from. Releases from
-   before the docs moved call the file `docs/CONFIGURATION.md`, and the
-   second fetch covers them.
-
-   On Windows, where `man`, `sed`, and `cut` are usually absent, the same
-   fetch in PowerShell:
-
-   ```powershell
-   $tag = (((neru --version)[0] -replace '^Neru version ', '') -split '-')[0]
-   if ($tag -notmatch '^v\d+\.\d+\.\d+$') { $tag = 'main' }
-   $base = "https://raw.githubusercontent.com/y3owk1n/neru/$tag/docs"
-   try { Invoke-RestMethod "$base/reference/configuration.md" } catch { Invoke-RestMethod "$base/CONFIGURATION.md" }
-   ```
-
-   `neru docs config` opens the same page in a browser on every platform.
-   That is enough when the user, not the agent, will read it.
-
-The file `neru config init` writes is fully commented and names every key.
-After step 2 below, the user's own file is the quickest reference.
-
-`docs/guide/recipes.md` (`docs/TIPS_TRICKS.md` before the move) at the same
-URL has recipes to copy for common requests:
+`guide/recipes.md` in the docs has recipes to copy for common requests:
 
 - Vimium-style click on select
 - auto-exit after click
@@ -105,10 +77,11 @@ URL has recipes to copy for common requests:
    - **A key inside a mode.** `[hints.hotkeys]`, `[grid.hotkeys]`, and the
      rest hold the keys that work while the mode is open, such as Shift+L
      for a click or Tab to cycle. Same merging rules.
-   - **Hints that miss elements.** Run `sleep 3; neru query hints` and
-     switch to the app first. A role missing from the list goes into
-     `hints.clickable_roles`, checked against `neru roles --explain`. An
-     app whose tree is empty gets `strategy = "vision"`, `"contour"` or `"segment"`,
+   - **Hints that miss elements.** Run
+     `sleep 3; neru query hints --role static_text,heading,image` and switch
+     to the app. When it lists the elements, add their role to
+     `hints.clickable_roles`. `neru roles --explain` has the names. When it
+     lists nothing, set `strategy` to `"vision"`, `"contour"` or `"segment"`,
      globally or under `[[hints.app_configs]]` with its `bundle_id`. The
      per-app table also takes `additional_clickable_roles`,
      `ignore_clickable_check`, and `label_direction`. Use it to fix one app.
@@ -142,8 +115,7 @@ URL has recipes to copy for common requests:
    the daemon holds and confirm the key took effect.
 
 6. **Prove it.** Press the hotkey and watch the mode open. Run the macro.
-   Open the app and check that the hints appear. A passing validate alone is
-   not done.
+   Open the app and check that the hints appear.
 
 ## What the reference does not make obvious
 
@@ -155,12 +127,6 @@ URL has recipes to copy for common requests:
 - **A reload rejects a bad config as a whole.** The previous config stays in
   place and the failure is logged. Validate before reloading, so the user
   never runs on an old config without knowing.
-- **There is no log file by default.** `logging.disable_file_logging` is
-  `true`. To read why a reload failed or a hotkey did nothing, set it to
-  `false`, restart, and read `~/Library/Logs/neru/app.log` on macOS,
-  `~/.local/state/neru/log/app.log` on Linux, or
-  `%LOCALAPPDATA%\neru\log\app.log` on Windows. `log_level = "debug"` shows
-  per-keypress detail.
 - **Linux has no default global hotkeys.** A fresh Linux config binds
   nothing on purpose, so it does not clash with the compositor. Either write
   `[hotkeys]` or bind `neru hints` and the other modes in the compositor's
@@ -171,10 +137,9 @@ URL has recipes to copy for common requests:
 - **Runtime toggles are not config.** `neru toggle-scroll-invert` and the
   other toggles last until restart. To keep the setting, use the matching
   key.
-- **A stale Accessibility grant looks like a broken hotkey.** After an
-  update on macOS, remove Neru from the Accessibility list and add it back
-  before touching the config. On macOS 27.3 the list is System & App
-  Protection Override.
+
+When the config is right and the key or mode still fails, go to
+`neru-troubleshoot`. A stale macOS permission looks just like a broken hotkey.
 
 ## Installing the service
 
@@ -183,3 +148,10 @@ agent on macOS, a systemd user unit on Linux, or a Task Scheduler task on
 Windows, and starts it. `neru services status` confirms it. It refuses when
 nix-darwin or home-manager already manages Neru. Those users configure the
 service in their Nix module.
+
+## Completion
+
+Done when `neru config validate` passes with every warning explained to the
+user, `neru config dump` shows the new value in the running daemon, and the
+user or you have seen the change work: the mode opened, the macro ran, or the
+hints appeared. Say when a value went to `config.override.toml`.

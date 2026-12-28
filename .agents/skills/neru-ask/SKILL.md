@@ -1,6 +1,6 @@
 ---
 name: neru-ask
-description: "Answer a Neru user's question about what Neru does, which command, flag, or config key does a thing, why something does not work, or what to try next, from the help, man pages, and docs of their installed version rather than from memory. Routes config work to neru-setup-config. Use when a Neru user asks what Neru can do, how to do something with it, which command to run, why hints or a hotkey do nothing, or which skill to use."
+description: "Answer what Neru can do and which command, flag, or config key does it, from the installed version's own help and docs. Use when a Neru user asks how to do something with Neru."
 ---
 
 # Answering questions about Neru
@@ -22,11 +22,10 @@ and keys change between releases, so answer from the installed version.
 Check these before anything remote. The install script, Homebrew, Nix, and a
 source build all ship them.
 
-- `neru agent-guide` and `neru describe`, on a build that has them. The
-  guide names the installed build's version and docs. `neru describe --json`
-  lists every mode, mode flag, action, config key and event the build reads.
-  Its `here` field says whether each one works on this machine. An older
-  build prints `unknown command`, so fall back to the help below.
+- `neru agent-guide` and `neru describe`, since v1.63.0. The guide names the
+  installed build's version and docs. `neru describe --json` lists every mode,
+  mode flag, action, config key and event the build reads. Its `here` field
+  says whether each one works on this machine.
 - `neru --help`, then `neru <command> --help`. The help lists the flags and
   accepted values of the installed version.
 - `man neru` on macOS and Linux, and one page per subcommand such as
@@ -37,55 +36,37 @@ source build all ship them.
 - `neru doctor` for config validity, socket health, permissions, and which
   capabilities this platform has. It runs without the daemon.
 - `neru query hints` lists every element hints would label in the focused
-  window, with its role and text. It draws nothing. Run it first for any
-  "hints show nothing in app X" report. From a terminal it reports the
-  terminal, so run it from a hotkey or as `sleep 3; neru query hints`.
+  window, with its role and text. It draws nothing. From a terminal it reports
+  the terminal, so run it from a hotkey or as `sleep 3; neru query hints`.
   Older versions have `neru hints --debug` instead, which prints a sample.
 - `neru config dump` for the config in force, defaults filled in.
 - `neru roles --explain` for the clickable roles and how each resolves here.
 - `neru docs cli` and `neru docs config` open the two references in a
   browser at the installed version.
 
-For anything the help does not cover, fetch the doc at the installed version:
+For anything the help does not cover, read the docs. `neru agent-guide` prints a
+link to the docs of the installed version, as
+`https://github.com/y3owk1n/neru/blob/<ref>/docs/README.md`. Fetch a page from
+`https://raw.githubusercontent.com/y3owk1n/neru/<ref>/docs/<page>`. A release
+older than v1.63.0 has no `agent-guide`, so use the tag `neru --version`
+prints, or `main` when it is not of the form `v1.2.3`. Before v1.57.0 the pages
+had other names, listed in `docs/` at that tag.
 
-```bash
-tag=$(neru --version | sed -n '1s/^Neru version //p' | cut -d- -f1)
-case $tag in v*.*.*) ;; *) tag=main ;; esac
-base="https://raw.githubusercontent.com/y3owk1n/neru/$tag/docs"
-curl -fsSL "$base/reference/cli.md" || curl -fsSL "$base/CLI.md"
-```
-
-A release build prints its tag. A dev build prints `v1.2.3-14-gabcdef`,
-which the `cut` maps to the release it was built from. On Windows, where
-`sed` and `cut` are usually absent, the same fetch in PowerShell:
-
-```powershell
-$tag = (((neru --version)[0] -replace '^Neru version ', '') -split '-')[0]
-if ($tag -notmatch '^v\d+\.\d+\.\d+$') { $tag = 'main' }
-$base = "https://raw.githubusercontent.com/y3owk1n/neru/$tag/docs"
-try { Invoke-RestMethod "$base/reference/cli.md" } catch { Invoke-RestMethod "$base/CLI.md" }
-```
-
-The table lists each doc with its name before the docs moved. A 404 on the
-new path means the installed release is older than the move. Fetch the old
-name from the same `docs/` URL:
-
-| Doc | Before the move | What it covers |
-| :-- | :-- | :-- |
-| `reference/cli.md` | `CLI.md` | every command and flag |
-| `guide/scripting.md` | `CLI.md` | driving Neru from scripts and other hotkey tools |
-| `reference/ipc.md` | `CLI.md` | the IPC protocol |
-| `reference/configuration.md` | `CONFIGURATION.md` | every key with its default and platform column |
-| `concepts/bindings.md` | `CONFIGURATION.md` | what a binding can run, and which binding answers a key |
-| `concepts/glossary.md` | not in older releases, skip it | the words the docs use |
-| `guide/getting-started.md` | `CONFIGURATION.md` | first launch, permissions, first hotkey |
-| `guide/using-neru.md` | `CONFIGURATION.md` | how each mode is used, clicks, drag, sticky modifiers |
-| `guide/configuring.md` | `CONFIGURATION.md` | config file location, layering, reloading, `config set` |
-| `guide/recipes.md` | `TIPS_TRICKS.md` | worked recipes such as Vimium-style click on select, drag with any button, cycling modes on one key, and driving Neru from skhd |
-| `guide/troubleshooting.md` | `TROUBLESHOOTING.md` | when something does not work |
-| `guide/installation.md` | `INSTALLATION.md` | install methods and login services |
-| `reference/platform-support.md` | `CROSS_PLATFORM.md` | what each platform supports |
-| `guide/linux.md`, `guide/linux-desktops.md` | `LINUX_SETUP.md`, `LINUX_DESKTOPS.md` | Linux permissions and per-compositor notes |
+| Page | What it covers |
+| :-- | :-- |
+| `reference/cli.md` | every command and flag |
+| `reference/configuration.md` | every key with its default and platform column |
+| `reference/platform-support.md` | what each platform supports |
+| `reference/ipc.md` | the IPC protocol |
+| `guide/getting-started.md` | first launch, permissions, first hotkey |
+| `guide/using-neru.md` | how each mode is used, clicks, drag, sticky modifiers |
+| `guide/recipes.md` | worked recipes, such as click on select, drag with any button, one key that cycles modes, driving Neru from skhd |
+| `guide/configuring.md` | config file location, layering, reloading, `config set` |
+| `guide/scripting.md` | driving Neru from scripts and other hotkey tools |
+| `guide/installation.md` | install methods and login services |
+| `guide/linux.md`, `guide/linux-desktops.md` | Linux permissions and per-compositor notes |
+| `concepts/bindings.md` | what a binding can run, and which binding answers a key |
+| `concepts/glossary.md` | the words the docs use |
 
 ## What Neru does
 
@@ -138,32 +119,20 @@ Things a user often does not know:
 - **The CLI needs the daemon for most things.** Modes, actions, `config set`,
   `config dump`, and `status` all talk to it. `config init`, `config validate`,
   `doctor`, and `roles` run without it.
-- **There is no log file by default.** `logging.disable_file_logging` is
-  `true` by default. Before you tell a user to read the log, have them set
-  it to `false` and restart. Then read `~/Library/Logs/neru/app.log`
-  on macOS, `~/.local/state/neru/log/app.log` on Linux, or
-  `%LOCALAPPDATA%\neru\log\app.log` on Windows.
 
 ## Routing
 
 - Config, hotkeys, macros, modes, per-app overrides, or service work goes to
   `neru-setup-config`.
-- Building a tool on Neru, such as a status bar, a launcher, or a program
-  that reads its state or drives it, goes to `neru-build-integration`.
-- A question with a one-command answer gets the command and the help page
-  that documents it.
-- When something does not work, check these in order before guessing at a
-  cause: `neru status`, `neru doctor`, then `neru query hints` for a hints
-  report or `neru config validate` for a hotkey report, then the
-  Troubleshooting doc as above. Its Permissions and Hotkeys Not Working
-  sections cover most reports. On macOS, a hotkey that never fires after an
-  update is usually a stale Accessibility grant. Remove Neru from the list
-  and add it again. On macOS 27.3 the list is System & App Protection
-  Override.
-- A bug or a missing feature goes to a GitHub issue on `y3owk1n/neru`.
-  Blank issues are disabled, so use the issue forms. Include
-  `neru --version` and `neru doctor` output. Questions and config help go
-  in Discussions.
+- Something that does not work goes to `neru-troubleshoot`. When it is not
+  installed, follow `guide/troubleshooting.md` from the docs.
+- A tool built on Neru goes to `neru-build-integration`.
+- A bug with a known cause, or a missing feature, goes to `neru-file-issue`, or
+  to the issue forms on `y3owk1n/neru`. Questions go in Discussions.
 
-Do not answer flags or key names from memory. Run `--help` or read the man
-page first.
+## Completion
+
+Done when the answer names the command, flag or key, each one appears in the
+installed version's `--help`, `neru describe` or docs, and the user knows which
+page to read for more. When it does nothing on their platform, the answer says
+so.

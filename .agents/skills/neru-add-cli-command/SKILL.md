@@ -1,6 +1,6 @@
 ---
 name: neru-add-cli-command
-description: "Add a Neru CLI command or flag: cobra command in internal/cli, IPC handler in internal/app/ipcctrl, service/mode work behind it, man pages, and docs/reference/cli.md. Use when adding or changing user-facing commands, subcommands, or flags. Not for config.toml options."
+description: "Add or change a Neru command, subcommand or flag: cobra, IPC handler, service work, man pages, docs. Use when a change touches what a user types after `neru`."
 ---
 
 # Adding a CLI command to Neru
@@ -63,12 +63,10 @@ mode command offers a flag the table does not declare.
 - Anything platform-gated must degrade with `derrors.CodeNotSupported`, and a
   contract test checks that (root `AGENTS.md`, "Hard rules").
 
-## Verify
+## Completion
 
-```bash
-just build
-./bin/neru <command> --help     # against a running daemon: ./bin/neru launch
-just genman
-```
-
-Then run the standard pre-commit gate from AGENTS.md.
+Done when the command has run against a daemon of the same build and printed
+what its `--help` promises, `docs/reference/cli.md` covers it, and the
+pre-commit gate from the root `AGENTS.md` passes. The gate catches a stale
+schema, flag reference or IPC table. Nothing catches a missing `cli.md`
+section, so check that one by eye.
