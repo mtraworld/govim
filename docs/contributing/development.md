@@ -9,7 +9,7 @@ conventions are in the root [AGENTS.md](../../AGENTS.md).
 ```bash
 git clone https://github.com/y3owk1n/neru.git
 cd neru
-oku sync && oku allow   # or: brew install go just golangci-lint llvm
+oku sync && oku allow   # or install the tools by hand, see Option B
 just build
 ./bin/neru launch       # runs in the foreground
 ./bin/neru hints        # from a second terminal, should show hint overlays
@@ -36,7 +36,7 @@ Neru for use, see [installation](../guide/installation.md).
   default, and several call `bash` directly. Run them from Git Bash, which
   comes with Git for Windows, or another shell with both `sh` and `bash` on
   `PATH`. CI runs them under bash.
-- An EditorConfig plugin, for the `.editorconfig` rules CI enforces
+- An EditorConfig plugin (optional), which applies `.editorconfig` as you type
 
 ### Option A: oku (recommended)
 
@@ -57,8 +57,12 @@ the newest version `oku.toml` allows, and `oku outdated` shows what is behind.
 ### Option B: manual installation
 
 ```bash
-brew install go just golangci-lint llvm   # llvm supplies clang-format
+brew install go just golangci-lint llvm
+export PATH="$(brew --prefix llvm)/bin:$PATH"   # add to your shell's rc file
 ```
+
+llvm supplies clang-format and clang-tidy, which `just fmt` and `just lint` need
+on macOS. Homebrew does not put them on `PATH`, so the second line does.
 
 Use the golangci-lint version in `oku.lock`, which CI uses. gopls, gofumpt
 and golines are optional, through `go install`.
@@ -149,9 +153,8 @@ skipped because it could not see the display server.
 
 Neither leg covers:
 
-- **Most desktop-driving tests**, which are macOS tests. The Linux ones are
-  the smooth-scroll measurement, the X11 keyboard-grab and layout tests, and
-  `neru services`, which also needs a systemd user manager.
+- **The macOS and Windows desktop tests.**
+- **`neru services`**, which needs a systemd user manager.
 - **KDE**, **a focused window**, and **behavioral parity on X11**.
 - **Device access.** No `/dev/dri` and no `input` group, so the evdev and
   uinput paths cannot run.
@@ -179,7 +182,7 @@ tagged per OS.
   needs CGO. From macOS, use `just check-cross` or `just lint-cross`. CI builds
   tagged Linux release binaries on a native runner.
 - `just build-linux arm64` on another architecture needs an arm64 C compiler
-  as `CC`. Check the result with `file bin/neru`.
+  as `CC`. Check the result with `file bin/neru-linux-arm64`.
 - `just lint` sees only the host platform. Reproduce Linux findings with
   `CGO_ENABLED=0 GOOS=linux golangci-lint run ./internal/...` and ignore the
   `unused` and `unparam` reports caused by the excluded `*_cgo.go` files.
@@ -223,14 +226,10 @@ Test naming and mocks are in the root [AGENTS.md](../../AGENTS.md), and the
 macOS main-run-loop harness in
 [darwin/AGENTS.md](../../internal/adapter/platform/darwin/AGENTS.md).
 
-Integration tests are mostly macOS. Linux has a few in
-`internal/adapter/platform/linux/` plus the evdev probe, smooth-scroll and
-`neru services` tests. Windows has services, the overlay transition and the
-UIA tree walk.
-
-From a macOS host, run the Linux ones in the container. The `neru-linux-ci`
-image exists only after `just test-linux` or `just lint-cross` has built it,
-so run one of those first:
+Each OS has its own integration tests, next to the code they test. From a macOS
+host, run the Linux ones in the container. The `neru-linux-ci` image exists only
+after `just test-linux` or `just lint-cross` has built it, so run one of those
+first:
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src -e CGO_ENABLED=1 neru-linux-ci \
@@ -283,9 +282,9 @@ later key. With timing off, the cost is a few atomic reads per key and per
 frame.
 
 On Linux and Windows the clock starts when the tap reads the key, and
-activations are not timed. `Key timed` has `queue`, the wait in the
-dispatcher queue. It also has `handle`, which covers the queue plus the mode's
-handling, as `handle` does on macOS. On Linux the overlay paints inside that handling, so
+activations are not timed. `Key timed` has `queue`, the wait in the dispatcher
+queue. It also has `handle`, which covers the queue plus the mode's handling, as
+`handle` does on macOS. On Linux the overlay paints inside that handling, so
 `handle` includes the paint. On Windows the handling ends when the frame is
 passed to the overlay thread, so the paint is not counted.
 
@@ -303,7 +302,7 @@ zero checks.
 | `internal/ports/`          | Interface contracts (Accessibility, Overlay, Font) |
 | `internal/adapter/`        | Platform-specific adapter implementations          |
 | `internal/app/`            | Application orchestration, services, modes         |
-| `internal/app/components/` | Mode-specific overlay rendering                    |
+| `internal/app/components/` | The state each mode keeps for one session          |
 | `internal/app/modes/`      | Navigation mode implementations                    |
 | `internal/cli/`            | Cobra CLI commands, IPC dispatch                   |
 | `internal/config/`         | TOML parsing, validation, defaults                 |
@@ -314,10 +313,13 @@ zero checks.
 | `internal/derrors/`        | The shared error vocabulary                        |
 | `internal/flagref/`        | Renders the mode-flag reference from the `modecmd` descriptor table |
 | `internal/supportref/`     | Renders the platform-support table from the platform declarations |
+| `internal/hookref/`        | Renders the hooks tables from the event catalog    |
+| `internal/describe/`       | Builds what `neru describe` returns                |
+| `internal/buildinfo/`      | The build's version, commit and docs URLs          |
 | `internal/docsregion/`     | Finds and replaces a generated region in a docs page |
 | `internal/architecture/`   | Guardrail tests, indexed in [doc.go](../../internal/architecture/doc.go) |
 | `client/`                  | The public Go client for the IPC protocol          |
-| `cmd/`                     | `neru`, plus the `genman`, `genflagref`, `gensupportref` and `genschema` generators |
+| `cmd/`                     | `neru`, plus the `genman`, `genflagref`, `gensupportref`, `genhookref` and `genschema` generators |
 | `schemas/`                 | The published JSON Schemas, written by `just genschema` |
 
 What `client/` may import is in [Runtime shape](architecture.md#runtime-shape).
@@ -338,7 +340,7 @@ or the `neru-add-config-option` skill.
 
 **UI components**:
 
-1. Create the component in `internal/app/components/`
+1. Keep the mode's session state in `internal/app/components/`
 2. Implement drawing in `internal/adapter/overlay/render/`
 3. Put macOS Objective-C in `internal/adapter/platform/darwin/` behind
    `//go:build darwin`, with a no-op stub elsewhere
@@ -371,12 +373,9 @@ once about inert words a configuration uses.
 
 Constructors take their dependencies. `internal/app/new.go` assembles them
 in numbered phases that unwind in reverse on failure. `app.New` takes
-functional options ([options.go](../../internal/app/options.go)), which tests
-use to substitute doubles: `WithSystemPort`, `WithAccessibility`,
-`WithEventTap`, `WithIPCServer`, `WithOverlayPort`, `WithHotkeyService`,
-`WithWatcher`, `WithConfig`, `WithConfigPath`, `WithLogger`,
-`WithWrittenConfig` and `WithConfigWarnings`. An option left out falls back to
-the real adapter.
+functional options such as `WithSystemPort`
+([options.go](../../internal/app/options.go)), which tests use to substitute
+doubles. An option left out falls back to the real adapter.
 
 ### Mode interface contract
 
@@ -413,7 +412,7 @@ Node comes from [website/oku.toml](../../website/oku.toml). Run
 
 The website workflow builds the site on pull requests that touch `docs/`,
 `website/` or the workflow file. It deploys to GitHub Pages on pushes to
-`main` that touch the same paths, and on releases.
+`main` that touch the same paths, on releases, and once a day.
 
 ## Release process
 

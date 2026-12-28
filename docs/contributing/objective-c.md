@@ -35,18 +35,20 @@ Keep headers minimal and prefer `@class` forward declarations. Group code with
 
 ## Naming
 
-A function declared in a `.h` file and called from Go uses a **`Neru`
+On macOS, a function declared in a `.h` file and called from Go uses a **`Neru`
 prefix**, with PascalCase after it. This avoids collisions with system symbols
 and shows which functions Go can call:
 
 ```objc
 OverlayWindow NeruCreateOverlayWindow(void);
-EventTap NeruCreateEventTap(EventTapCallback callback, void *userData);
-int NeruRegisterHotkey(int keyCode, int modifiers, int hotkeyId, HotkeyCallback callback, void *userData);
+HotkeyTapRef NeruCreateHotkeyTap(int hotkeyID, int keyCode, int modifiers, HotkeyTapCallback callback, void *userData);
+void NeruDestroyHotkeyTap(HotkeyTapRef tap);
 ```
 
 Objective-C methods, `static` helpers and symbols outside bridge headers use
 Apple's camelCase without the prefix.
+
+On Linux, C functions called from Go are `neru_<subsystem>_*` in snake_case.
 
 ## Memory management
 
@@ -81,8 +83,7 @@ void NeruShowOverlayWindow(OverlayWindow window) {
 }
 ```
 
-`overlay_darwin.m` has the real pair, plus a resize path that `CFRelease`s the
-old controller before storing a `__bridge_retained` replacement.
+`overlay_darwin.m` has the real pair.
 
 ### Core Foundation refs returned to Go
 
@@ -148,5 +149,5 @@ and unwatch this way. Because the queue is serial, each watch runs before the
 unwatch queued after it.
 
 Do not `dispatch_sync` onto the main queue from the main thread, because
-libdispatch traps it. The alert and overlay bridges still `dispatch_sync` for
-work the caller has to wait for, such as a modal alert.
+libdispatch traps it. Some bridges still `dispatch_sync` from other threads
+for work the caller has to wait for, such as a modal alert.

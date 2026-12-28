@@ -30,9 +30,10 @@ checks before it serves a connection. Its paths are in
 - **Named pipe**: created with a protected DACL naming the user's SID alone, so
   the kernel checks ownership before it accepts the connection.
 
-On all platforms the client also checks that the process serving the
-endpoint runs as the same user before sending anything. `neru doctor` prints
-the endpoint in use.
+The client checks the endpoint too. On macOS and Linux it looks for a socket the
+user owns, in a private directory the user owns. On Windows it checks that the
+process serving the pipe runs as the same user before it sends anything.
+`neru doctor` prints the endpoint in use.
 
 New user-facing behavior usually needs a CLI command
 (`internal/cli/`, registered in an `init()`), an IPC handler, and the service
@@ -273,8 +274,8 @@ The code says "bundle ID" for whatever identifier the platform uses, which
    AT-SPI walk takes the same `hints.max_depth` plus `atspiMaxNodes`
    ([atspi/client.go](../../internal/adapter/accessibility/atspi/client.go)).
 3. **Caching**: a TTL/LRU cache holds computed grid layouts
-   ([grid/cache.go](../../internal/domain/grid/cache.go)), and another holds C
-   string pointers for overlay styles
+   ([grid/cache.go](../../internal/domain/grid/cache.go)). A style cache keeps
+   the C strings of the current overlay style until the style changes
    ([style_cache_darwin.go](../../internal/adapter/overlay/render/overlayutil/style_cache_darwin.go)).
 4. **Native rendering**: CoreAnimation on macOS, Cairo on Linux, Direct2D on a
    DirectComposition swapchain on Windows (GDI on a layered window as the
@@ -284,8 +285,7 @@ The code says "bundle ID" for whatever identifier the platform uses, which
 
 ## Security architecture
 
-Before activating hints, grid, recursive grid or monitor select, the handler
-asks the system port whether secure input is engaged, for example in a focused
-password field. If so it refuses with `CodeSecureInputEnabled` and notifies the
-user. Scroll and user-declared modes skip this check. IPC scoping is in
-[Runtime shape](#runtime-shape).
+Before it opens a mode, the handler asks the system port whether secure input is
+engaged, for example in a focused password field. If so it refuses with
+`CodeSecureInputEnabled` and notifies the user. Scroll and user-declared modes
+skip this check. IPC scoping is in [Runtime shape](#runtime-shape).
