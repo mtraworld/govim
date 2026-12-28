@@ -294,14 +294,8 @@ func isHealthyHealthStatus(componentKey, status string) bool {
 		return true
 	}
 
-	if componentKey == "capability.platform" {
-		switch status {
-		case "darwin", "linux", "windows":
-			return true
-		}
-	}
-
-	return false
+	// This row names the platform, such as linux/wayland-kde. It checks nothing.
+	return componentKey == "capability.platform"
 }
 
 // isOptionalHealthComponent reports whether a failing component is only a
