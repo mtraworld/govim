@@ -37,6 +37,12 @@ func TestIsHealthyHealthStatus(t *testing.T) {
 			status:       "darwin",
 			want:         true,
 		},
+		{
+			name:         "platform metadata with a Linux backend",
+			componentKey: "capability.platform",
+			status:       "linux/wayland-wlroots",
+			want:         true,
+		},
 		{name: "stub capability", componentKey: "capability.overlay", status: "stub", want: false},
 		{name: "error status", componentKey: "config", status: "not loaded", want: false},
 	}
