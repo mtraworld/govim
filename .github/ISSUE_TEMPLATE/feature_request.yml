@@ -16,6 +16,7 @@ body:
                 required: true
 
     - type: dropdown
+      id: category
       attributes:
           label: Category
           description: What area of Neru does this relate to?
@@ -32,6 +33,7 @@ body:
           required: true
 
     - type: dropdown
+      id: platform
       attributes:
           label: Target platform
           description: Which platform(s) does this feature apply to?
@@ -45,6 +47,7 @@ body:
           required: true
 
     - type: textarea
+      id: problem
       attributes:
           label: Problem or use case
           description: What problem does this solve, or what workflow does it improve?
@@ -53,6 +56,7 @@ body:
           required: true
 
     - type: textarea
+      id: solution
       attributes:
           label: Proposed solution
           description: How do you envision this working? Include config examples, keybindings, or behavior descriptions.
@@ -67,6 +71,7 @@ body:
           required: true
 
     - type: textarea
+      id: alternatives
       attributes:
           label: Alternatives considered
           description: Other approaches you've thought about, or existing tools/features that partially address this.
@@ -74,6 +79,7 @@ body:
           required: false
 
     - type: textarea
+      id: mockups
       attributes:
           label: Screenshots / mockups
           description: Visuals to illustrate the feature — mockups, annotated screenshots, or recordings of the current behavior you'd like to improve.
