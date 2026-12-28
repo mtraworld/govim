@@ -27,6 +27,8 @@ These run without the daemon and without a config:
   `man neru-query-hints`.
 - `neru doctor --json` reports config validity, permissions, the socket path
   under `ipc_endpoint.path`, and whether a daemon answers there.
+- `neru doctor --report` prints a summary for a bug report, without the text the
+  user wrote in their config.
 
 The docs for this build start at {{docs}}.
 

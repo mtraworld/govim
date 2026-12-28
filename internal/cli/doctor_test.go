@@ -2,7 +2,10 @@ package cli_test
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
@@ -100,6 +103,104 @@ func TestDoctorCmd_JSONNoDaemon(t *testing.T) {
 			if (err == nil) != report.Healthy {
 				t.Errorf("exit error = %v with healthy = %v, want an error exactly when unhealthy",
 					err, report.Healthy)
+			}
+		})
+	}
+}
+
+// The report is posted in public, so nothing the user typed may reach it.
+func TestDoctorCmd_ReportHidesUserText(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+
+	const secret = "sekret"
+
+	valid := `
+[general]
+excluded_apps = ["com.` + secret + `.app"]
+
+[logging]
+log_file = "/tmp/` + secret + `.log"
+
+[hotkeys]
+"Primary+Shift+F9" = "exec echo ` + secret + `"
+
+[macros]
+` + secret + ` = ["exec echo ` + secret + `"]
+
+[modes.` + secret + `]
+indicator = "` + secret + `"
+
+[hints]
+strategy = "vision"
+
+[scroll]
+scroll_step = 77
+
+[[hints.app_configs]]
+bundle_id = "com.` + secret + `.app"
+strategy = "contour"
+`
+
+	tests := []struct {
+		name     string
+		contents string
+		want     []string
+	}{
+		{
+			name:     "a config that loads",
+			contents: valid,
+			want: []string{
+				"general.excluded_apps: 1 set", "macros: 1 set", "modes: 1 set",
+				"hints.app_configs: 1 set", "hints.strategy: vision",
+				"scroll.scroll_step: 77", "logging.log_file",
+			},
+		},
+		{
+			name:     "a config that does not load",
+			contents: "[hints]\nstrategy = \"" + secret + "\"\n",
+			want:     []string{"does not load"},
+		},
+		{
+			name:     "a known word in a disabled mode",
+			contents: "grid.enabled = false\ngrid.capture_scope = \"window\"\n",
+			want:     []string{"grid.capture_scope: window"},
+		},
+		{
+			// Validation skips a disabled mode, so this loads.
+			name:     "other text in a disabled mode",
+			contents: "grid.enabled = false\ngrid.capture_scope = \"" + secret + "\"\n",
+			want:     []string{"values not shown: grid.capture_scope"},
+		},
+		{
+			name: "an empty config",
+			want: []string{"Options changed from the defaults: 0"},
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+
+			err := os.WriteFile(path, []byte(testCase.contents), 0o600)
+			if err != nil {
+				t.Fatalf("failed to write config: %v", err)
+			}
+
+			stdout, _, _ := executeRoot(t, "doctor", "--report", "--config", path)
+
+			if strings.Contains(stdout, secret) {
+				t.Errorf("the report quotes text from the config:\n%s", stdout)
+			}
+
+			for _, want := range append(testCase.want, "- Neru: ", "- OS: ") {
+				if !strings.Contains(stdout, want) {
+					t.Errorf("the report is missing %q:\n%s", want, stdout)
+				}
+			}
+
+			if strings.Contains(stdout, "version unknown") {
+				t.Errorf("the report has no OS version:\n%s", stdout)
 			}
 		})
 	}

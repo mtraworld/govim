@@ -35,8 +35,11 @@ the daemon runs, so it never fails the check.
 With no daemon running, it still runs the client-side checks and
 prints the capabilities this platform declares, then fails.
 
-Use --json to print every check as one JSON object. The exit status is
-the same either way.`,
+Use --json to print every check as one JSON object, or --report to print
+a summary to paste into a bug report. The summary has the versions, the
+displays, the failing checks and the options you changed. It leaves out
+hotkeys, commands, macros and other text you wrote. The exit status is
+the same each way.`,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		asJSON, flagErr := cmd.Flags().GetBool("json")
 		if flagErr != nil {
@@ -45,6 +48,15 @@ the same either way.`,
 
 		if asJSON {
 			return runDoctorJSON(cmd)
+		}
+
+		asReport, flagErr := cmd.Flags().GetBool("report")
+		if flagErr != nil {
+			return flagErr
+		}
+
+		if asReport {
+			return runDoctorReport(cmd)
 		}
 
 		cmd.Println("Neru Doctor - pre-flight checks")
@@ -181,6 +193,8 @@ func runDoctorJSON(cmd *cobra.Command) error {
 
 func init() {
 	DoctorCmd.Flags().Bool("json", false, "Print the checks as a JSON object")
+	DoctorCmd.Flags().Bool("report", false, "Print a summary to paste into a bug report")
+	DoctorCmd.MarkFlagsMutuallyExclusive("json", "report")
 
 	RootCmd.AddCommand(DoctorCmd)
 }

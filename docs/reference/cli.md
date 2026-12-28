@@ -309,16 +309,17 @@ neru action feed --mode $(echo "$label" | fold -w1)
 ### neru doctor
 
 ```
-neru doctor [--json]
+neru doctor [--json | --report]
 ```
 
 Report config validity, socket health, platform capabilities from the
 [capability matrix](platform-support.md#capability-matrix), and component
 state.
 
-| Flag     | Type | Default | Description                         |
-| -------- | ---- | ------- | ----------------------------------- |
-| `--json` | bool | `false` | Print every check as one JSON object. |
+| Flag       | Type | Default | Description                                  |
+| ---------- | ---- | ------- | -------------------------------------------- |
+| `--json`   | bool | `false` | Print every check as one JSON object.        |
+| `--report` | bool | `false` | Print a summary to paste into a bug report.  |
 
 - With the daemon running, the `Overlay backend` line names the renderer in
   use. On Windows it tells DirectComposition + Direct2D from the GDI fallback
@@ -352,6 +353,14 @@ no daemon is running.
 
 Every key is stable except the contents of `daemon`, which follow the `health`
 reply.
+
+With `--report`, the command prints a Markdown list with the Neru and OS
+versions, the displays, the checks that fail and the options you changed. It
+shows the value of an option only when that is a number, a bool or one of
+Neru's own words. Hotkeys, macros, hooks and per-app tables show only how many
+are set. Display names are left out, and your home directory is written as `~`.
+The exit status is the same as without it. The layout can change, so scripts
+should read `--json`.
 
 ## Navigation modes
 
