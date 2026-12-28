@@ -52,8 +52,10 @@ go get github.com/y3owk1n/neru/v2/client@<ref>
 go doc -all github.com/y3owk1n/neru/v2/client
 ```
 
-`ERR_VERSION_MISMATCH` means the binary or client and the running daemon are
-different builds, usually after an upgrade. Restarting the daemon fixes it.
+`ERR_VERSION_MISMATCH` has two causes. From the CLI, the `neru` binary and the
+running daemon are different builds, usually after an upgrade, and restarting
+the daemon fixes it. From the Go client or a script that sends `protocol`, the
+daemon speaks an older protocol. Upgrade Neru, or build against an older client.
 
 ## Read the contract at the installed version
 

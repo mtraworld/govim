@@ -58,9 +58,10 @@ Use the first of these that answers the question:
    overwrite a file without `--force`. Never pass `--force` over a file the
    user did not ask to replace.
 
-   Look for `config.override.toml` beside it. `neru config set` writes
-   there, and it overrides the base file on every start. An edit to the base
-   file that "does nothing" is often hidden by an override.
+   Look for its override file beside it, `config.override.toml` for
+   `config.toml`. `neru config set` writes there, and it overrides the base
+   file on every start. An edit to the base file that "does nothing" is often
+   hidden by an override.
    `neru config reset <key>` removes one. You can also delete the file and
    reload.
 
@@ -77,13 +78,14 @@ Use the first of these that answers the question:
    - **A key inside a mode.** `[hints.hotkeys]`, `[grid.hotkeys]`, and the
      rest hold the keys that work while the mode is open, such as Shift+L
      for a click or Tab to cycle. Same merging rules.
-   - **Hints that miss elements.** Run
-     `sleep 3; neru query hints --role static_text,heading,image` and switch
-     to the app. When it lists the elements, add their role to
-     `hints.clickable_roles`. `neru roles --explain` has the names. When it
-     lists nothing, set `strategy` to `"vision"`, `"contour"` or `"segment"`,
-     globally or under `[[hints.app_configs]]` with its `bundle_id`. The
-     per-app table also takes `additional_clickable_roles`,
+   - **Hints that miss elements.** Run `sleep 3; neru query hints` and
+     switch to the app to see what hints label now. Run it again with
+     `--role static_text,heading,image`, the roles most often missing. When it
+     lists the elements, add their role for that app. When it does not, find
+     the role as in "Find a missing role and add it" in `guide/recipes.md`. An
+     app whose accessibility tree is empty gets `strategy = "vision"`,
+     `"contour"` or `"segment"`, globally or under `[[hints.app_configs]]`
+     with its `bundle_id`. The per-app table also takes `additional_clickable_roles`,
      `ignore_clickable_check`, and `label_direction`. Use it to fix one app.
      Do not ask for a code change.
    - **Sequences and custom modes.** `[macros]` names a list of commands to
