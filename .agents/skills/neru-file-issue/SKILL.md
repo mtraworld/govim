@@ -1,79 +1,94 @@
 ---
 name: neru-file-issue
-description: "File a Neru bug report or feature request that matches the repo's issue forms: duplicate check first, every required field filled with real diagnostics, correct labels. Use when asked to open, file, or draft a GitHub issue for Neru. Not for pull requests."
+description: "Draft and file a Neru bug report or feature request that fills the repo's issue form. Use when asked to report, open, file, or draft a GitHub issue for Neru."
 ---
 
 # Filing an issue in Neru
 
-Blank issues are disabled (`.github/ISSUE_TEMPLATE/config.yml`), so every
-issue goes through a form. An issue an agent files must have the same fields
-the form requires. `gh issue create` skips form validation, so you have to
-check the fields yourself.
+Works for users and contributors, with or without a checkout.
 
-## Always, before filing
+## 1. Check that it belongs in an issue
 
-1. **Search for duplicates.** The forms ask humans to confirm they did this,
-   so really do it: `gh issue list --search "<keywords>" --state all`, plus
-   discussions for feature ideas. If you find one, comment there instead of
-   filing.
-2. **Send non-issues elsewhere.** Questions and config help go in
-   Discussions. Linux porting talk goes in discussion #559. For "is this
-   supported yet", see the Platform Support matrix in
-   `docs/reference/platform-support.md`. Do not file an issue for these, even
-   if the user asked for one. Say so and offer the right place.
-
-## Bug report (`--label bug`)
-
-Mirror `bug_report.yml`'s fields as markdown sections, all of them:
-
-- **Neru version**: real output of `neru --version`, never guessed.
-- **Operating system** and **OS version** (`sw_vers` on macOS, distro and
-  compositor on Linux, since behavior differs across X11/wlroots/KDE/GNOME).
-- **Navigation mode**: hints / grid / recursive grid / scroll / n.a.
-- **What happened / What did you expect**: observed vs expected, concrete.
-- **Steps to reproduce**: numbered, from `neru launch`, minimal.
-- **Config (relevant sections)**: only the TOML sections involved, fenced as
-  `toml`. Strip anything personal (macro contents, exec commands).
-- **Screenshots / recordings** and **Additional context** when they help.
-  For capability or permission bugs, `neru doctor` output is the most useful
-  evidence.
-
-The form warns that many features are unimplemented on Linux and Windows on
-purpose. If `neru doctor` reports the capability as `stub`, it is a roadmap
-item, not a bug. Check the matrix before filing.
-
-## Feature request (`--label enhancement`)
-
-Mirror `feature_request.yml`:
-
-- **Category**: one of Navigation, Mouse actions, Configuration, CLI / IPC,
-  UI / Overlays, Performance, Platform support (Linux / Windows), Other.
-- **Target platform**: All platforms / macOS / Linux / Windows.
-- **Problem or use case**: the need, not the mechanism. Maintainers judge
-  the request by this section, so write it first and with the most care.
-- **Proposed solution**, **Alternatives considered**, optional
-  **Screenshots / mockups**.
-- **Contribution**: state whether a PR will follow.
-
-## Filing
-
-Draft the body and show it to the user before creating the issue. It posts
-publicly under their account. Then run:
+Search open and closed issues, and discussions for a feature idea. On a match,
+offer a comment there instead.
 
 ```bash
-gh issue create --title "<concise, user-facing summary>" --label bug --body-file <draft>
+gh issue list --repo y3owk1n/neru --state all --search "<keywords>"
+# without gh, join keywords with +
+curl -fsSL "https://api.github.com/search/issues?q=repo:y3owk1n/neru+is:issue+<keywords>"
 ```
 
-Write the title like the rest of the tracker: a plain sentence, no
-conventional-commit prefix, no trailing period.
+- Questions and config help go in
+  [Discussions](https://github.com/y3owk1n/neru/discussions).
+- A capability `neru doctor` reports as `stub` is a known gap, listed in
+  `docs/reference/platform-support.md`.
+- A bug nobody has tried without other keyboard and window tools, or on an
+  empty config, goes through `neru-troubleshoot` first.
 
-The forms add `bug` / `enhancement` automatically. `gh` does not, so pass it
-yourself. Also add the labels the forms do not cover:
+## 2. Read the form
 
-- `platform: macOS` / `platform: linux` / `platform: windows` or
-  `cross-platform`
-- the matching `area: *` (`overlays`, `event-tap`, `hotkeys`,
-  `accessibility`, `cli`, `config`, `domain`, `ipc`, `ui`, `infra`)
-- `stub implementation` when the request replaces a `CodeNotSupported` stub
+```bash
+base=https://raw.githubusercontent.com/y3owk1n/neru/main/.github/ISSUE_TEMPLATE
+curl -fsSL "$base/bug_report.yml"        # or feature_request.yml
+```
 
-`gh label list` is the authority.
+Read it from `main` even in a checkout, since GitHub shows that version. It
+names every field, its `id`, and which are required.
+
+## 3. Draft
+
+Take every value from the user's machine or their own words, and ask for the
+rest. What the form does not say:
+
+- **Neru version**: the first line of `neru --version`.
+- **OS version**: `sw_vers`, `winver`, or the distribution and compositor.
+- **What happened**: what the user saw. A theory goes under additional context,
+  marked as one.
+- **Doctor output**: `neru doctor --report`, good even when it exits 1. A
+  version without it has only `neru doctor`, so replace the user name in its
+  paths and the account ID after `neru-` in the Windows pipe name.
+- **Config**: only the sections involved, with macro contents and `exec`
+  commands removed.
+- **Problem or use case**, in a feature request: the need, not the mechanism.
+  The maintainer judges the request by this field.
+- **Contribution**: ticked only when the user offers a PR.
+- **Title**: a plain sentence, with no commit prefix and no trailing period.
+
+Show the user the whole draft, checked for names, paths and text from their
+screen. It posts in public under their account, so wait for their yes.
+
+## 4. File
+
+```bash
+gh api repos/y3owk1n/neru --jq .permissions.triage
+```
+
+**`true`: use `gh`.** It skips the form, so write each field as a `###` heading
+with the form's label, in the form's order. Fence a field that has `render`, and
+write each checkbox as `- [x]` or `- [ ]`. Set the labels yourself:
+
+```bash
+gh issue create --repo y3owk1n/neru --title "<title>" --label bug --body-file <draft>
+```
+
+Use `bug` or `enhancement`, a `platform: *` label or `cross-platform`, the
+matching `area: *`, and `stub implementation` for replacing a
+`CodeNotSupported` stub. `gh label list --repo y3owk1n/neru` lists them all.
+
+**Anything else, or no `gh`: use a prefilled form.** Setting labels needs triage
+access, and the form sets them for everyone. Put each text field in the link
+under its `id`, percent-encoded:
+
+```
+https://github.com/y3owk1n/neru/issues/new?template=bug_report.yml&title=...&version=...&what-happened=...
+```
+
+Open or print the link, and say what to pick in each dropdown and checkbox. The
+user submits it. GitHub refuses a very long link, so above about 6000
+characters leave out `doctor` and `config` and give those to the user to paste.
+
+## Completion
+
+Done when every required field of the form has a real value, the user approved
+the draft, and either `gh issue view <number>` shows it with its labels or the
+user has the prefilled link and their dropdown choices.
