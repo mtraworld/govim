@@ -37,7 +37,8 @@ Clear these first, then retry the symptom:
   pauses.
 - **A failing check.** On macOS, a permission switched on in System Settings
   can still belong to an older build.
-- **A config that does not load.** Neru runs on its defaults until it does.
+- **A config that does not load.** At launch Neru shows the error and exits. After
+  a failed reload it keeps running on the previous config.
 
 Then follow the entry for the symptom in
 `https://raw.githubusercontent.com/y3owk1n/neru/main/docs/guide/troubleshooting.md`.
@@ -70,7 +71,7 @@ and retry the symptom after each.
 | Symptom | Test | What the result means |
 | --- | --- | --- |
 | A hotkey does nothing | Run `neru hints` from a terminal | If it opens, the binding is wrong or another program takes the key |
-| Some elements have no hint | Run `sleep 3; neru query hints --role static_text,heading,image`, then switch to the app | If they are listed, add that role for the app. If not, the app does not report them, so try another `--strategy` |
+| Some elements have no hint | Run `sleep 3; neru query hints --role static_text,heading,image`, then switch to the app | If they are listed, add that role for the app. If not, find the role as in "Find a missing role and add it" in `guide/recipes.md`. Try another `--strategy` only when the element is not in the accessibility tree |
 | No hints at all in one app | Run `neru grid` in that app | If it works, the app's accessibility tree is the cause and the overlay is fine |
 | No hints with two displays | Put the cursor on the focused window's display | If it works, that was the cause. Hints draw only on the cursor's display |
 | Overlay or click is offset | Close window tools | If it works, a window manager or script moves the overlay |
@@ -86,8 +87,8 @@ window manager, a KWin script, BetterDisplay. Retry with each one closed. This
 is the usual cause of a bug nobody else can reproduce.
 
 **The config.** Retry on an empty one, unless the user has no config file.
-`neru status` names the file, and `config.override.toml` sits beside it after a
-`neru config set`.
+`neru status` names the file. After a `neru config set`, an override file sits
+beside it with the same name, so `config.toml` has `config.override.toml`.
 
 1. Rename both files and tell the user the new names.
 2. Create an empty file at the original path and run `neru config reload`.
