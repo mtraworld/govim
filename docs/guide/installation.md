@@ -32,8 +32,8 @@ All flags, and where each file goes, are in
 ### Channels and versions
 
 The default is the latest **stable** release. **Nightly** is rebuilt from
-each commit on `main` that passes CI. A rerun stays on the installed channel, and the script
-asks before it switches channels.
+each commit on `main` that passes CI. A rerun stays on the installed channel, and
+the script asks before it switches channels.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/y3owk1n/neru/main/scripts/install.sh | bash -s -- --version v1.52.0
@@ -55,8 +55,6 @@ nightly cannot be installed side by side, so uninstall one first.
 brew install --cask y3owk1n/tap/neru            # stable, upgrade with brew upgrade --cask
 brew install --cask y3owk1n/tap/neru-nightly    # nightly, upgrade with brew upgrade --cask --greedy
 ```
-
-Nightly upgrades need `--greedy`, or brew skips rolling releases.
 
 ## oku
 
@@ -89,7 +87,7 @@ neru = { ref = "github:y3owk1n/neru", service = true }
   Screen Recording permissions. macOS may ask for them again after an update.
 - **Login service:** `--service` registers the daemon with launchd on macOS,
   Task Scheduler on Windows and a systemd user unit on Linux. `oku service`
-  controls it.
+  controls it, such as `oku service status neru`.
 - **Login service on Linux:** needs oku 0.18.0 or later. oku's unit starts
   and stops with your graphical session, like the one `neru services install`
   writes, so the same [session setup](linux.md#systemd-user-service) applies.
@@ -192,8 +190,9 @@ Service options per module:
   `pkgs.neru` to `environment.systemPackages` (nix-darwin or NixOS, with the
   overlay), or `neru.packages.${system}.default` to `home.packages`
   (home-manager, no overlay). Use `.source` to build from source.
-- **Completions:** the packages install bash, zsh and fish completions on
-  macOS only. On Linux, add them with [Shell completions](#shell-completions).
+- **Completions:** `pkgs.neru` installs bash, zsh and fish completions on macOS
+  only. On Linux, add them with [Shell completions](#shell-completions), or use
+  `pkgs.neru-source`, which installs them on both.
 - **Updating:** run `nix flake update neru`, then rebuild.
 - **Older Go in nixpkgs:** `pkgs.neru-source` needs Go 1.27, which nixpkgs
   26.05 and unstable provide. Neru's code uses Go 1.27 language features, so an
@@ -226,7 +225,7 @@ Service options per module:
 | :------- | :-------------------------------------------------------------------------------------------------- |
 | All      | Go 1.27+ and [just](https://github.com/casey/just)                                                  |
 | macOS    | Xcode Command Line Tools (`xcode-select --install`) for the Objective-C bridge                      |
-| Linux    | A C compiler and the `-dev`/`-devel` packages the CGO build links against, listed in [Development setup](../contributing/development.md#development-setup) |
+| Linux    | A C compiler and the `-dev`/`-devel` packages the CGO build links against, which `just linux-deps` installs on apt, dnf and pacman. See [Build dependencies](../contributing/development.md#build-dependencies) |
 | Windows  | Git for Windows, whose `sh` runs the `just` recipes. The build has CGO off, so no C compiler        |
 
 `just install` builds Neru into `build/dist/` and runs the install script on
@@ -238,16 +237,16 @@ just install      # asks before the login service and other optional steps
 just install -y   # accept every prompt
 ```
 
-On Windows `just install` runs `scripts/install.ps1`, so use the PowerShell
-flag spelling (`-Yes`, `-NoService`). A source build reports a git describe
-version, so the script treats it as a `source` install. It asks before a
-release replaces a source install, and before a source install replaces a
-release. Other build options are in the
+On Windows, run it from Git Bash. `just install` runs `scripts/install.ps1`
+there, so use the PowerShell flag spelling (`-Yes`, `-NoService`). A source
+build reports a git describe version, so the script treats it as a `source`
+install. It asks before a release replaces a source install, and before a source
+install replaces a release. Other build options are in the
 [Development guide](../contributing/development.md).
 
 ## Shell completions
 
-The install script, `just install` and the Nix packages on macOS write
+The install script, `just install`, oku and most of the Nix packages write
 completions for you. Otherwise run `neru completion`:
 
 ```bash
@@ -338,10 +337,10 @@ question.
   user, since PowerShell loads no profile under `Restricted`. Decline and it
   skips completion.
 - **zsh:** it writes `~/.zsh/completions/_neru` and prints the `fpath` line
-  for `~/.zshrc` if that directory is not on your `fpath`.
+  `~/.zshrc` needs.
 - **Any:** it stops a registered login service while it replaces the binary.
-  It refuses to run over a Homebrew or Nix install and prints the command to
-  use instead.
+- **Homebrew or Nix:** on macOS and Linux it refuses to run over either one, and
+  says how to update that install instead.
 
 ## Uninstallation
 
@@ -363,8 +362,9 @@ just uninstall    # from a checkout, takes the same -y and --purge
 
 On macOS, the Accessibility and Screen Recording entries stay in System
 Settings, under Privacy & Security. Remove them by hand if you are not
-reinstalling. On Linux, the script leaves your `input` group membership,
-since other evdev tools may need it.
+reinstalling. On Linux, the script leaves your `input` group membership, since
+other evdev tools may need it. It also leaves the GNOME extension and the udev
+rule you added, which the commands under [Manual](#manual) remove.
 
 ### Homebrew, Nix and oku
 
@@ -380,10 +380,10 @@ macOS:
 ```bash
 neru services uninstall
 rm -rf /Applications/Neru.app
-rm /usr/local/bin/neru
+sudo rm -f /usr/local/bin/neru
 rm -f ~/.config/fish/completions/neru.fish ~/.zsh/completions/_neru \
       ~/.local/share/bash-completion/completions/neru
-rm -f /usr/local/share/man/man1/neru*.1
+sudo rm -f /usr/local/share/man/man1/neru*.1
 rm -rf ~/.config/neru ~/Library/Application\ Support/neru ~/Library/Logs/neru
 ```
 
@@ -396,8 +396,10 @@ rm -f ~/.local/share/bash-completion/completions/neru ~/.zsh/completions/_neru \
       ~/.config/fish/completions/neru.fish
 rm -f ~/.local/share/man/man1/neru*.1
 rm -rf ~/.config/neru ~/.local/share/neru ~/.local/state/neru
+rm -rf ~/.local/share/gnome-shell/extensions/neru@y3owk1n.github.io
 
-# only if nothing else needs it
+# only if nothing else needs them
+sudo rm -f /etc/udev/rules.d/99-neru-uinput.rules
 sudo gpasswd -d "$USER" input
 ```
 
@@ -414,6 +416,9 @@ Remove-Item "$env:LOCALAPPDATA\Programs\neru" -Recurse
 Remove-Item "$env:APPDATA\neru" -Recurse
 Remove-Item "$env:LOCALAPPDATA\neru" -Recurse
 ```
+
+In the file `$PROFILE.CurrentUserAllHosts` names, delete the line
+`# neru shell completion (managed by install.ps1)` and the one after it.
 
 Remove the PATH entry under *Edit environment variables for your account* in
 Settings, or use `just uninstall`. Avoid `setx`, which truncates the value at

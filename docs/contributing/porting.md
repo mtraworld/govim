@@ -47,7 +47,7 @@ A capability only one adapter package uses is not a port. Put an
 **unexported** function such as the mouse adapter's `platformBackend` in
 `backend_darwin.go`, `backend_other.go` and so on. An exported one becomes
 another package's dependency, which makes it a badly specified port. Examples:
-`accessibility/priming_*.go`, `appwatcher/platform_*.go`.
+`accessibility/native/priming_other.go`, `appwatcher/platform_*.go`.
 
 The exception is a package that exists only for the platform split and that
 several packages need. `internal/ipcendpoint` exports its functions because
@@ -239,10 +239,9 @@ Windows is one backend family. Use `*_windows.go` and pure Go Win32 and COM
 bindings (`x/sys/windows` or syscall). Do not add more Windows backend naming
 without a real need. User Interface Privilege Isolation keeps elevated windows
 out of reach of `SendInput` and the `WH_KEYBOARD_LL` hook
-([Known Gaps](../reference/platform-support.md#known-gaps)). Smooth cursor
+([Known gaps](../reference/platform-support.md#known-gaps)). Smooth cursor
 animation uses the animator every platform shares
-([cursoranim](../../internal/adapter/platform/cursoranim/animator.go)) and
-stays off unless `smooth_cursor.move_mouse_enabled` is set.
+([cursoranim](../../internal/adapter/platform/cursoranim/animator.go)).
 
 ## CGO guidance
 

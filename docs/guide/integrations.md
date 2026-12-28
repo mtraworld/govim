@@ -68,15 +68,9 @@ neru status --json | jq -r '"\(.mode), \(if .enabled then "running" else "paused
 
 `neru query hints --json` lists the elements hints mode would label, with the
 label each one would get. A voice tool can read the titles out. A companion UI
-can draw them. To select one, open hints mode with the same flags, then type
-the label into it with `neru action feed
---mode`:
-
-```bash
-label=$(neru query hints --text Save --json | jq -r '.hints[0].label')
-neru hints --text Save --action left_click
-neru action feed --mode $(echo "$label" | fold -w1)
-```
+can draw them. To select one, open hints mode with the same flags, then type the
+label into it with `neru action feed --mode`. The script is in
+[Select an element by its label](scripting.md#select-an-element-by-its-label).
 
 A label is valid only while the screen does not change, and only for the
 same flags. The rules are under [`neru query`](../reference/cli.md#neru-query).
@@ -200,7 +194,7 @@ func main() {
 ```
 
 The package follows the protocol's
-[compatibility rule](../reference/ipc.md#compatibility). It changes in
-breaking ways only at a major Neru release. Ignore fields and events you do
-not know. The full API
-is on [pkg.go.dev](https://pkg.go.dev/github.com/y3owk1n/neru/v2/client).
+[compatibility rule](../reference/ipc.md#compatibility). It changes in breaking
+ways only at a major Neru release. Ignore fields and events you do not know. The
+full API is on
+[pkg.go.dev](https://pkg.go.dev/github.com/y3owk1n/neru/v2/client).

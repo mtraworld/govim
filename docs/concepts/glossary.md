@@ -101,8 +101,7 @@ mode has one, and at the cursor otherwise. See [Targeting](../reference/cli.md#t
 
 **Sequence.** Several steps run in order as one unit. A binding with an array
 value, a macro, a mode's `--on-exit` steps, a hook and `neru run` are all
-sequences.
-See [Sequences](bindings.md#sequences).
+sequences. See [Sequences](bindings.md#sequences).
 
 **Step.** One unit of work in a binding: a mode command, an action, a macro, a
 config command, or `exec` with a shell command. See
@@ -114,4 +113,5 @@ stays held for the following clicks and scrolls. See
 
 **Strategy.** How hints mode finds elements: `axtree` reads the accessibility
 tree, `vision` reads the screen with OCR, `contour` finds shapes in the
-screen image, and `segment` splits it into controls, pictures and words. See [`[hints]`](../reference/configuration.md#hints).
+screen image, and `segment` splits it into controls, pictures and words. See
+[`[hints]`](../reference/configuration.md#hints).

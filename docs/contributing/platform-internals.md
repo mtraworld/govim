@@ -8,7 +8,8 @@ goes is in the [porting guide](porting.md).
 ## Linux backend detection
 
 Neru picks one backend at startup from `XDG_CURRENT_DESKTOP`,
-`WAYLAND_DISPLAY` and `DISPLAY`. `neru doctor` reports it as `display_server`.
+`WAYLAND_DISPLAY` and `DISPLAY`. The `Platform` line of `neru status` names it, as
+in `linux/wayland-kde`.
 
 | Backend           | Detected when                                                                                  |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
@@ -54,7 +55,7 @@ the footnotes below give the mechanism behind its limits.
 | **Global hotkeys**            | one shared CGEventTap | `XGrabKey`          | evdev proxy (`input` group) | evdev proxy (`input` group) | `RegisterHotKey`          |
 | **Keyboard capture**          | CGEventTap            | `XGrabKeyboard`     | evdev proxy (uinput, wl-keyboard fallback) | evdev proxy (uinput) | `WH_KEYBOARD_LL`          |
 | **Modifier passthrough**      | CGEventTap forwards or blocks per event | none, the grab is all-or-nothing | evdev backend only        | evdev backend only   | `WH_KEYBOARD_LL` forwards or blocks per event |
-| **Dark mode detection**       | Cocoa appearance      | xdg appearance portal | xdg appearance portal   | kdeglobals + portal  | registry                  |
+| **Dark mode detection**       | Cocoa appearance         | xdg appearance portal, else kdeglobals | xdg appearance portal, else kdeglobals | xdg appearance portal, else kdeglobals | registry                     |
 | **Font resolution**           | NSFont                | fontconfig          | fontconfig                | fontconfig           | GDI `EnumFontFamiliesExW` ¹ |
 | **Text measurement**          | CoreText              | Cairo text extents ¹ | Cairo text extents ¹      | Cairo text extents ¹ | GDI `GetTextExtentPoint32W` ¹ |
 | **System tray**               | NSStatusItem ⁷        | D-Bus StatusNotifierItem ⁷ | StatusNotifierItem ⁷      | StatusNotifierItem ⁷ | Win32 notification area ⁷ |
@@ -162,8 +163,6 @@ ends follow its ink.
 On Windows the frame is in physical pixels, and yomi reads it at the monitor's
 DPI scale.
 
-Recognized text is not logged or stored.
-
 ⁶ **Modifiers on injected input.** On X11, Wayland and Windows, an injected
 pointer event gets whatever modifiers the keyboard holds. A chord still held
 when you pick a hint would make a ctrl+click. Neru releases those modifiers,
@@ -190,8 +189,10 @@ amd64-only.
 ### Notes on the limited entries
 
 **Focused app on Wayland.** wlroots and KWin identify the focused window by
-app_id, and per-app config keys on it. They expose no process ID, so anything
-that needs one is matched best-effort from the app_id.
+app_id, and per-app config keys on it. The Wayland protocol gives no process ID,
+so Neru finds one by matching the app_id against running processes. Hints get it
+from the compositor instead where they can, see
+[Accessibility and hints](#accessibility-and-hints).
 
 **App watcher.** All platforms report activation and deactivation. While
 hints auto-refresh watches, they also report front-app switches and the
@@ -209,9 +210,8 @@ as a UI change. Neru watches the focused app only while hints are open with
   because a UWP app draws its content in a separate process. Text, name, value
   and location changes are outside the hooked ranges.
 
-  Browsers report
-  rewritten text as the old text node hidden and a new one shown. So a
-  goroutine looks up the MSAA role of each shown object
+  Browsers report rewritten text as the old text node hidden and a new one
+  shown. So a goroutine looks up the MSAA role of each shown object
   (`AccessibleObjectFromEvent`, `IAccessible::get_accRole`). A shown text node
   is not a change. A hidden object counts only when no text node shows within
   50 ms to balance it.
@@ -261,10 +261,9 @@ tree while Mission Control is up. WindowManager lists the windows of all
 desktops. A thumbnail counts only while its window is on screen. The window is
 named by an undocumented `wid` attribute.
 
-A Spaces bar button reports its center as its
-position, so Neru moves its frame back by half its size. While the bar is
-collapsed those centers lie above the screen, so its desktops get hints only
-once it expands.
+A Spaces bar button reports its center as its position, so Neru moves its frame
+back by half its size. While the bar is collapsed those centers lie above the
+screen, so its desktops get hints only once it expands.
 
 **Global hotkeys on Wayland** use an evdev keyboard proxy
 ([ADR 0014](../adr/0014-the-wayland-keyboard-is-a-proxy.md)) that needs the
@@ -277,9 +276,8 @@ which is to bind `neru <mode>` in the compositor.
 the session's notification daemon over D-Bus. With no notification daemon they
 report `ERR_NOT_SUPPORTED`, and `neru doctor` says what to install.
 
-**Smooth cursor animation** is off by default on all platforms
-(`smooth_cursor.move_mouse_enabled`). Clicks stay instant. Actions that depend
-on the cursor position wait for the animation to finish.
+**Smooth cursor animation** leaves clicks instant. Actions that depend on the
+cursor position wait for the animation to finish.
 
 ## Input injection
 
@@ -298,11 +296,8 @@ point included, because WebKit extends a selection only from drag events.
 
 ## Keyboard capture and hotkeys
 
-| Aspect                | macOS                  | Linux X11               | Linux Wayland                            | Windows                 |
-| --------------------- | ---------------------- | ----------------------- | ---------------------------------------- | ----------------------- |
-| **In-mode capture**   | `CGEventTapCreate`     | `XGrabKeyboard`         | evdev proxy (uinput re-emit), wl-keyboard fallback | `WH_KEYBOARD_LL`        |
-| **Global hotkeys**    | One shared CGEventTap  | `XGrabKey`              | Chord matcher on the evdev proxy         | `RegisterHotKey`        |
-| **Modifier passthrough** | event tap forwards or blocks | none, grab is all-or-nothing | evdev proxy only              | `WH_KEYBOARD_LL` forwards or blocks |
+The [implementation matrix](#implementation-matrix) names the API behind keyboard
+capture, global hotkeys and modifier passthrough on each platform.
 
 **A held global hotkey** is one press and one release on all platforms.
 `[held_repeat]` repeats between the two.
@@ -312,8 +307,8 @@ inside a mode. The mode's own binding for the same chord wins. Only chords
 with Ctrl, Alt or Cmd and function keys (Shift allowed) fall through, because
 any other bare key is a hint label or grid key. On macOS a bare text key bound
 in `[hotkeys]` still fires inside a mode, because its hotkey tap runs ahead of
-the mode's. On Linux the mode holds the keyboard, so a chord bound in the compositor
-cannot fire while a mode is open.
+the mode's. On Linux the mode holds the keyboard, so a chord bound in the
+compositor cannot fire while a mode is open.
 
 **Keys Neru types while a mode is open.** Vim mode types into the focused app
 while the mode holds the keyboard. An X11 key event has no origin, so under
@@ -373,12 +368,13 @@ reference layout. A layout is ASCII-capable when its letter row types ASCII.
 level. X11 looks it up in the active group with XKB, since XTest types in that
 group. Wayland looks it up in the reference layout of a keymap that Neru reads
 over its own connection at startup. That lookup ignores
-`general.kb_layout_to_use`. The wlroots virtual keyboard uploads a US keymap, so it keeps US codes. Anything
-not found, named keys included, uses the US table. Windows looks it up with
-VkKeyScan in the daemon thread's layout. A non-ASCII character first takes the
-VK_OEM key that the reference layout names after it, and so does an ASCII one
-while the reference layout is the active one. So `í` on Hungarian types from
-its own key, not as AltGr+J, and the dead `^` on German types from its own key.
+`general.kb_layout_to_use`. The wlroots virtual keyboard uploads a US keymap, so
+it keeps US codes. Anything not found, named keys included, uses the US table.
+Windows looks it up with VkKeyScan in the daemon thread's layout. A non-ASCII
+character first takes the VK_OEM key that the reference layout names after it,
+and so does an ASCII one while the reference layout is the active one. So `í` on
+Hungarian types from its own key, not as AltGr+J, and the dead `^` on German
+types from its own key.
 
 With `us,ru` or `ru,us`, bindings, hint labels and grid keys stay on their
 physical keys while Russian is active. Caps Lock, NumLock and AltGr still pick
@@ -425,10 +421,9 @@ coordinates and adds the origin, less the frame's own window position. When it
 gets none, it reads screen coordinates and uses them as they are. That is
 correct on X11 and for XWayland clients.
 
-Neru makes the choice per scan
-because GTK 4 reports a zero origin for every element in screen coordinates.
-Native Firefox, Chromium, Qt and GTK 3 clients report the same numbers in
-both, measured on niri.
+Neru makes the choice per scan, because GTK 4 reports a zero origin for every
+element in screen coordinates. Native Firefox, Chromium, Qt and GTK 3 clients
+report the same numbers in both, measured on niri.
 
 | Compositor | Source                                                       | Limits                                                                                                                    |
 | ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -438,6 +433,7 @@ both, measured on niri.
 | Hyprland   | `hyprctl -j activewindow`                                    | none                                                                                                                       |
 | Umbriel    | `umbriel focused-window --json`                              | Exits 1 when nothing has focus, so Neru then asks `umbriel windows --json` to tell that from a failure. |
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
+| COSMIC     | `zcosmic_toplevel_info_v1` geometry                          | none                                                                                                                      |
 | Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so hints stay window-relative. |
 
 Two copies of an app can have windows with the same title. niri, Sway, Hyprland
@@ -449,8 +445,8 @@ found by title.
 
 Without an origin, positions stay unoffset. Neru warns when a compositor
 command fails or returns invalid output. The same sources scope vision,
-contour and segment detection, `neru action move_mouse --window`, and grid, recursive grid
-or bisect with `--capture-scope window`. River and Wayfire report
+contour and segment detection, `neru action move_mouse --window`, and grid,
+recursive grid or bisect with `--capture-scope window`. River and Wayfire report
 `ERR_NOT_SUPPORTED` for these.
 
 ## Overlay rendering
@@ -473,22 +469,14 @@ apparent units, so a grid looks the same size on a scaled display. So are
 
 ## Mode coverage
 
-Mode logic is shared. Only these rows differ, by rendering or element discovery.
+Mode logic is shared. Modes differ only in how they find elements and in the API
+that draws them, both in the [implementation matrix](#implementation-matrix).
 
-| Mode              | Feature                        | macOS                      | Linux                      | Windows                     |
-| ----------------- | ------------------------------ | -------------------------- | -------------------------- | --------------------------- |
-| **Hints**         | Element discovery              | full AX tree            | AT-SPI, toolkit-dependent | UIA, control view only |
-| **Hints**         | `vision` strategy + per-app overrides | yomi for text, the contour detector for rectangles | yomi for text, the contour detector for rectangles | yomi for text, the contour detector for rectangles |
-| **Hints**         | Label arrow / tail             | NSBezierPath            | Cairo triangle          | triangle |
-| **Scroll**        | Smooth scroll animation        | continuous              | continuous (X11: whole notches) | 120ths of a notch |
-| **Monitor select**| Whole mode                     | native panels           | Cairo panels            | one layered window per display |
-| **Vim**           | Whole mode                     | yomi character boxes, Chinese and Japanese placed by their ink, CALayers on the shared window | yomi character boxes, Chinese and Japanese placed by their ink, Cairo on the shared overlay | yomi character boxes, Chinese and Japanese placed by their ink, the shared overlay window |
-
-The rest is the same on all three, including label placement, the
+The rest is the same on all three, including label placement, label arrows, the
 search badge, label sizing, virtual pointer indicators, transition animations,
-the recursive-grid sub-key preview, and what an open subgrid shows.
-The cursor-replacement virtual pointer is a [platform exclusive](../reference/platform-support.md#platform-exclusives).
-
+the recursive-grid sub-key preview, and what an open subgrid shows. The
+cursor-replacement virtual pointer is a
+[platform exclusive](../reference/platform-support.md#platform-exclusives).
 
 ## Wayland desktops
 

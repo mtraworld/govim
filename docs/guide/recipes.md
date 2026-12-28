@@ -8,30 +8,27 @@ suit you.
 
 ### Click as soon as a hint is typed
 
-Click as soon as you finish typing a hint label:
-
 ```toml
 [hotkeys]
 "Primary+Shift+Space" = "hints --action left_click"
 "Primary+Shift+R"     = "hints --action right_click"   # context menu
 ```
 
-A `[hotkeys]` entry that opens a mode replaces that mode's default launcher,
-listed under [Global hotkeys](../reference/configuration.md#global-hotkeys).
-It does not add a second one. So plain `hints` is gone even with only the
-second line. To keep it, bind it again, such as
-`"Primary+Shift+H" = "hints"`.
+A `[hotkeys]` entry whose only step opens a mode replaces that mode's default
+launcher, listed under
+[Global hotkeys](../reference/configuration.md#global-hotkeys). It does not add a
+second one. So plain `hints` is gone even with only the second line. To keep it,
+bind it again, such as `"Primary+Shift+H" = "hints"`. Every single-step
+launcher on this page replaces a default this way.
 
 ### Click with Return
-
-Click the selected hint with `Return`:
 
 ```toml
 [hints.hotkeys]
 "Enter"         = "action left_click"
 "Shift+Enter"   = "action right_click"
 "Primary+Enter" = "action middle_click"
-"Ctrl+Enter"    = "action left_click,left_click"   # double-click
+"Alt+Enter"     = "action left_click,left_click"   # double-click
 ```
 
 A comma chain clicks several times at one point, so
@@ -40,8 +37,7 @@ A comma chain clicks several times at one point, so
 
 ### Click and leave the mode with one key
 
-Click and leave hints mode with one key. The same lines work in the other
-mode tables, such as `[grid.hotkeys]`:
+The same lines work in the other mode tables, such as `[grid.hotkeys]`:
 
 ```toml
 [hints.hotkeys]
@@ -82,12 +78,9 @@ For one key that presses and then releases, use
 `"Shift+I" = "action left_click --toggle"`. `Escape` mid-drag releases the
 button.
 
-To start a drag from a hint:
-
-```toml
-[hotkeys]
-"Primary+Shift+D" = "hints --action left_mouse_down"
-```
+To drag from a hint, open plain `hints`, type the label, then use the same keys.
+`hints --action left_mouse_down` does not work for this, because the mode exits
+after the action and leaving a mode releases the button.
 
 ### Add a shortcut for a button an app lacks
 
@@ -119,7 +112,7 @@ offset:
 ```toml
 [macros]
 window_click = [
-    "action move_mouse --window --x -1000 --y -1000",   # clamps to the top-left corner
+    "action move_mouse --window --x -10000 --y -10000",   # stops at the top-left corner
     "action sleep 0.1",
     "action move_mouse_relative --dx $1 --dy $2",
     "action sleep 0.1",
@@ -155,11 +148,11 @@ or open hints with search showing:
   Type text in another script by its romanization, so `shenzhen` finds 深圳
   and `boris` finds Борис.
 - The initials of words match too. Each letter matches the start of the next
-  word or the letter right after the one before it, so `sas` finds "Save As", `orf`
-  finds "openRecentFile" and `sz` finds 深圳.
-- `Return` and `Tab` take the best match first. That is a full-title match, then
-  a title that starts with the text, then a word that does, then initials,
-  and last a match inside a word.
+  word or the letter right after the one before it, so `sas` finds "Save As",
+  `orf` finds "openRecentFile" and `sz` finds 深圳.
+- `Return` takes the best match. That is a full-title match, then a title that
+  starts with the text, then a word that does, then initials, and last a match
+  inside a word.
 - A label typed after a space narrows the matches to that label. `save a`
   keeps the `save` matches whose label starts with `A`, along with any text
   still matching `save a`. Once one is left, `Return` acts on it.
@@ -169,7 +162,8 @@ or open hints with search showing:
   this on only for searches opened with `/`, bind
   `"/" = "action search_hints --confirm-on-label"` under `[hints.hotkeys]`.
 - `Backspace` deletes a character. `Escape` cancels and restores all hints.
-- `Tab` (`action cycle_hint`) moves between matches without running the action.
+- After `Return` closes the search, `Tab` (`action cycle_hint`) moves between the
+  matches without running the action.
 
 `Return` closes the search. What else it does depends on the matches:
 
@@ -254,16 +248,11 @@ Find an element's role and text for `clickable_roles` or `--role` with one of:
 
 - **UIElementInspector**, an Apple sample app that needs no Xcode:
   [UIElementInspector.zip](https://developer.apple.com/library/mac/samplecode/UIElementInspector/UIElementInspector.zip)
-- **Accessibility Inspector**: **Xcode > Open Developer Tool > Accessibility
-  Inspector**
-
-`neru roles` maps Neru's role names to the platform's.
+- **Accessibility Inspector**, under **Xcode > Open Developer Tool**
 
 ## Cursor
 
 ### Put the cursor back after a click
-
-Return the cursor to where it was after hints clicks:
 
 ```toml
 [hotkeys]
@@ -314,7 +303,7 @@ modes bind it to `` ` `` by default.
 
 ### Open recursive grid already zoomed in
 
-Open recursive grid already drilled down at the cursor:
+The grid opens on the cells under the cursor:
 
 ```toml
 [hotkeys]
@@ -388,8 +377,6 @@ space, as in `--text 'Save As'`.
 
 ### Toggle a mode with one key
 
-Enter and leave a mode with one key:
-
 ```toml
 [hotkeys]
 "Ctrl+F" = "grid --toggle"
@@ -406,28 +393,27 @@ every mode in the cycle needs an entry. See
 
 ```toml
 [hotkeys]
-"Primary+Ctrl+F" = "hints"            # from idle
+"Primary+Alt+F" = "hints"            # from idle
 
 [hints.hotkeys]
-"Primary+Ctrl+F" = "recursive_grid"
+"Primary+Alt+F" = "recursive_grid"
 
 [recursive_grid.hotkeys]
-"Primary+Ctrl+F" = "grid"
+"Primary+Alt+F" = "grid"
 
 [grid.hotkeys]
-"Primary+Ctrl+F" = "bisect"
+"Primary+Alt+F" = "bisect"
 
 [bisect.hotkeys]
-"Primary+Ctrl+F" = "scroll"
+"Primary+Alt+F" = "scroll"
 
 [scroll.hotkeys]
-"Primary+Ctrl+F" = "hints"            # wrap back to the start
+"Primary+Alt+F" = "hints"            # wrap back to the start
 ```
 
-`Escape` still returns to idle. The `[hotkeys]` line replaces the default
-hints launcher. The other modes keep theirs, listed under
-[Global hotkeys](../reference/configuration.md#global-hotkeys), and setting one
-to `"__disabled__"` removes it.
+`Escape` still returns to idle. The `[hotkeys]` line replaces the default hints
+launcher. The other modes keep theirs, and setting one to `"__disabled__"` removes
+it.
 
 ### Switch grid layouts with one key
 
@@ -489,8 +475,8 @@ so on, as in [Scripting](scripting.md).
 
 ### Launch the macOS app with another config
 
-Start the macOS app with a specific config, such as a screen-sharing profile.
-`~` is not expanded, so use an absolute path:
+Quit Neru first, because a running daemon keeps the config it started with. `~`
+is not expanded, so use an absolute path:
 
 ```bash
 open -a neru --args launch -c /absolute/path/to/your/config
@@ -498,11 +484,12 @@ open -a neru --args launch -c /absolute/path/to/your/config
 
 ### Open the config the daemon is using
 
-Open the config the daemon uses:
-
 ```bash
 neru status --json | jq -r .config | xargs nvim
 ```
+
+Without a config file, `.config` is the text `using default config`. Create one
+with `neru config init` first.
 
 For a new window, pass the pipeline to your terminal, such as
 `open -na Ghostty --args -e bash -c "..."` on macOS.

@@ -42,10 +42,10 @@ Each step is one of:
 - `run <step>...`, a nested sequence
 - `exec <command>`, which runs a shell command through
   [`general.shell`](../reference/configuration.md#general), such as
-  `"Primary+T" = "exec open -a Terminal"`. The next step waits up to 30
-  seconds for the shell to exit. Neru discards what the command prints. On
-  macOS and Linux, end the command with `&` to leave it running in the
-  background.
+  `"Primary+T" = "exec open -a Terminal"`. The next step waits for the shell to
+  exit. After 30 seconds Neru kills the shell, and the step fails. Neru discards
+  what the command prints. On macOS and Linux, end the command with `&` to leave
+  it running in the background.
 
 Apart from `exec`, each step is the command you would type after `neru` in a
 shell, with the same flags, so you can try a binding from a terminal first.
@@ -91,8 +91,8 @@ The fallback to `[hotkeys]` lets a global
 `"Super+;" = "recursive_grid --toggle"` also close the mode from inside it.
 So does a global `"F13" = "hints --toggle"`, since a function key types
 nothing. Other bare keys and Shift-only chords never fall back, because they
-are labels and grid keys. In a mode table, `"__disabled__"` hands the chord back to the
-global binding rather than silencing it.
+are labels and grid keys. In a mode table, `"__disabled__"` hands the chord back
+to the global binding rather than silencing it.
 
 Neru rebuilds the merged tables when a mode opens, when the focused app
 changes, and when the config is reloaded. Switching apps while a mode is open
@@ -105,15 +105,18 @@ An `app_configs` entry changes bindings while one app has focus.
 `[hints.hotkeys]`, and so on for each mode. The syntax is in
 [Per-app hotkey overrides](../reference/configuration.md#per-app-hotkey-overrides).
 
-The entry merges over the base table under the same rules as a config table
-merges over the defaults. `bundle_id` means a different thing on each
-platform. See
+The entry's keys are added to the base table and win over it, and
+`"__disabled__"` removes one. Unlike `[hotkeys]` over the defaults, an empty
+entry clears nothing, and a new key for a mode keeps its old one.
+
+`bundle_id` means a different thing on each platform. See
 [App identity](../reference/configuration.md#app-identity-across-platforms-bundle_id).
 
 ## Mistakes are caught at load
 
-Neru checks all bindings and macros when the config loads. A typo fails
-`neru config validate`, so you find out before you press the key.
+Neru checks all bindings and macros when the config loads. A mistyped command,
+action name, macro name or mode flag fails `neru config validate`, so you find
+out before you press the key.
 
 | In a binding                                                                            | Result                                             |
 | --------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -122,6 +125,11 @@ Neru checks all bindings and macros when the config loads. A typo fails
 | A flag whose partner is missing (`hints --repeat` with no `--action`)                   | Loads, and `neru config validate` warns            |
 
 A key whose binding loaded with a warning refuses that step when pressed, with
-the same message the CLI gives. Steps nested in a `run` or `--on-exit`, and
-macro steps with a `$1` placeholder, have their command checked at load and
-their flags checked when they run.
+the same message the CLI gives.
+
+These are checked only when the step runs:
+
+- the flags of an `action` step, such as `action left_click --bial-on-error`
+- the arguments of `config` and `toggle-*` steps
+- the flags of steps nested in a `run` or `--on-exit`, and of macro steps with a
+  `$1` placeholder

@@ -44,14 +44,14 @@ ctrl - g : neru grid
 ctrl - r : neru hints --action right_click
 ```
 
+To leave all global hotkeys to the other daemon, see
+[Recipes](recipes.md#leave-global-hotkeys-to-another-tool).
+
 ## Run several steps as one unit
 
 Use [`neru run`](../reference/cli.md#neru-run) instead of chaining `neru`
 calls with `&&`. It sends all the steps in one request, under hotkey
 binding rules.
-
-To leave all global hotkeys to the other daemon, see
-[Recipes](recipes.md#leave-global-hotkeys-to-another-tool).
 
 ## React to what Neru does
 
@@ -87,6 +87,9 @@ macOS:
 [hotkeys]
 "Primary+Shift+P" = "hints --action move_mouse --on-exit 'exec printf \"%s,%s\" \"$NERU_X\" \"$NERU_Y\" | pbcopy'"
 ```
+
+This replaces the default hints launcher. To keep it, add
+`"Primary+Shift+Space" = "hints"`.
 
 ## Keep a status bar in sync
 
@@ -143,8 +146,7 @@ neru action feed --mode $(echo "$label" | fold -w1)
 Save it as an executable script, for example `~/.local/bin/neru-click`, and
 run `neru-click --text Save`. It passes the same flags to both commands.
 Neru assigns new labels on each scan, and a label is valid only for the same
-flags. `fold -w1` splits a label such as `AS` into one key per
-argument.
+flags. `fold -w1` splits a label such as `AS` into one key per argument.
 
 ## Click what another tool found
 

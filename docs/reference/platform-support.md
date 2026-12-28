@@ -7,16 +7,16 @@ implements it is in the contributor docs.
 
 | Platform | Status     | Default `Primary` | Ships as                          |
 | -------- | ---------- | ---------------- | --------------------------------- |
-| macOS 14+     | **Stable** | `Cmd`            | `Neru.app`, codesigned            |
+| macOS 14+ | **Stable** | `Cmd`             | `Neru.app`, ad hoc signed         |
 | Linux    | **Stable** | `Ctrl`           | Binary and install script         |
-| Windows 10+  | **Stable** | `Ctrl`           | Binary and install script         |
+| Windows 10+ | **Stable** | `Ctrl`            | Binary and install script         |
 
 On Linux, Neru supports X11 and the Wayland desktops listed in
 [Linux setup](../guide/linux.md#supported-desktops).
 
 **Stable** means every mode works and is ready for daily use. A bug on one
-platform gets the same priority as a bug on another. Windows has no known gaps
-and Linux has two, under [Known gaps](#known-gaps).
+platform gets the same priority as a bug on another. What is missing is under
+[Known gaps](#known-gaps).
 
 ## Capability matrix
 
@@ -156,11 +156,10 @@ must still be open, and no other step may run first. The copy fails where a
 capture includes Neru's own overlay, which it does on Windows before Windows 10
 version 2004.
 
-¹⁶ **Vim mode on Wayland has two limits.** On niri 26.04 and earlier, a
-tiled window gives no bounds, as on the other
-compositors under
-[wlroots compositors](../guide/linux-desktops.md#wlroots-compositors). Vim
-mode then reads the whole screen. Floating the window reads just the window.
+¹⁶ **Vim mode on Wayland has two limits.** On niri 26.04 and earlier, a tiled
+window gives no bounds, as on the other compositors under
+[wlroots compositors](../guide/linux-desktops.md#wlroots-compositors). Vim mode
+then reads the whole screen. Floating the window reads just the window.
 Later niri releases report tiled windows too.
 
 On Wayland, edits and typing need the keyboard proxy, which needs a readable

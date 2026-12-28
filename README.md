@@ -36,7 +36,7 @@ Neru does what Vimium does in the browser, for every app, window, menu bar and d
   - `neru query` reports displays, the cursor and hint targets. The status and query commands take `--json` for scripts.
   - The IPC protocol is versioned, with JSON schemas and a Go client package.
 - **Private.** OCR and element detection run on-device. No telemetry, no accounts, and typed text never reaches the log.
-- **Fails loudly.** A mistyped flag in a binding fails config validation, so you find out before you press the key.
+- **Fails loudly.** A mistyped command, action name or mode flag in a binding fails config validation, so you find out before you press the key.
 
 ## Install
 
@@ -102,7 +102,7 @@ Run `neru launch`, grant the permissions `neru doctor` asks for, then press
 
 `Primary` is `Cmd` on macOS and `Ctrl` on Linux and Windows. Linux ships without these defaults, so they don't collide with terminal shortcuts. You can remap any binding.
 
-All modes except monitor select have left, right and middle click, double and triple click, drag with any button, and sticky modifiers. `[held_repeat]` adds held-key glide, with optional acceleration.
+In hints, the grids, bisect and scroll you can left, right and middle click, double and triple click, drag with any button, and hold sticky modifiers. Vim has its own keys for clicks and drags. `[held_repeat]` adds held-key glide, with optional acceleration.
 
 ## Configuration
 
@@ -132,7 +132,7 @@ Each hotkey command is also a shell command:
 
 ```bash
 neru hints --role button --text save   # only buttons whose text matches
-neru run "action save_cursor_pos" "hints --action left_click" \
+neru --timeout 60 run "action save_cursor_pos" "hints --action left_click" \
          "action wait_for_mode_exit" "action restore_cursor_pos"
 neru config set hints.strategy contour
 neru doctor                            # diagnose permissions and backends
