@@ -109,6 +109,9 @@ func runNewDaemon() error {
 	// Its own group, so each signal reaches it once, from here. A second Ctrl-C
 	// or SIGTERM would force it to quit.
 	daemon.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// The new daemon inherits this. Outside the group in front, its log output
+	// would stop it under `stty tostop`.
+	signal.Ignore(syscall.SIGTTOU)
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGTSTP, syscall.SIGCONT)
