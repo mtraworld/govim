@@ -62,9 +62,9 @@ func (m *permissionModal) awaitOpen(t *testing.T) {
 func newVisionHintsHandler(
 	systemMock *portmocks.MockSystemPort,
 	logger *zap.Logger,
-	shutdown func(),
+	restart func(),
 ) *Handler {
-	return newCaptureHintsHandler(domain.StrategyVision, systemMock, logger, shutdown)
+	return newCaptureHintsHandler(domain.StrategyVision, systemMock, logger, restart)
 }
 
 // newCaptureHintsHandler builds a handler using hint strategy strategy, with
@@ -73,7 +73,7 @@ func newCaptureHintsHandler(
 	strategy string,
 	systemMock *portmocks.MockSystemPort,
 	logger *zap.Logger,
-	shutdown func(),
+	restart func(),
 ) *Handler {
 	handler := newHandlerWithState(handlerState{
 		ctx:    context.Background(),
@@ -95,9 +95,9 @@ func newCaptureHintsHandler(
 			systemMock,
 			zap.NewNop(),
 		),
-		hints:    &components.HintsComponent{Context: &hintscomponent.Context{}},
-		scroll:   &components.ScrollComponent{Context: &scroll.Context{}},
-		shutdown: shutdown,
+		hints:   &components.HintsComponent{Context: &hintscomponent.Context{}},
+		scroll:  &components.ScrollComponent{Context: &scroll.Context{}},
+		restart: restart,
 	})
 
 	handler.modes = map[domain.Mode]Mode{
@@ -109,9 +109,9 @@ func newCaptureHintsHandler(
 
 func TestActivateMode_PermissionDialog(t *testing.T) {
 	modal := newPermissionModal()
-	shutdownCalled := make(chan struct{})
+	restarted := make(chan struct{})
 
-	handler := newVisionHintsHandler(modal.system, zap.NewNop(), func() { close(shutdownCalled) })
+	handler := newVisionHintsHandler(modal.system, zap.NewNop(), func() { close(restarted) })
 
 	// Returns with the dialog still open. The blocking request runs on a separate
 	// goroutine, never on the activation path under h.mu.
@@ -124,12 +124,15 @@ func TestActivateMode_PermissionDialog(t *testing.T) {
 	}
 	handler.mu.Unlock()
 
-	modal.consent <- ports.ScreenCaptureQuit
+	// The user is in System Settings now, so the mode may have moved on.
+	handler.SetModeGrid()
+
+	modal.consent <- ports.ScreenCaptureRestart
 
 	select {
-	case <-shutdownCalled:
+	case <-restarted:
 	case <-time.After(2 * time.Second):
-		t.Fatal("quit consent never reached shutdown")
+		t.Fatal("Neru never restarted to use the grant")
 	}
 }
 
@@ -197,11 +200,10 @@ func TestResumeHintActivationAfterPermission_NoReprompt(t *testing.T) {
 
 func TestResumeHintActivationAfterPermission_StaleSession(t *testing.T) {
 	modal := newPermissionModal()
-	shutdownCalled := make(chan struct{})
 
 	core, logs := observer.New(zap.DebugLevel)
 
-	handler := newVisionHintsHandler(modal.system, zap.New(core), func() { close(shutdownCalled) })
+	handler := newVisionHintsHandler(modal.system, zap.New(core), nil)
 
 	handler.ActivateMode(modecmd.Activation{Mode: domain.ModeHints})
 
@@ -210,7 +212,7 @@ func TestResumeHintActivationAfterPermission_StaleSession(t *testing.T) {
 	// Move the mode session on while the dialog is open.
 	handler.SetModeGrid()
 
-	modal.consent <- ports.ScreenCaptureQuit
+	modal.consent <- ports.ScreenCaptureCanceled
 
 	deadline := time.Now().Add(2 * time.Second)
 	for logs.FilterMessageSnippet("Dropping screen-capture consent").Len() == 0 {
@@ -221,9 +223,7 @@ func TestResumeHintActivationAfterPermission_StaleSession(t *testing.T) {
 		time.Sleep(2 * time.Millisecond)
 	}
 
-	select {
-	case <-shutdownCalled:
-		t.Fatal("stale quit consent reached shutdown")
-	default:
+	if mode := handler.appState.CurrentMode(); mode != domain.ModeGrid {
+		t.Fatalf("mode = %v after a stale consent, want grid", mode)
 	}
 }

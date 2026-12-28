@@ -31,9 +31,13 @@ void NeruShowStartupFailureAlert(const char *title, const char *body);
 int NeruShowConfigOnboardingAlert(const char *configPath);
 
 /// Show the startup accessibility permission guidance alert.
-/// The alert lets the user request permission and then dismiss it with Done.
-/// @return 1 if permission is granted, 2 if the user chose Quit.
+/// It closes on a button or on NeruAccessibilityWasGranted.
+/// @return 1 if permission is granted, 2 if the user chose Quit, 3 if it's
+///         granted but only a new process has it.
 int NeruShowAccessibilityPermissionStartupAlert(void);
+
+/// Close the startup alert because Neru has the permission. Any thread.
+void NeruAccessibilityWasGranted(void);
 
 /// Show a macOS notification. Uses UNUserNotificationCenter in an app bundle,
 /// writes to stderr otherwise.

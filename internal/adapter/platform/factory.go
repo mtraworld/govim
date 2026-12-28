@@ -18,4 +18,5 @@ const (
 
 	AccessibilityPermissionStartupGranted = 1
 	AccessibilityPermissionStartupQuit    = 2
+	AccessibilityPermissionStartupRestart = 3
 )

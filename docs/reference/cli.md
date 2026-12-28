@@ -333,6 +333,8 @@ state.
 - With no daemon running, the command prints the capabilities this platform
   declares, then fails. The daemon reports the live ones, which can differ on
   Linux by compositor.
+- When the daemon is still starting, or waits for a permission in an alert, the
+  command says so.
 
 With `--json`, the object goes to stdout alone, and the exit status is the same
 as without it. The object leaves out the declared capabilities printed while

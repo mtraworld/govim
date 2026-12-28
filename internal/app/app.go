@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"sync"
+	"sync/atomic"
 
 	"go.uber.org/zap"
 
@@ -99,6 +100,8 @@ type App struct {
 	stopChan    chan struct{}
 	stopOnce    sync.Once
 	cleanupOnce sync.Once
+	// restart is set when Neru quits only to start again. See Restart.
+	restart atomic.Bool
 
 	// configMu protects config-dependent component state from concurrent
 	// writers (theme observer, IPC reload, systray reload).

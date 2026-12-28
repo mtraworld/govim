@@ -210,12 +210,12 @@ func (s *SystemAdapter) RequestScreenCapturePermission(
 	_ context.Context,
 ) ports.ScreenCaptureConsent {
 	switch ShowScreenCapturePermissionAlert() {
-	case screenCaptureAlertQuit:
-		return ports.ScreenCaptureQuit
-	case screenCaptureAlertCancel:
-		return ports.ScreenCaptureCanceled
-	default:
+	case screenCaptureAlertGranted:
 		return ports.ScreenCaptureGranted
+	case screenCaptureAlertRestart:
+		return ports.ScreenCaptureRestart
+	default:
+		return ports.ScreenCaptureCanceled
 	}
 }
 

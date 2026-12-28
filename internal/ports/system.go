@@ -18,8 +18,9 @@ const (
 	// ScreenCaptureCanceled means the user declined. The caller should abandon
 	// the operation but keep running.
 	ScreenCaptureCanceled
-	// ScreenCaptureQuit means the user asked to quit Neru entirely.
-	ScreenCaptureQuit
+	// ScreenCaptureRestart means recording is permitted, but only for a new
+	// Neru process, so the caller should restart Neru.
+	ScreenCaptureRestart
 )
 
 // SystemPort is the platform system contract: health, capabilities, standard

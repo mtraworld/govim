@@ -390,6 +390,9 @@ func (a *App) waitForShutdown() error {
 		return nil
 	}
 
+	// So a permission granted now can't turn the quit into a restart.
+	a.Stop()
+
 	a.logger.Info("Shutting down gracefully, press Ctrl+C again to force quit")
 
 	done := make(chan struct{})
@@ -434,6 +437,25 @@ func (a *App) Stop() {
 func (a *App) Quit() {
 	a.Stop()
 	a.stopPlatformLoop()
+}
+
+// Restart quits, and RestartRequested then tells the caller of Run to start
+// Neru again. Does nothing once Neru is quitting.
+func (a *App) Restart() {
+	a.stopOnce.Do(func() {
+		a.logger.Info("Restarting to use a new permission")
+		a.restart.Store(true)
+		close(a.stopChan)
+	})
+
+	if a.restart.Load() {
+		a.stopPlatformLoop()
+	}
+}
+
+// RestartRequested reports whether Neru quit only to start again.
+func (a *App) RestartRequested() bool {
+	return a.restart.Load()
 }
 
 // stopPlatformLoop dismisses any alert, closes the hotkey binder (see

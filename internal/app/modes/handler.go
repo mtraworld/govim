@@ -191,7 +191,7 @@ type handlerState struct {
 	clipboard             ports.ClipboardPort
 	vision                ports.VisionPort
 	keyFeed               ports.KeyFeedPort
-	shutdown              func()
+	restart               func()
 	refreshHintsTimer     *time.Timer
 	modeSession           uint64
 	hotkeyLastKey         string
@@ -299,8 +299,8 @@ type HandlerDeps struct {
 	// rules. source identifies the caller in logs. env is added to every exec
 	// step's environment and may be nil.
 	ExecuteActionSequence func(source string, steps []string, env []string)
-	// Shutdown quits the daemon.
-	Shutdown func()
+	// Restart quits the daemon and starts it again.
+	Restart func()
 
 	System ports.SystemPort
 	// Clipboard takes the text a copy_text session copies.
@@ -371,7 +371,7 @@ func NewHandler(deps HandlerDeps) *Handler {
 		clipboard:              deps.Clipboard,
 		vision:                 deps.Vision,
 		keyFeed:                deps.KeyFeed,
-		shutdown:               deps.Shutdown,
+		restart:                deps.Restart,
 		motion:                 deps.Motion,
 		system:                 deps.System,
 		events:                 deps.Events,

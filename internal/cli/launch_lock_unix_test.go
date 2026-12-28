@@ -25,7 +25,11 @@ func TestLaunchCommand_LockHeld(t *testing.T) {
 
 	originalLaunchFunc := cli.LaunchFunc
 	launched := 0
-	cli.LaunchFunc = func(string) { launched++ }
+	cli.LaunchFunc = func(string) bool {
+		launched++
+
+		return false
+	}
 
 	defer func() { cli.LaunchFunc = originalLaunchFunc }()
 
@@ -47,5 +51,25 @@ func TestLaunchCommand_LockHeld(t *testing.T) {
 
 	if !strings.Contains(stdout.String(), "already running") {
 		t.Errorf("stdout = %q, want it to say neru is already running", stdout.String())
+	}
+}
+
+// A command run while the daemon waits in a startup alert doesn't tell the user
+// to start it.
+func TestStatusCommand_LockHeld(t *testing.T) {
+	isolateEndpoint(t)
+
+	release, lockErr := ipcendpoint.AcquireInstanceLock()
+	if lockErr != nil {
+		t.Fatalf("AcquireInstanceLock() error = %v", lockErr)
+	}
+
+	defer release()
+
+	statusCmd := getCmd("status")
+
+	err := statusCmd.PreRunE(statusCmd, []string{})
+	if err == nil || !strings.Contains(err.Error(), "still starting") {
+		t.Errorf("status PreRunE() error = %v, want it to say neru is still starting", err)
 	}
 }

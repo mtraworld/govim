@@ -47,7 +47,7 @@ func newTestModesHandler(
 		System:                system,
 		RefreshHotkeys:        func() {},
 		ExecuteActionSequence: func(string, []string, []string) {},
-		Shutdown:              func() {},
+		Restart:               func() {},
 	})
 }
 

@@ -90,6 +90,12 @@ void NeruQuit(void) {
 			systray_on_exit();
 		}
 
+		// The process may live on, waiting for the Neru it restarted as.
+		if (appDelegate.statusItem) {
+			[[NSStatusBar systemStatusBar] removeStatusItem:appDelegate.statusItem];
+			appDelegate.statusItem = nil;
+		}
+
 		[NSApp stop:nil];
 
 		// stop: only takes effect on the next loop iteration, so post a dummy

@@ -100,6 +100,11 @@ func TestCommandInitialization(t *testing.T) {
 	}
 
 	for _, cmd := range cli.RootCmd.Commands() {
+		// Hidden commands are not for users, and check-permission is macOS only.
+		if cmd.Hidden {
+			continue
+		}
+
 		if _, ok := expectedCommands[cmd.Use]; ok {
 			expectedCommands[cmd.Use] = true
 		} else {
@@ -276,8 +281,10 @@ func TestLaunchCommandExecution(t *testing.T) {
 
 	var launched []string
 
-	cli.LaunchFunc = func(configPath string) {
+	cli.LaunchFunc = func(configPath string) bool {
 		launched = append(launched, configPath)
+
+		return false
 	}
 
 	defer func() { cli.LaunchFunc = originalLaunchFunc }()

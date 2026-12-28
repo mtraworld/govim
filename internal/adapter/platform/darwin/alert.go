@@ -40,6 +40,9 @@ const (
 	AccessibilityPermissionStartupGranted AccessibilityPermissionStartupChoice = 1
 	// AccessibilityPermissionStartupQuit indicates the user chose to quit.
 	AccessibilityPermissionStartupQuit AccessibilityPermissionStartupChoice = 2
+	// AccessibilityPermissionStartupRestart indicates the permission is granted, but only a new
+	// process has it.
+	AccessibilityPermissionStartupRestart AccessibilityPermissionStartupChoice = 3
 )
 
 // ShowConfigValidationError shows a rejected config, at launch or on reload.
@@ -93,7 +96,9 @@ func ShowConfigOnboardingAlert(configPath string) ConfigOnboardingChoice {
 }
 
 // ShowAccessibilityPermissionStartupAlert displays the macOS startup guidance for granting
-// accessibility permission.
+// accessibility permission. It closes by itself once Neru has the permission.
 func ShowAccessibilityPermissionStartupAlert() AccessibilityPermissionStartupChoice {
+	defer watchPermission(PermissionAccessibility, func() { C.NeruAccessibilityWasGranted() })()
+
 	return AccessibilityPermissionStartupChoice(C.NeruShowAccessibilityPermissionStartupAlert())
 }

@@ -37,8 +37,10 @@ func (p *alertProvider) ShowConfigError(
 	return nil
 }
 
-// LaunchDaemon is called by the CLI to launch the daemon.
-func LaunchDaemon(configPath string) {
+// LaunchDaemon is called by the CLI to launch the daemon. It reports whether
+// Neru has to start again, since only a new process has a permission the user
+// just granted.
+func LaunchDaemon(configPath string) bool {
 	// Needed early for the startup notice and alerts.
 	systemPort, sysPortErr := platform.NewSystemPort()
 
@@ -73,7 +75,9 @@ func LaunchDaemon(configPath string) {
 		configResult = handleConfigOnboarding(service, configResult)
 	}
 
-	handleAccessibilityPermissionStartup()
+	if !handleAccessibilityPermissionStartup() {
+		return true
+	}
 
 	app, appErr := app.New(
 		app.WithConfig(configResult.Config),
@@ -89,6 +93,8 @@ func LaunchDaemon(configPath string) {
 	if err != nil {
 		exitOnStartupFailure("Error running app", err)
 	}
+
+	return app.RestartRequested()
 }
 
 // exitOnStartupFailure reports a fatal startup error and exits. It also shows
@@ -177,16 +183,17 @@ func promptConfigInit(configPath string) bool {
 	return false
 }
 
-func handleAccessibilityPermissionStartup() {
-	if !platform.IsDarwin() {
-		return
-	}
-
+// handleAccessibilityPermissionStartup waits for the Accessibility permission,
+// or exits when the user quits. It returns false when only a new process has it.
+func handleAccessibilityPermissionStartup() bool {
 	if platform.CheckAccessibilityPermissions() {
-		return
+		return true
 	}
 
-	if platform.ShowAccessibilityPermissionStartupAlert() == platform.AccessibilityPermissionStartupQuit {
+	choice := platform.ShowAccessibilityPermissionStartupAlert()
+	if choice == platform.AccessibilityPermissionStartupQuit {
 		os.Exit(0)
 	}
+
+	return choice != platform.AccessibilityPermissionStartupRestart
 }

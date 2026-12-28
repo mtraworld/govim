@@ -7,14 +7,11 @@ package darwin
 */
 import "C"
 
-// Return values of ShowScreenCapturePermissionAlert, in native NSAlert button
-// order. SystemAdapter.RequestScreenCapturePermission checks Quit and Cancel
-// and treats the rest as granted, so screenCaptureAlertGranted is unused and
-// only documents the order.
+// Return values of ShowScreenCapturePermissionAlert.
 const (
 	screenCaptureAlertGranted = 1
 	screenCaptureAlertCancel  = 2
-	screenCaptureAlertQuit    = 3
+	screenCaptureAlertRestart = 3
 )
 
 // CheckScreenCapturePermissions checks if the application has screen recording permission.
@@ -23,6 +20,9 @@ func CheckScreenCapturePermissions() bool {
 }
 
 // ShowScreenCapturePermissionAlert displays the macOS screen recording permission guidance.
+// It closes by itself once Neru has the permission.
 func ShowScreenCapturePermissionAlert() int {
+	defer watchPermission(PermissionScreenRecording, func() { C.NeruScreenCaptureWasGranted() })()
+
 	return int(C.NeruShowScreenCapturePermissionAlert())
 }

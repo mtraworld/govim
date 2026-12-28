@@ -40,71 +40,45 @@ int NeruRequestScreenCapturePermissions(void) {
 
 #pragma mark - Alert Functions
 
+// Set once a check finds the Screen Recording permission.
+static atomic_bool gScreenCaptureGranted = false;
+
+void NeruScreenCaptureWasGranted(void) { NeruPermissionGranted(&gScreenCaptureGranted); }
+
 static int showScreenCapturePermissionAlertOnMainThread(void) {
-	while (NeruCheckScreenCapturePermissions() != 1) {
+	BOOL requested = NO;
+
+	while (!atomic_load(&gScreenCaptureGranted) && NeruCheckScreenCapturePermissions() != 1) {
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = @"Screen Recording Permission Needed";
 		alert.informativeText =
 		    @"Neru needs Screen Recording permission to capture the screen for text recognition.\n\n"
-		     "Click 'Request Permission' to open System Settings, enable Neru, then return here and click 'I've "
-		     "Granted It'.\n\n"
-		     "Note: macOS requires restarting Neru after granting screen recording permission for it to take effect.";
+		     "Click Request Permission, then turn on Neru in System Settings. Neru then restarts by itself, since "
+		     "macOS applies this permission only to a new process.";
 		alert.alertStyle = NSAlertStyleWarning;
 
 		[alert addButtonWithTitle:@"Request Permission"];
-		[alert addButtonWithTitle:@"I've Granted It"];
 		[alert addButtonWithTitle:@"Cancel"];
 
-		[[alert window] setLevel:NSFloatingWindowLevel];
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-		[[alert window] center];
-		[[alert window] makeKeyAndOrderFront:nil];
-		[NSApp activateIgnoringOtherApps:YES];
-
-		NSModalResponse response = NeruRunAlert(alert);
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-
-		// Quitting aborts the alert, and showing it again would block the quit.
-		if (response == NSModalResponseAbort)
-			return 2;
+		NSModalResponse response = NeruRunPermissionAlert(alert, !requested, &gScreenCaptureGranted);
 
 		if (response == NSAlertFirstButtonReturn) {
 			NeruRequestScreenCapturePermissions();
+			requested = YES;
 		} else if (response == NSAlertSecondButtonReturn) {
-			if (NeruCheckScreenCapturePermissions() == 1) {
-				return 1;  // Granted
-			} else {
-				// Granting takes effect only after a restart.
-				NSAlert *restartAlert = [[NSAlert alloc] init];
-				restartAlert.messageText = @"Neru Restart Required";
-				restartAlert.informativeText =
-				    @"macOS requires restarting Neru for Screen Recording permissions to take effect.\n\n"
-				     "Neru will now quit. Please relaunch the application.";
-				restartAlert.alertStyle = NSAlertStyleInformational;
-				[restartAlert addButtonWithTitle:@"Quit Neru"];
-
-				[[restartAlert window] setLevel:NSFloatingWindowLevel];
-				[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-				[[restartAlert window] center];
-				[[restartAlert window] makeKeyAndOrderFront:nil];
-				[NSApp activateIgnoringOtherApps:YES];
-
-				NeruRunAlert(restartAlert);
-				[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-
-				return 3;  // Restart/Quit
-			}
-		} else if (response == NSAlertThirdButtonReturn) {
-			return 2;  // Cancel/Exit mode
+			return 2;
+		} else if (!atomic_load(&gScreenCaptureGranted)) {
+			// Quitting aborts the alert, and showing it again would block the quit.
+			return 2;
 		}
 	}
 
-	return 1;  // Granted
+	return NeruCheckScreenCapturePermissions() == 1 ? 1 : 3;
 }
 
-/// Show the permission alert until permission is granted or the user cancels
-/// or quits.
-/// @return 1 if permission is granted, 2 if the user cancelled (exit mode), 3 if the user chose Quit/Restart.
+/// Show the permission alert until permission is granted or the user cancels.
+/// @return 1 if permission is granted, 2 if the user cancelled (exit mode), 3
+///         if it's granted but only a new process has it.
 int NeruShowScreenCapturePermissionAlert(void) {
 	@autoreleasepool {
 		__block int result = 0;
