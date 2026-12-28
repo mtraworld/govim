@@ -304,6 +304,22 @@ func isOptionalHealthComponent(componentKey string) bool {
 	return componentKey == "screen_recording"
 }
 
+// FailingComponents returns the names of the health components that are not ok,
+// sorted.
+func FailingComponents(components map[string]string) []string {
+	failing := make([]string, 0, len(components))
+
+	for name, status := range components {
+		if !isHealthyHealthStatus(name, status) {
+			failing = append(failing, name)
+		}
+	}
+
+	sort.Strings(failing)
+
+	return failing
+}
+
 // hasHealthWarning reports whether an optional component is failing.
 func hasHealthWarning(components map[string]any) bool {
 	for key, value := range components {
