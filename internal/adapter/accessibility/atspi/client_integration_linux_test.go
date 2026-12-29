@@ -60,6 +60,8 @@ type fakeAccessible struct {
 	windowOrigin image.Point
 	// size is 10 by 10 when unset.
 	size image.Point
+	// matchesFail makes GetMatches fail.
+	matchesFail bool
 	// nameDelay and childrenDelay hold back the replies to Name and GetChildren.
 	nameDelay     atomic.Int64
 	childrenDelay atomic.Int64
@@ -170,6 +172,10 @@ func (f *fakeAccessible) GetMatches(
 	_ int32,
 	_ bool,
 ) ([]accRef, *dbus.Error) {
+	if f.matchesFail {
+		return nil, dbus.NewError("org.freedesktop.DBus.Error.Failed", nil)
+	}
+
 	return f.matching(rule), nil
 }
 
@@ -1558,6 +1564,40 @@ func TestClient_ScanManyPages(t *testing.T) {
 		rolesSet(resolveLinuxRoles(t, "button")), false, placement{}, false)
 	if !ok || len(out) != 1 {
 		t.Errorf("got %d hints and ok %v, want the button", len(out), ok)
+	}
+}
+
+// TestClient_ScanPageQueryFails tests that a page is still corrected when the
+// query for its elements fails.
+func TestClient_ScanPageQueryFails(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+
+	button := child("button", "push button", atspiStateShowing, atspiStateEnabled)
+	button.screenOrigin, button.size = image.Pt(20, 20), image.Pt(40, 40)
+
+	page := child("page", "document web", atspiStateShowing, atspiStateEnabled)
+	page.size = image.Pt(200, 200)
+	page.matchesFail = true
+	page.children = []*fakeAccessible{button}
+
+	frame := child("frame", "frame", atspiStateShowing)
+	frame.size = image.Pt(100, 100)
+	frame.children = []*fakeAccessible{page}
+	page.parent = frame
+
+	exportFixture(t, app, frame)
+
+	out, _, _ := New(zap.NewNop(), nil).scan(t.Context(), scanner, frame.ref,
+		rolesSet(resolveLinuxRoles(t, "button")), false, 0, placement{}, false)
+
+	want := image.Rect(10, 10, 30, 30)
+	if len(out) != 1 || out[0].rect != want {
+		t.Errorf("got %d hints, want one at %v", len(out), want)
 	}
 }
 

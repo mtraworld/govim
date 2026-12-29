@@ -104,7 +104,7 @@ func unscale(rect image.Rectangle, scale float64) image.Rectangle {
 
 // unscalePages corrects the nodes inside pages, the documents a Collection scan
 // found with rule. All pages of a window share one scale, so the first with a
-// size decides.
+// size decides. It returns an error when it cannot read what is in a page.
 func (c *Client) unscalePages(
 	ctx context.Context,
 	conn *dbus.Conn,
@@ -112,7 +112,7 @@ func (c *Client) unscalePages(
 	rule atspiMatchRule,
 	nodes []*atspiNode,
 	place placement,
-) {
+) error {
 	scale := 1.0
 
 	for _, page := range pages {
@@ -125,7 +125,7 @@ func (c *Client) unscalePages(
 	}
 
 	if scale == 1 {
-		return
+		return nil
 	}
 
 	inPage := make(map[accRef]struct{}, len(nodes))
@@ -140,7 +140,7 @@ func (c *Client) unscalePages(
 
 		matches, err := c.matches(ctx, conn, page, rule)
 		if err != nil {
-			continue
+			return err
 		}
 
 		for _, ref := range matches {
@@ -154,6 +154,8 @@ func (c *Client) unscalePages(
 			node.pageScale = scale
 		}
 	}
+
+	return nil
 }
 
 // hitScale returns what to multiply a window position by for a point lookup.

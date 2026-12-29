@@ -748,7 +748,15 @@ func (c *Client) collectViaCollection(
 	}
 
 	if !c.x11 {
-		c.unscalePages(ctx, conn, pages, rule, out, place)
+		err = c.unscalePages(ctx, conn, pages, rule, out, place)
+		if err != nil {
+			// The walk corrects a page as it enters it.
+			c.logger.Debug("Could not read the elements of a scaled page; falling back to walk",
+				zap.Error(err))
+			c.noteCallErr(ctx, err)
+
+			return nil, false
+		}
 	}
 
 	return out, true
