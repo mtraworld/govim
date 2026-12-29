@@ -340,7 +340,7 @@ func TestSystemAdapter_DowngradedExplained(t *testing.T) {
 func TestSystemAdapter_NoGeometrySource(t *testing.T) {
 	// An inherited compositor socket from another session must not count.
 	for _, name := range []string{
-		"NIRI_SOCKET", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE", "UMBRIEL_SOCKET",
+		"NIRI_SOCKET", "SWAYSOCK", "SCROLLSOCK", "HYPRLAND_INSTANCE_SIGNATURE", "UMBRIEL_SOCKET",
 	} {
 		t.Setenv(name, "")
 	}

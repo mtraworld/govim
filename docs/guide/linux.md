@@ -235,7 +235,8 @@ Keep it as one `exec`. Sway does not wait for one `exec` before it runs the next
 so a separate line could start Neru before the variables are set.
 
 In place of `SWAYSOCK`, Hyprland uses `HYPRLAND_INSTANCE_SIGNATURE`, niri uses
-`NIRI_SOCKET` and Umbriel uses `UMBRIEL_SOCKET`. If the service does not start,
+`NIRI_SOCKET` and Umbriel uses `UMBRIEL_SOCKET`. scroll needs both `SWAYSOCK`
+and `SCROLLSOCK`. If the service does not start,
 check `systemctl --user status neru.service` and
 `systemctl --user is-active graphical-session.target`. If the target stays
 inactive, run `neru launch` from your compositor's autostart instead.

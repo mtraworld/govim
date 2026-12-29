@@ -183,7 +183,7 @@ func newWlrootsOriginSource(logger *zap.Logger) windowOriginSource {
 	switch {
 	case os.Getenv("NIRI_SOCKET") != "":
 		return newNiriOriginSource(logger)
-	case os.Getenv("SWAYSOCK") != "":
+	case os.Getenv("SWAYSOCK") != "" || os.Getenv("SCROLLSOCK") != "":
 		return newSwayOriginSource(logger)
 	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
 		return newHyprlandOriginSource(logger)

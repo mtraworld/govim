@@ -1,7 +1,7 @@
 // Package compositorcli runs a Wayland compositor's CLI (`hyprctl`, `swaymsg`,
-// `niri msg`, `umbriel`) and decodes its JSON answer. Callers use it for the
-// focused window's rectangle, its origin for AT-SPI offsets, and the pointer
-// position. See ADR 0007.
+// `scrollmsg`, `niri msg`, `umbriel`) and decodes its JSON answer. Callers use
+// it for the focused window's rectangle, its origin for AT-SPI offsets, and the
+// pointer position. See ADR 0007.
 //
 // It keeps a failed query apart from a compositor that answered "nothing". No
 // focused window, or a niri window with no on-screen position, is an answer

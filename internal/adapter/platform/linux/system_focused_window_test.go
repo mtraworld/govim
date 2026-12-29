@@ -3,6 +3,7 @@
 package linux
 
 import (
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -19,9 +20,11 @@ import (
 const (
 	niriSocketEnv        = "NIRI_SOCKET"
 	swaySocketEnv        = "SWAYSOCK"
+	scrollSocketEnv      = "SCROLLSOCK"
 	hyprlandSignatureEnv = "HYPRLAND_INSTANCE_SIGNATURE"
 	umbrielSocketEnv     = "UMBRIEL_SOCKET"
 	staleSwaySocket      = "/run/sway.sock"
+	scrollSocket         = "/run/scroll.sock"
 )
 
 func TestWaylandFocusedWindowSource(t *testing.T) {
@@ -48,6 +51,12 @@ func TestWaylandFocusedWindowSource(t *testing.T) {
 			"wlroots picks sway by its socket",
 			backendWaylandWlroots,
 			map[string]string{swaySocketEnv: staleSwaySocket},
+			focusedWindowSourceSway,
+		},
+		{
+			"wlroots treats scroll as Sway",
+			backendWaylandWlroots,
+			map[string]string{scrollSocketEnv: scrollSocket},
 			focusedWindowSourceSway,
 		},
 		{
@@ -85,7 +94,8 @@ func TestWaylandFocusedWindowSource(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			for _, name := range []string{
-				niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv, umbrielSocketEnv,
+				niriSocketEnv, swaySocketEnv, scrollSocketEnv, hyprlandSignatureEnv,
+				umbrielSocketEnv,
 			} {
 				t.Setenv(name, testCase.sockets[name])
 			}
@@ -105,10 +115,11 @@ const fakeCLIMode = 0o700
 // Compositor CLIs a case can fake, and the body of one that can't reach its
 // compositor.
 const (
-	cliHyprctl = "hyprctl"
-	cliSwaymsg = "swaymsg"
-	cliNiri    = "niri"
-	cliUmbriel = "umbriel"
+	cliHyprctl   = "hyprctl"
+	cliSwaymsg   = "swaymsg"
+	cliScrollmsg = "scrollmsg"
+	cliNiri      = "niri"
+	cliUmbriel   = "umbriel"
 
 	cliExitsWithAnError = "exit 1"
 
@@ -298,7 +309,9 @@ func TestUmbrielFocusedWindowBounds_Empty(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Setenv(umbrielSocketEnv, "/run/umbriel.sock")
 
-			for _, name := range []string{niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv} {
+			for _, name := range []string{
+				niriSocketEnv, swaySocketEnv, scrollSocketEnv, hyprlandSignatureEnv,
+			} {
 				t.Setenv(name, "")
 			}
 
@@ -382,6 +395,7 @@ func TestSwayFocusedWindowBounds_Empty(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(scrollSocketEnv, "")
 			fakeCompositorCLIs(t, testCase.scripts)
 
 			rect, found, err := swayFocusedWindowBounds()
@@ -390,6 +404,43 @@ func TestSwayFocusedWindowBounds_Empty(t *testing.T) {
 				boundsAnswer{rect, found, err},
 				boundsAnswer{rect: testCase.wantRect, found: testCase.wantFound},
 				testCase.wantErr)
+		})
+	}
+}
+
+func TestSwayFocusedWindowBounds_Scroll(t *testing.T) {
+	const swayX, scrollX = 100, 200
+
+	tree := func(x int) string {
+		return echoJSON(fmt.Sprintf(
+			`{"focused":true,"rect":{"x":%d,"y":0,"width":10,"height":10}}`, x))
+	}
+
+	cases := []struct {
+		name         string
+		sway, scroll string
+		wantX        int
+	}{
+		{"scroll sets both to its socket", scrollSocket, scrollSocket, scrollX},
+		{"a service that got only SCROLLSOCK", "", scrollSocket, scrollX},
+		{"a service that got only SWAYSOCK", "/run/scroll-ipc.1000.1.sock", "", scrollX},
+		{"sway", staleSwaySocket, "", swayX},
+		{"sway started inside scroll", staleSwaySocket, scrollSocket, swayX},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(swaySocketEnv, testCase.sway)
+			t.Setenv(scrollSocketEnv, testCase.scroll)
+			fakeCompositorCLIs(t, map[string]string{
+				cliSwaymsg: tree(swayX), cliScrollmsg: tree(scrollX),
+			})
+
+			rect, found, err := swayFocusedWindowBounds()
+			if err != nil || !found || rect.Min.X != testCase.wantX {
+				t.Errorf("got (%v, %v, %v), want a window at x=%d",
+					rect, found, err, testCase.wantX)
+			}
 		})
 	}
 }
@@ -535,7 +586,7 @@ func TestWaylandFocusedWindowBounds_LayerHasKeyboard(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			for _, name := range []string{niriSocketEnv, swaySocketEnv} {
+			for _, name := range []string{niriSocketEnv, swaySocketEnv, scrollSocketEnv} {
 				t.Setenv(name, "")
 			}
 

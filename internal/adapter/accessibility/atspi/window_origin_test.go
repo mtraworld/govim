@@ -52,6 +52,7 @@ const swaySocket = "/run/sway.sock"
 const (
 	niriSocketEnv        = "NIRI_SOCKET"
 	swaySocketEnv        = "SWAYSOCK"
+	scrollSocketEnv      = "SCROLLSOCK"
 	hyprlandSignatureEnv = "HYPRLAND_INSTANCE_SIGNATURE"
 	umbrielSocketEnv     = "UMBRIEL_SOCKET"
 )
@@ -87,6 +88,12 @@ func TestNewWindowOriginSourceBackend(t *testing.T) {
 			"wlroots picks sway by its socket",
 			platform.BackendWaylandWlroots,
 			map[string]string{swaySocketEnv: swaySocket},
+			"*atspi.swayOriginSource",
+		},
+		{
+			"wlroots treats scroll as Sway",
+			platform.BackendWaylandWlroots,
+			map[string]string{scrollSocketEnv: "/run/scroll.sock"},
 			"*atspi.swayOriginSource",
 		},
 		{
@@ -126,7 +133,8 @@ func TestNewWindowOriginSourceBackend(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			for _, name := range []string{
-				niriSocketEnv, swaySocketEnv, hyprlandSignatureEnv, umbrielSocketEnv,
+				niriSocketEnv, swaySocketEnv, scrollSocketEnv, hyprlandSignatureEnv,
+				umbrielSocketEnv,
 			} {
 				t.Setenv(name, testCase.sockets[name])
 			}
@@ -283,6 +291,7 @@ func TestWindowOriginSource_FailedQuery(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(scrollSocketEnv, "")
 			fakeCompositorCLIs(t, testCase.scripts)
 
 			origin, known, err := testCase.source(zap.NewNop()).

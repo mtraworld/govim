@@ -12,8 +12,8 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
-// Wayland focused window bounds, from the compositor. Hyprland, Sway, niri
-// and Umbriel answer through their CLIs
+// Wayland focused window bounds, from the compositor. Hyprland, Sway,
+// scroll, niri and Umbriel answer through their CLIs
 // ([github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli]), KWin
 // through the script [github.com/y3owk1n/neru/v2/internal/adapter/platform/kwin]
 // installs. No source or a failed CLI is an error, so callers can tell it
@@ -58,7 +58,7 @@ func waylandFocusedWindowSource(backend string) focusedWindowSource {
 	switch {
 	case os.Getenv("NIRI_SOCKET") != "":
 		return focusedWindowSourceNiri
-	case os.Getenv("SWAYSOCK") != "":
+	case os.Getenv("SWAYSOCK") != "" || os.Getenv("SCROLLSOCK") != "":
 		return focusedWindowSourceSway
 	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
 		return focusedWindowSourceHyprland
@@ -159,12 +159,10 @@ func hyprlandFocusedWindowBounds() (image.Rectangle, bool, error) {
 	return image.Rect(win.At[0], win.At[1], win.At[0]+win.Size[0], win.At[1]+win.Size[1]), true, nil
 }
 
-// swayFocusedWindowBounds returns the focused node's rect from
-// `swaymsg -t get_tree`, already in global coordinates.
+// swayFocusedWindowBounds returns the focused node's rect from the
+// tree of Sway or scroll, already in global coordinates.
 func swayFocusedWindowBounds() (image.Rectangle, bool, error) {
-	var tree compositorcli.SwayNode
-
-	err := compositorcli.Query(&tree, "swaymsg", "-t", "get_tree")
+	tree, err := compositorcli.SwayTree()
 	if err != nil {
 		return image.Rectangle{}, false, err
 	}

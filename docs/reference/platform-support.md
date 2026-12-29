@@ -231,8 +231,8 @@ These are boundaries, not gaps:
 
 - Wayland global hotkeys need the `input` group
   ([Linux setup](../guide/linux.md#setup-steps)).
-- On wlroots compositors other than Sway, Hyprland, niri and Umbriel, such as
-  River, Wayfire and labwc, the compositor does not report where the focused
+- On wlroots compositors other than Sway, scroll, Hyprland, niri and Umbriel,
+  such as River, Wayfire and labwc, the compositor does not report where the focused
   window is. Hints in native apps are offset there, and
   `--capture-scope window` covers the whole screen, see
   [wlroots compositors](../guide/linux-desktops.md#wlroots-compositors).
@@ -251,8 +251,8 @@ These are boundaries, not gaps:
   file lists, such as Dolphin's, report no change when files come and go, and
   Qt reports some panels only the first time they appear. A switch to another
   window of the same app counts only when one process owns both windows.
-- niri, Sway, Hyprland and X11 say which process owns the focused window. On
-  other Wayland compositors, when an app runs twice and both windows have the
+- niri, Sway, scroll, Hyprland and X11 say which process owns the focused
+  window. On other Wayland compositors, when an app runs twice and both windows have the
   same title, hints can read the wrong window or not appear.
 
 **Windows**: no gaps.
