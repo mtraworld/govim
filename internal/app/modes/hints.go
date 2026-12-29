@@ -257,6 +257,8 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		zap.Int("filtered_hints", len(filteredHints)),
 		zap.String("screen_bounds", activeScreenBounds.String()))
 
+	allOnOtherDisplay := !activeScreenBounds.Empty() &&
+		len(domainHints) > 0 && len(filteredHints) == 0
 	domainHints = filteredHints
 
 	if len(domainHints) == 0 {
@@ -278,6 +280,14 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		}
 
 		h.activationRefusal = derrors.New(derrors.CodeActionFailed, message)
+
+		// A hotkey press shows no error, so notify (#1684). A script that
+		// supplies targets reads the error itself.
+		if allOnOtherDisplay && !isRefresh && activation.Targets == nil {
+			h.notifyUser("neru hints", "Every hint is on another display. "+
+				`Run "action move_mouse --window" before hints.`)
+		}
+
 		h.abandonHintActivation(isRefresh)
 
 		return

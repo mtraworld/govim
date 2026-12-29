@@ -4,7 +4,9 @@ import (
 	"context"
 	"image"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
 	"github.com/y3owk1n/neru/v2/internal/config"
@@ -161,6 +163,92 @@ func TestSimulation_HintsNothingToLabel(t *testing.T) {
 
 			if mode := sim.app.CurrentMode(); mode != domain.ModeIdle {
 				t.Fatalf("a refused activation left the mode at %v", mode)
+			}
+		})
+	}
+}
+
+// elsewhereElements are on the second display of newOtherDisplaySim, away from
+// the cursor.
+func elsewhereElements(t *testing.T) []*element.Element {
+	t.Helper()
+
+	return []*element.Element{
+		simElement(t, "save", image.Rect(2000, 100, 2120, 140), "Save"),
+	}
+}
+
+func newOtherDisplaySim(t *testing.T) *simHarness {
+	t.Helper()
+
+	return newSimHarnessWithDisplays(t, refreshHintsConfig("hints"), elsewhereElements(t),
+		[]simDisplay{
+			{name: mainDisplayName, bounds: simScreen},
+			{name: secondDisplayName, bounds: image.Rect(1920, 0, 3840, 1080)},
+		})
+}
+
+// TestSimulation_HintsOtherDisplayNotice is the regression test for #1684. A
+// hotkey press shows no error, so the user needs the notification.
+func TestSimulation_HintsOtherDisplayNotice(t *testing.T) {
+	sim := newOtherDisplaySim(t)
+
+	sim.pressHotkey(hintsHotkey)
+	sim.waitFor("a notification", func() bool {
+		return len(sim.accessibility.notified()) > 0
+	})
+	sim.waitMode(domain.ModeIdle)
+
+	got := sim.accessibility.notified()
+	if len(got) != 1 || !strings.Contains(got[0], "action move_mouse --window") {
+		t.Fatalf("notifications = %q, want one naming the fix", got)
+	}
+}
+
+func TestSimulation_HintsOtherDisplaySilent(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(sim *simHarness) ipc.Response
+	}{
+		{
+			name: "refresh",
+			run: func(sim *simHarness) ipc.Response {
+				sim.ax.setElements([]*element.Element{
+					simElement(t, "open", image.Rect(100, 100, 220, 140), "Open"),
+				})
+				sim.pressHotkey(hintsHotkey)
+				sim.waitMode(domain.ModeHints)
+				sim.ax.setElements(elsewhereElements(t))
+
+				return runRefreshHints(sim)
+			},
+		},
+		{
+			name: "supplied targets",
+			run: func(sim *simHarness) ipc.Response {
+				return sim.app.HandleCommand(context.Background(), ipc.Command{
+					Action: domain.ModeNameHints,
+					Args: []string{
+						`--targets={"hints":[{"x":2000,"y":100,"width":60,"height":30}]}`,
+					},
+				})
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			sim := newOtherDisplaySim(t)
+
+			resp := test.run(sim)
+			if resp.Success || !strings.Contains(resp.Message, "no hints found on this screen") {
+				t.Fatalf("response = %+v, want no hints found on this screen", resp)
+			}
+
+			time.Sleep(postSelectionQuiet)
+
+			if got := sim.accessibility.notified(); len(got) != 0 {
+				t.Fatalf("notifications = %q, want none", got)
 			}
 		})
 	}
