@@ -67,9 +67,8 @@ or later.
 
 ### Setup
 
-1. Check `xdg-desktop-portal-cosmic` is 1.7 or later. Fedora 44 ships 1.6,
-   where the daemon starts but every pointer action fails and names the
-   missing portal.
+1. Check `xdg-desktop-portal-cosmic` is 1.7 or later. On an older one the
+   daemon starts, but every pointer action fails and names the missing portal.
 2. Start Neru and approve the prompts, as on
    [KDE](#kde-plasma-wayland), including
    [screen-sharing consent](#screen-sharing-consent).
