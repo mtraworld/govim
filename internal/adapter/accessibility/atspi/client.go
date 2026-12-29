@@ -710,7 +710,9 @@ func (c *Client) collectViaCollection(
 			if node != nil {
 				results[slot] = node
 
-				validCount.Add(1)
+				if wantsPages || node.role != atspiRoleDocumentWeb {
+					validCount.Add(1)
+				}
 			}
 		}(index, ref)
 	}

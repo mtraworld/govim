@@ -166,10 +166,15 @@ func (f *fakeAccessible) GetExtents(coordType uint32) (atspiExtents, *dbus.Error
 // a toolkit does.
 func (f *fakeAccessible) GetMatches(
 	rule atspiMatchRule,
-	count uint32,
-	traverse int32,
+	_ uint32,
+	_ int32,
 	_ bool,
 ) ([]accRef, *dbus.Error) {
+	return f.matching(rule), nil
+}
+
+// matching returns the descendants GetMatches replies with.
+func (f *fakeAccessible) matching(rule atspiMatchRule) []accRef {
 	var refs []accRef
 
 	for _, child := range f.children {
@@ -180,11 +185,10 @@ func (f *fakeAccessible) GetMatches(
 			refs = append(refs, child.ref)
 		}
 
-		deeper, _ := child.GetMatches(rule, count, traverse, false)
-		refs = append(refs, deeper...)
+		refs = append(refs, child.matching(rule)...)
 	}
 
-	return refs, nil
+	return refs
 }
 
 func TestClient_ScanEditableText(t *testing.T) {
@@ -1524,6 +1528,36 @@ func TestClient_ScanScaledPage(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestClient_ScanManyPages tests that pages, which are only read for their
+// scale, leave room for the hints after them.
+func TestClient_ScanManyPages(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+	frame := child("frame", "frame", atspiStateShowing)
+
+	for index := range atspiMaxNodes + 2*collectionMaxWorkers {
+		page := child(fmt.Sprintf("page%d", index), "document web",
+			atspiStateShowing, atspiStateEnabled)
+		page.parent = frame
+		frame.children = append(frame.children, page)
+	}
+
+	frame.children = append(frame.children,
+		child("button", "push button", atspiStateShowing, atspiStateEnabled))
+
+	exportFixture(t, app, frame)
+
+	out, ok := New(zap.NewNop(), nil).collectViaCollection(t.Context(), scanner, frame.ref,
+		rolesSet(resolveLinuxRoles(t, "button")), false, placement{}, false)
+	if !ok || len(out) != 1 {
+		t.Errorf("got %d hints and ok %v, want the button", len(out), ok)
 	}
 }
 
