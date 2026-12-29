@@ -559,6 +559,7 @@ func defaultRegionGridUI() RecursiveGridUI {
 	return RecursiveGridUI{
 		LineColor:                       Color{},
 		LineWidth:                       DefaultRecursiveGridLineWidth,
+		SecondaryLineColor:              Color{},
 		HighlightColor:                  Color{},
 		TextColor:                       Color{},
 		FontSize:                        DefaultRecursiveGridFontSize,

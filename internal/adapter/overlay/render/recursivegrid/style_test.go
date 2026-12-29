@@ -267,3 +267,36 @@ func TestStyle_ARGBAccessors(t *testing.T) {
 		}
 	}
 }
+
+func TestStyle_SecondaryLine(t *testing.T) {
+	cell := image.Rect(100, 100, 200, 200)
+
+	tests := []struct {
+		name  string
+		color config.Color
+		width int
+		scale float64
+		want  image.Rectangle
+		argb  uint32
+	}{
+		{name: "off by default", width: 1, scale: 1},
+		{"one pixel", config.Color{Light: "#000000"}, 1, 1, cell.Add(image.Pt(1, 1)), 0xFF000000},
+		{"scaled", config.Color{Light: "#FFFFFF"}, 2, 1.5, cell.Add(image.Pt(3, 3)), 0xFFFFFFFF},
+		{"unset width", config.Color{Light: "#000000"}, 0, 1, cell.Add(image.Pt(1, 1)), 0xFF000000},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			cfg := config.DefaultConfig().RecursiveGrid
+			cfg.UI.LineWidth = testCase.width
+			cfg.UI.SecondaryLineColor = testCase.color
+
+			bounds, argb, ok := BuildStyle(cfg, &mockThemeProvider{}).
+				SecondaryLine(cell, testCase.scale)
+			if ok != (testCase.argb != 0) || bounds != testCase.want || argb != testCase.argb {
+				t.Errorf("SecondaryLine() = %v, %#08x, %v, want %v, %#08x",
+					bounds, argb, ok, testCase.want, testCase.argb)
+			}
+		})
+	}
+}

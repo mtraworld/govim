@@ -360,6 +360,7 @@ func validateRegionGridAnimation(section string, anim RecursiveGridAnimationConf
 func validateRegionGridUI(section string, appearance RecursiveGridUI) error {
 	err := validateColors([]colorField{
 		{appearance.LineColor, section + ".ui.line_color"},
+		{appearance.SecondaryLineColor, section + ".ui.secondary_line_color"},
 		{appearance.HighlightColor, section + ".ui.highlight_color"},
 		{appearance.TextColor, section + ".ui.text_color"},
 		{appearance.LabelBackgroundColor, section + ".ui.label_background_color"},

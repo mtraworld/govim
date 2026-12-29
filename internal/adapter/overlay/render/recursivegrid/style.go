@@ -17,6 +17,7 @@ const (
 type Style struct {
 	lineColor                       string
 	lineWidth                       int
+	secondaryLineColor              string
 	highlightColor                  string
 	textColor                       string
 	fontSize                        int
@@ -39,6 +40,7 @@ type Style struct {
 	// Packed ARGB forms of the colors above, parsed once to keep hex parsing
 	// out of the per cell draw loops.
 	lineColorARGB              uint32
+	secondaryLineColorARGB     uint32
 	highlightColorARGB         uint32
 	textColorARGB              uint32
 	labelBackgroundColorARGB   uint32
@@ -55,6 +57,7 @@ type Style struct {
 type StyleOptions struct {
 	LineColor                       string
 	LineWidth                       int
+	SecondaryLineColor              string
 	HighlightColor                  string
 	TextColor                       string
 	FontSize                        int
@@ -80,6 +83,7 @@ func NewStyle(opts StyleOptions) Style {
 	return Style{
 		lineColor:                       opts.LineColor,
 		lineWidth:                       opts.LineWidth,
+		secondaryLineColor:              opts.SecondaryLineColor,
 		highlightColor:                  opts.HighlightColor,
 		textColor:                       opts.TextColor,
 		fontSize:                        opts.FontSize,
@@ -109,6 +113,12 @@ func (s Style) LineColor() string {
 // LineWidth returns the configured cell border width.
 func (s Style) LineWidth() int {
 	return s.lineWidth
+}
+
+// SecondaryLineColor returns the second line's color as a hex string, empty for
+// none.
+func (s Style) SecondaryLineColor() string {
+	return s.secondaryLineColor
 }
 
 // HighlightColor returns the active-cell highlight as a hex string.
@@ -200,7 +210,8 @@ func BuildStyle(cfg config.RecursiveGridConfig, theme config.ThemeProvider) Styl
 			config.RecursiveGridLineColorLight,
 			config.RecursiveGridLineColorDark,
 		),
-		lineWidth: cfg.UI.LineWidth,
+		lineWidth:          cfg.UI.LineWidth,
+		secondaryLineColor: cfg.UI.SecondaryLineColor.ForTheme(theme, "", ""),
 		highlightColor: cfg.UI.HighlightColor.ForTheme(
 			theme,
 			config.RecursiveGridHighlightColorLight,
@@ -260,6 +271,20 @@ func (s Style) LabelBackgroundBorderWidthF() float64 {
 // LineColorARGB returns the cell border color as packed ARGB.
 func (s Style) LineColorARGB() uint32 { return s.lineColorARGB }
 
+// SecondaryLine returns the bounds and packed ARGB color of a cell's second
+// line, or false when there is none. The bounds are the cell's, moved right and
+// down by the line width. Draw it before the line. scale is device pixels per
+// point.
+func (s Style) SecondaryLine(cell image.Rectangle, scale float64) (image.Rectangle, uint32, bool) {
+	if s.secondaryLineColor == "" {
+		return image.Rectangle{}, 0, false
+	}
+
+	offset := max(int(s.LineWidthF()*scale), 1)
+
+	return cell.Add(image.Pt(offset, offset)), s.secondaryLineColorARGB, true
+}
+
 // HighlightColorARGB returns the highlight color as packed ARGB.
 func (s Style) HighlightColorARGB() uint32 { return s.highlightColorARGB }
 
@@ -276,6 +301,7 @@ func (s Style) SubKeyPreviewTextColorARGB() uint32 { return s.subKeyPreviewTextC
 // it last.
 func (s Style) packColors() Style {
 	s.lineColorARGB = badge.ParseHexARGB(s.lineColor)
+	s.secondaryLineColorARGB = badge.ParseHexARGB(s.secondaryLineColor)
 	s.highlightColorARGB = badge.ParseHexARGB(s.highlightColor)
 	s.textColorARGB = badge.ParseHexARGB(s.textColor)
 	s.labelBackgroundColorARGB = badge.ParseHexARGB(s.labelBackgroundColor)

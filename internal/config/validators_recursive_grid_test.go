@@ -127,6 +127,13 @@ func TestConfig_ValidateRecursiveGridUIKey(t *testing.T) {
 			func(cfg *config.Config) { cfg.RecursiveGrid.UI.SubKeyPreviewLabelChar = "ab" },
 			"recursive_grid.ui.sub_key_preview_label_char",
 		},
+		{
+			"secondary line color",
+			func(cfg *config.Config) {
+				cfg.RecursiveGrid.UI.SecondaryLineColor = config.Color{Light: "nope"}
+			},
+			"recursive_grid.ui.secondary_line_color",
+		},
 	}
 
 	for _, testCase := range tests {

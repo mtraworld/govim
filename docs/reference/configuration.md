@@ -1118,6 +1118,7 @@ own size and multiplier.
 | `font_family`                         | string | `""`    | Font family. Accepts [generic aliases](#fonts), and empty means the platform's sans family |
 | `line_width`                          | int    | `1`     | Grid line width                                                              |
 | `line_color`                          | color  | derived | Grid line color                                                              |
+| `secondary_line_color`                | color  | none    | Color of a second line beside each grid line. Black next to white shows on any background. Unset draws no second line |
 | `highlight_color`                     | color  | derived | Selected cell highlight                                                      |
 | `text_color`                          | color  | derived | Label text                                                                   |
 | `label_background`                    | bool   | `false` | Background behind labels                                                     |

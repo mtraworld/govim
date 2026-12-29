@@ -497,12 +497,14 @@ func PlatformSupport() parity.Declaration {
 			"grid.ui.border_color",
 
 			"recursive_grid.ui.line_color",
+			"recursive_grid.ui.secondary_line_color",
 			"recursive_grid.ui.highlight_color",
 			"recursive_grid.ui.text_color",
 			"recursive_grid.ui.label_background_color",
 			"recursive_grid.ui.sub_key_preview_text_color",
 
 			"bisect.ui.line_color",
+			"bisect.ui.secondary_line_color",
 			"bisect.ui.highlight_color",
 			"bisect.ui.text_color",
 			"bisect.ui.label_background_color",

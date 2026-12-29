@@ -88,6 +88,7 @@ typedef struct {
 	char *matchedBorderColor;         ///< Matched border color
 	char *borderColor;                ///< Border color
 	int borderWidth;                  ///< Border width
+	char *secondaryBorderColor;       ///< Second border color, NULL or empty for none
 	int drawLabelBackground;          ///< Draw labels with a badge background
 	int labelBackgroundPaddingX;      ///< Label badge horizontal padding (-1 = auto)
 	int labelBackgroundPaddingY;      ///< Label badge vertical padding (-1 = auto)

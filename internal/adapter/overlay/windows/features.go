@@ -307,6 +307,10 @@ func (o *winOverlay) paintRecursiveGrid(
 			o.window.FillRect(cell, style.HighlightColorARGB())
 		}
 
+		if bounds, color, ok := style.SecondaryLine(cell, scale); ok {
+			o.window.StrokeRect(bounds, color, style.LineWidthF()*scale)
+		}
+
 		if style.LineWidthF() > 0 {
 			o.window.StrokeRect(cell, style.LineColorARGB(), style.LineWidthF()*scale)
 		}
