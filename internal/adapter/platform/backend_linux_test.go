@@ -116,6 +116,24 @@ func TestDetectLinuxBackendFromEnv(t *testing.T) {
 			want:           BackendWaylandWlroots,
 		},
 		{
+			name:           "wayland mango desktop",
+			currentDesktop: "mango",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
+			name:           "wayland budgie desktop",
+			currentDesktop: "Budgie",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
+			name:           "wayland budgie desktop that also names gnome",
+			currentDesktop: "Budgie:GNOME",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
 			name:           "wayland desktop tagged wlroots without a known name",
 			currentDesktop: "someshell:wlroots",
 			waylandDisplay: waylandDisplay,

@@ -12,15 +12,15 @@ as in `linux/wayland-kde`. A Wayland session takes `wayland-wlroots` when
 `XDG_CURRENT_DESKTOP` is unset, names a compositor in the first row, or contains
 `wlroots`, as labwc's `labwc:wlroots` does.
 
-| Desktop                                                          | Backend           | Status                                                     |
-| ---------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
-| Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc             | `wayland-wlroots` | Supported                                                  |
-| Other wlroots compositors (dwl, cage, SwayFX, scroll, ...)       | `wayland-wlroots` | [If it has the protocols](linux-desktops.md#wlroots-compositors) |
-| KDE Plasma (Wayland)                                             | `wayland-kde`     | [Supported](linux-desktops.md#kde-plasma-wayland)          |
-| COSMIC (Wayland)                                                 | `wayland-cosmic`  | [Supported](linux-desktops.md#cosmic-wayland)              |
-| GNOME (Wayland), Budgie                                          | `wayland-gnome`   | [Supported with Xwayland and an extension](linux-desktops.md#gnome-wayland) |
-| X11: XOrg, i3, GNOME on X11, other window managers               | `x11`             | Supported                                                  |
-| Cinnamon or Pantheon on Wayland, Weston, Mir shells, any other   | `wayland-other`   | Not supported, the daemon refuses to start                 |
+| Desktop                                                                            | Backend           | Status                                                     |
+| ---------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
+| Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, mango, Budgie 10.10 or later | `wayland-wlroots` | Supported                                                  |
+| Other wlroots compositors (dwl, cage, SwayFX, scroll, ...)                         | `wayland-wlroots` | [If it has the protocols](linux-desktops.md#wlroots-compositors) |
+| KDE Plasma (Wayland)                                                               | `wayland-kde`     | [Supported](linux-desktops.md#kde-plasma-wayland)          |
+| COSMIC (Wayland)                                                                   | `wayland-cosmic`  | [Supported](linux-desktops.md#cosmic-wayland)              |
+| GNOME (Wayland)                                                                    | `wayland-gnome`   | [Supported with Xwayland and an extension](linux-desktops.md#gnome-wayland) |
+| X11: XOrg, i3, GNOME on X11, other window managers                                 | `x11`             | Supported                                                  |
+| Cinnamon or Pantheon on Wayland, Weston, Mir shells, any other                     | `wayland-other`   | Not supported, the daemon refuses to start                 |
 
 ## Setup steps
 

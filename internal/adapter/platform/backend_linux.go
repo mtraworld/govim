@@ -181,6 +181,9 @@ func detectLinuxBackendFromEnv(
 		desktop := strings.ToUpper(currentDesktop)
 
 		switch {
+		// Budgie runs on labwc. A session may name both Budgie and GNOME.
+		case strings.Contains(desktop, "BUDGIE"):
+			return BackendWaylandWlroots
 		case strings.Contains(desktop, "GNOME"):
 			return BackendWaylandGNOME
 		case strings.Contains(desktop, "KDE"):
@@ -196,6 +199,7 @@ func detectLinuxBackendFromEnv(
 			strings.Contains(desktop, "WAYFIRE"),
 			strings.Contains(desktop, "LABWC"),
 			strings.Contains(desktop, "UMBRIEL"),
+			strings.Contains(desktop, "MANGO"),
 			// Compositors tag themselves "<name>:wlroots" for
 			// xdg-desktop-portal-wlr (labwc sets "labwc:wlroots").
 			strings.Contains(desktop, "WLROOTS"):
