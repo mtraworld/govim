@@ -395,6 +395,7 @@ func TestSwayFocusedWindowBounds_Empty(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(swaySocketEnv, "")
 			t.Setenv(scrollSocketEnv, "")
 			fakeCompositorCLIs(t, testCase.scripts)
 
