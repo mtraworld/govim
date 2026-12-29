@@ -25,6 +25,9 @@ func (h *Handler) ProbeHints(
 		h.logger.Debug("Failed to get the focused app for the hints probe", zap.Error(bundleErr))
 	}
 
+	// ScreenBounds picks the monitor under the cached cursor on Wayland.
+	h.syncCursorPosition(ctx)
+
 	screenBounds, boundsErr := h.actionService.ScreenBounds(ctx)
 	if boundsErr != nil {
 		return nil, boundsErr

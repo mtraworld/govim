@@ -89,9 +89,9 @@ func (h *handlerState) syncCursorPositionForModeActivation() {
 // cursorSyncTimeout. Failure warns, since a stale cursor puts the overlay on
 // the wrong display (#1279).
 //
-// Runs under h.mu (activation) or only moveMonitorMu (monitor moves). Touch
-// only h.system and h.logger, which are set at construction. Reading h.config
-// or a mode component here races with the unlocked caller.
+// Runs under h.mu (activation), only moveMonitorMu (monitor moves) or no lock
+// (ProbeHints). Touch only h.system and h.logger, which are set at construction.
+// Reading h.config or a mode component here races with the unlocked callers.
 func (h *handlerState) syncCursorPosition(ctx context.Context) {
 	syncer, ok := h.system.(ports.CursorSynchronizer)
 	if !ok {
