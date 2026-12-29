@@ -15,6 +15,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	domainGrid "github.com/y3owk1n/neru/v2/internal/domain/grid"
+	"github.com/y3owk1n/neru/v2/internal/domain/hint"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
 	"github.com/y3owk1n/neru/v2/internal/domain/state"
 	"github.com/y3owk1n/neru/v2/internal/ports"
@@ -189,6 +190,33 @@ func TestActivateMode_RecursiveCursorSync(t *testing.T) {
 
 	if got := handler.appState.CurrentMode(); got != domain.ModeRecursiveGrid {
 		t.Fatalf("mode after activation = %v, want recursive-grid", got)
+	}
+
+	assertSyncBeforeScreenBounds(t, system.recorded())
+}
+
+func TestProbeHints_CursorSync(t *testing.T) {
+	system := newSyncOrderSystem()
+	handler := newSyncOrderHandler(system)
+
+	generator, err := hint.NewAlphabetGenerator("asdf", hint.LabelDirectionNormal)
+	if err != nil {
+		t.Fatalf("NewAlphabetGenerator() error = %v", err)
+	}
+
+	handler.hintService = services.NewHintService(
+		&portmocks.MockAccessibilityPort{},
+		&portmocks.MockOverlayPort{},
+		system,
+		generator,
+		config.DefaultConfig().Hints,
+		zap.NewNop(),
+		&portmocks.MockVisionPort{},
+	)
+
+	_, err = handler.ProbeHints(context.Background(), nil, nil, "", "", "", false)
+	if err != nil {
+		t.Fatalf("ProbeHints() error = %v", err)
 	}
 
 	assertSyncBeforeScreenBounds(t, system.recorded())
