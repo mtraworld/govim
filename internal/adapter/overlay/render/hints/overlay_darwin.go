@@ -525,7 +525,9 @@ func (o *Overlay) drawHintsIncremental(
 	previousStyle := o.previousStyle
 	o.hintStateMu.RUnlock()
 
-	if len(previousHints) == 0 {
+	// The incremental draw keeps labels in place and puts new ones on top, so
+	// any other order needs a full draw.
+	if len(previousHints) == 0 || !keepsDrawOrder(hints, previousHints) {
 		return false
 	}
 
@@ -556,6 +558,32 @@ func (o *Overlay) drawHintsIncremental(
 		placement,
 		showArrow,
 	)
+}
+
+// keepsDrawOrder reports whether an incremental draw over previous ends in the
+// order of hints.
+func keepsDrawOrder(hints, previous []*Hint) bool {
+	order := make(map[image.Point]int, len(previous))
+	for index, hint := range previous {
+		order[hint.Position()] = index
+	}
+
+	last := 0
+
+	for _, hint := range hints {
+		index, exists := order[hint.Position()]
+		if !exists {
+			index = len(previous)
+		}
+
+		if index < last {
+			return false
+		}
+
+		last = index
+	}
+
+	return true
 }
 
 // hintsAreStructurallyEqual reports whether both lists hold the same hints at

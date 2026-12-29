@@ -222,9 +222,9 @@ type VimDrawer interface {
 	DrawVim(scene VimScene, style VimStyle) error
 }
 
-// VimScaler is an optional extension for a backend that scales vim fonts
+// VimScaler is an optional extension for a backend that scales what it draws
 // (Windows by monitor DPI, X11 by Xft.dpi). It returns the factor for region
-// so the status bar strip matches the drawn bar.
+// so the vim status bar strip and CoveredHints match what is drawn.
 type VimScaler interface {
 	VimScale(region image.Rectangle) float64
 }

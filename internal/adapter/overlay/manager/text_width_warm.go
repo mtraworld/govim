@@ -8,8 +8,8 @@ import (
 
 // WarmBadgeTextWidths premeasures every face a backend sizes boxes with via
 // badge.TextWidth, so per keystroke redraws don't hit the text layer. Call on
-// each new config. macOS skips it, since only monitor select measures there
-// and its first draw fills the cache. Faces warm at their drawn weight and
+// each new config. macOS skips it, since only monitor select and raise_hints
+// measure there and their first run fills the cache. Faces warm at their drawn weight and
 // resolved family.
 func WarmBadgeTextWidths(cfg *config.Config) {
 	if cfg == nil {

@@ -151,3 +151,38 @@ func TestOverlay_UnknownPlacementEmpty(t *testing.T) {
 		t.Errorf("DrawHintsWithStyle(nil) = %v, want nil: an empty set clears the overlay", err)
 	}
 }
+
+func TestKeepsDrawOrder(t *testing.T) {
+	t.Parallel()
+
+	column := func(rows ...int) []*Hint {
+		drawn := make([]*Hint, len(rows))
+		for index, y := range rows {
+			drawn[index] = NewHint("AA", image.Pt(100, y), image.Pt(20, 20), "")
+		}
+
+		return drawn
+	}
+
+	tests := []struct {
+		name            string
+		previous, hints []*Hint
+		want            bool
+	}{
+		{"unchanged", column(1, 2, 3), column(1, 2, 3), true},
+		{"narrowed", column(1, 2, 3), column(1, 3), true},
+		{"added last", column(1, 2), column(1, 2, 3, 4), true},
+		{"added first", column(2, 3), column(1, 2, 3), false},
+		{"raised", column(1, 2, 3), column(2, 3, 1), false},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := keepsDrawOrder(testCase.hints, testCase.previous); got != testCase.want {
+				t.Errorf("keepsDrawOrder() = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}

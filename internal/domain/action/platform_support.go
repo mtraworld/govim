@@ -56,6 +56,7 @@ func PlatformSupport() parity.Declaration {
 			string(NameCycleHint),
 			string(NameSearchHints),
 			string(NameRefreshHints),
+			string(NameRaiseHints),
 			string(NameSessionAction),
 			string(NameCopyText),
 			string(NameSnap),

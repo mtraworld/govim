@@ -156,6 +156,9 @@ func (c *Controller) dispatchByName(
 	case name == action.NameRefreshHints:
 		return c.handleRefreshHintsAction(), true
 
+	case name == action.NameRaiseHints:
+		return c.handleRaiseHintsAction(), true
+
 	case name == action.NameSessionAction:
 		return c.handleSessionAction(ctx), true
 

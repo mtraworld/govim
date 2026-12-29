@@ -26,7 +26,7 @@ Available subcommands:
                     go_top, go_bottom, page_up, page_down
   Mouse movement:   move_mouse, move_mouse_relative, move_monitor, snap
   Mode control:     reset, backspace, move_cell, bisect, wait_for_mode_exit, cycle_hint,
-                    refresh_hints, session_action, copy_text
+                    refresh_hints, raise_hints, session_action, copy_text
   Cursor saving:    save_cursor_pos, restore_cursor_pos
   Cursor visibility: hide_cursor, show_cursor
   Key injection:    feed
@@ -424,6 +424,20 @@ since there is nothing to rescan. If the rescan finds nothing, hints mode exits.
 	false,
 )
 
+// ActionRaiseHintsCmd draws covered hint labels on top.
+var ActionRaiseHintsCmd = BuildActionCommand(
+	"raise_hints",
+	"Draw covered hint labels on top",
+	`Draw the hint labels that other labels cover on top, so you can read them.
+Where several labels overlap, run it again to raise the next ones. The labels
+keep their letters and positions, and the cursor does not move. If no label is
+covered, it does nothing.
+
+Requires hints mode to be active.`,
+	[]string{"raise_hints"},
+	false,
+)
+
 // ActionSessionActionCmd runs the open hints session's --action at the cursor.
 var ActionSessionActionCmd = BuildActionCommand(
 	"session_action",
@@ -498,6 +512,7 @@ func init() {
 	ActionCmd.AddCommand(ActionPageDownCmd)
 	ActionCmd.AddCommand(ActionCycleHintCmd)
 	ActionCmd.AddCommand(ActionRefreshHintsCmd)
+	ActionCmd.AddCommand(ActionRaiseHintsCmd)
 	ActionCmd.AddCommand(ActionSessionActionCmd)
 	ActionCmd.AddCommand(ActionCopyTextCmd)
 	ActionCmd.AddCommand(ActionSnapCmd)

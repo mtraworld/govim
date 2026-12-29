@@ -8,6 +8,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/manager"
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	overlayHints "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/hints"
 	overlayRecursiveGrid "github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/recursivegrid"
 	"github.com/y3owk1n/neru/v2/internal/config"
@@ -227,6 +228,28 @@ func (a *Adapter) HideHintSearch() {
 	}
 
 	a.manager.HideHintSearchInput()
+}
+
+// CoveredHints returns the labels of frame that a later label covers.
+func (a *Adapter) CoveredHints(frame ports.HintsFrame) []int {
+	if a.released() {
+		return nil
+	}
+
+	style := ResolvedStyle(a.styles).Hints
+
+	// A placement no backend draws has no labels to cover.
+	offset, err := badge.ResolveHintOffset(style.Placement())
+	if err != nil {
+		return nil
+	}
+
+	scale := 1.0
+	if scaler, ok := a.manager.(manager.VimScaler); ok {
+		scale = scaler.VimScale(frame.Screen)
+	}
+
+	return style.Covered(renderHints(frame), offset, scale)
 }
 
 // VimStatusBar returns the strip at the bottom of region used by vim's status
@@ -571,9 +594,9 @@ func (a *Adapter) draw(frame ports.Frame, kind drawKind) error {
 	}
 }
 
-// drawHints draws the frame's hint labels, converted from global to screen
-// local coordinates.
-func (a *Adapter) drawHints(frame ports.HintsFrame) error {
+// renderHints converts the frame's hint labels from global to screen local
+// coordinates.
+func renderHints(frame ports.HintsFrame) []*overlayHints.Hint {
 	origin := frame.Screen.Min
 
 	drawn := make([]*overlayHints.Hint, len(frame.Hints))
@@ -589,10 +612,15 @@ func (a *Adapter) drawHints(frame ports.HintsFrame) error {
 		)
 	}
 
+	return drawn
+}
+
+// drawHints draws the frame's hint labels.
+func (a *Adapter) drawHints(frame ports.HintsFrame) error {
 	style := ResolvedStyle(a.styles)
 
 	drawErr := a.manager.DrawHintsWithStyle(
-		drawn,
+		renderHints(frame),
 		style.Hints,
 		gridSurfacePointer(frame.Pointer, style.VirtualPointer),
 	)

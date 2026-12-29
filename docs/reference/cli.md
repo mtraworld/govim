@@ -798,7 +798,7 @@ These names work as a mode `--action`, in a hotkey binding, or after
 | Toggle   | `left_mouse_toggle`, `right_mouse_toggle`, `middle_mouse_toggle`                                    |
 | Movement | `move_mouse`, `move_mouse_relative`, `move_monitor`, `snap`                                         |
 | Scroll   | `scroll` ³, `scroll_up`, `scroll_down`, `scroll_left`, `scroll_right`, `page_up`, `page_down`, `go_top`, `go_bottom` |
-| Mode     | `reset`, `backspace`, `move_cell`, `bisect`, `cycle_hint`, `refresh_hints`, `session_action`, `copy_text`, `search_hints` ³, `wait_for_mode_exit` |
+| Mode     | `reset`, `backspace`, `move_cell`, `bisect`, `cycle_hint`, `refresh_hints`, `raise_hints`, `session_action`, `copy_text`, `search_hints` ³, `wait_for_mode_exit` |
 | Cursor   | `save_cursor_pos`, `restore_cursor_pos`, `hide_cursor`, `show_cursor`                               |
 | Keys     | `feed`                                                                                              |
 | Timing   | `sleep`, in [sequences only](#action-sleep)                                                       |
@@ -1103,6 +1103,24 @@ the command fails.
 ```toml
 [hints.hotkeys]
 "Ctrl+R" = "action refresh_hints"
+```
+
+### neru action raise_hints
+
+```
+neru action raise_hints
+```
+
+Draw the labels that other labels cover on top, so you can read them. Where
+several labels overlap, run it again to raise the next ones. The labels keep
+their letters and positions, and the cursor does not move. Raised labels stay
+on top while you type. A rescan puts the labels back in their usual order. If
+no label is covered, it does nothing. Hints mode only. No key runs it by
+default.
+
+```toml
+[hints.hotkeys]
+"Space" = "action raise_hints"
 ```
 
 ### neru action session_action
