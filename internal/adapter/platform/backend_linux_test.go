@@ -122,6 +122,13 @@ func TestDetectLinuxBackendFromEnv(t *testing.T) {
 			want:           BackendWaylandWlroots,
 		},
 		{
+			// scroll's default config gives services the name without its tag.
+			name:           "wayland scroll desktop named without its tag",
+			currentDesktop: "scroll",
+			waylandDisplay: waylandDisplay,
+			want:           BackendWaylandWlroots,
+		},
+		{
 			name:           "wayland budgie desktop",
 			currentDesktop: "Budgie",
 			waylandDisplay: waylandDisplay,
