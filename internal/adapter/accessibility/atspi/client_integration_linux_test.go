@@ -58,6 +58,10 @@ type fakeAccessible struct {
 	// in window coordinates.
 	screenOrigin image.Point
 	windowOrigin image.Point
+	// size is 10 by 10 when unset.
+	size image.Point
+	// matchesFail makes GetMatches fail.
+	matchesFail bool
 	// nameDelay and childrenDelay hold back the replies to Name and GetChildren.
 	nameDelay     atomic.Int64
 	childrenDelay atomic.Int64
@@ -150,17 +154,33 @@ func (f *fakeAccessible) GetExtents(coordType uint32) (atspiExtents, *dbus.Error
 		origin = f.windowOrigin
 	}
 
-	return atspiExtents{X: int32(origin.X), Y: int32(origin.Y), W: 10, H: 10}, nil
+	size := f.size
+	if size == (image.Point{}) {
+		size = image.Pt(10, 10)
+	}
+
+	return atspiExtents{
+		X: int32(origin.X), Y: int32(origin.Y), W: int32(size.X), H: int32(size.Y),
+	}, nil
 }
 
 // GetMatches returns each descendant whose role and states match the rule, as
 // a toolkit does.
 func (f *fakeAccessible) GetMatches(
 	rule atspiMatchRule,
-	count uint32,
-	traverse int32,
+	_ uint32,
+	_ int32,
 	_ bool,
 ) ([]accRef, *dbus.Error) {
+	if f.matchesFail {
+		return nil, dbus.NewError("org.freedesktop.DBus.Error.Failed", nil)
+	}
+
+	return f.matching(rule), nil
+}
+
+// matching returns the descendants GetMatches replies with.
+func (f *fakeAccessible) matching(rule atspiMatchRule) []accRef {
 	var refs []accRef
 
 	for _, child := range f.children {
@@ -171,11 +191,10 @@ func (f *fakeAccessible) GetMatches(
 			refs = append(refs, child.ref)
 		}
 
-		deeper, _ := child.GetMatches(rule, count, traverse, false)
-		refs = append(refs, deeper...)
+		refs = append(refs, child.matching(rule)...)
 	}
 
-	return refs, nil
+	return refs
 }
 
 func TestClient_ScanEditableText(t *testing.T) {
@@ -201,7 +220,7 @@ func TestClient_ScanEditableText(t *testing.T) {
 	}
 
 	exportFixture(t, app, frame)
-	scans := scanPaths(t, scanner, frame, false)
+	scans := scanPaths(t, scanner, frame, false, placement{})
 
 	tests := []struct {
 		roles []string
@@ -272,7 +291,7 @@ func TestClient_ScanNameAndValue(t *testing.T) {
 
 	roles := rolesSet(resolveLinuxRoles(t, "text_field", "button"))
 
-	for path, scan := range scanPaths(t, scanner, frame, false) {
+	for path, scan := range scanPaths(t, scanner, frame, false, placement{}) {
 		t.Run(path, func(t *testing.T) {
 			got := make(map[string][3]string)
 			for _, node := range scan(New(zap.NewNop(), nil), roles) {
@@ -1096,7 +1115,7 @@ func TestClient_ScanStateOnDemand(t *testing.T) {
 	roles := rolesSet(resolveLinuxRoles(t, "text_field", "button"))
 
 	for _, test := range tests {
-		for path, scan := range scanPaths(t, scanner, frame, test.readState) {
+		for path, scan := range scanPaths(t, scanner, frame, test.readState, placement{}) {
 			t.Run(fmt.Sprintf("%s read state %v", path, test.readState), func(t *testing.T) {
 				reads := entry.identifierReads.Load() + button.identifierReads.Load()
 
@@ -1354,6 +1373,8 @@ func TestClient_ScanIgnoreClickable(t *testing.T) {
 const textEditorName = "gnome-text-editor"
 
 func TestClient_VisibleNodes(t *testing.T) {
+	const shownID = "shown"
+
 	address := startPrivateBus(t)
 
 	app := connectBus(t, address)
@@ -1361,7 +1382,7 @@ func TestClient_VisibleNodes(t *testing.T) {
 
 	child := fixtureChild(app.Names()[0])
 
-	shown := child("shown", "push button", atspiStateShowing, atspiStateEnabled)
+	shown := child(shownID, "push button", atspiStateShowing, atspiStateEnabled)
 	covered := child("covered", "push button", atspiStateShowing, atspiStateEnabled)
 	cover := child("cover", "panel", atspiStateShowing)
 
@@ -1384,7 +1405,7 @@ func TestClient_VisibleNodes(t *testing.T) {
 	screen := image.Rect(110, 60, 130, 80)
 
 	nodes := []*atspiNode{
-		{ref: shown.ref, id: "shown", rect: screen},
+		{ref: shown.ref, id: shownID, rect: screen},
 		{ref: covered.ref, id: "covered", rect: screen},
 	}
 
@@ -1397,8 +1418,192 @@ func TestClient_VisibleNodes(t *testing.T) {
 		got = append(got, node.id)
 	}
 
-	if !slices.Equal(got, []string{"shown"}) {
+	if !slices.Equal(got, []string{shownID}) {
 		t.Errorf("kept %v, want [shown]", got)
+	}
+
+	// An app with a scaled page looks up points in device pixels.
+	device := image.Pt(40, 40)
+	frame.atPointOnly = &device
+
+	nodes = []*atspiNode{
+		{ref: shown.ref, id: shownID, rect: screen, pageScale: 2},
+		{ref: covered.ref, id: "covered", rect: screen, pageScale: 2},
+	}
+
+	kept = New(zap.NewNop(), nil).visibleNodes(t.Context(), scanner, frame.ref, nodes, place)
+	if len(kept) != 1 || kept[0].id != shownID {
+		t.Errorf("kept %d nodes on a scaled page, want only shown", len(kept))
+	}
+}
+
+// TestClient_ScanScaledPage tests a window like Chromium's at 160% on Wayland,
+// where only the page is reported in device pixels (#2300).
+func TestClient_ScanScaledPage(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+	// add puts a new element under parent.
+	add := func(
+		parent *fakeAccessible, name, role string, bounds image.Rectangle,
+	) *fakeAccessible {
+		element := child(name, role, atspiStateShowing, atspiStateEnabled)
+		element.screenOrigin, element.size = bounds.Min, bounds.Size()
+		element.parent = parent
+		parent.children = append(parent.children, element)
+
+		return element
+	}
+
+	// window builds a toolbar button, a page with a button, and a button in a
+	// frame inside the page. The rectangles are what the app reports.
+	window := func(name string, page, button, inner, framed image.Rectangle) *fakeAccessible {
+		frame := child(name, "frame", atspiStateShowing)
+		add(frame, name+"/toolbar", "push button", image.Rect(88, 56, 122, 90))
+
+		view := add(frame, name+"/view", "panel", image.Rect(10, 97, 1530, 930))
+		web := add(view, name+"/web", "document web", page)
+		add(web, name+"/button", "push button", button)
+
+		host := add(web, name+"/host", "internal frame", inner)
+		nested := add(host, name+"/nested", "document web", inner)
+		add(nested, name+"/framed", "push button", framed)
+
+		exportFixture(t, app, frame)
+
+		return frame
+	}
+
+	button, framed := image.Rect(60, 337, 260, 377), image.Rect(360, 337, 560, 377)
+	inner := image.Rect(360, 337, 560, 437)
+
+	scaledButton, scaledFramed := image.Rect(96, 539, 416, 603), image.Rect(576, 539, 896, 603)
+	scaledInner := image.Rect(576, 539, 896, 699)
+
+	scaled := window("scaled", image.Rect(16, 155, 2448, 1488),
+		scaledButton, scaledInner, scaledFramed)
+	plain := window("plain", image.Rect(10, 97, 1530, 930), button, inner, framed)
+	// A long page is larger than its view without being scaled.
+	long := window("long", image.Rect(10, 97, 1530, 4097), button, inner, framed)
+
+	tests := []struct {
+		name       string
+		frame      *fakeAccessible
+		window     image.Point
+		x11        bool
+		wantButton image.Rectangle
+		wantFramed image.Rectangle
+	}{
+		{"scaled page", scaled, image.Pt(1520, 920), false, button, framed},
+		{"window size unknown", scaled, image.Point{}, false, button, framed},
+		{"large shadow", scaled, image.Pt(1490, 880), false, button, framed},
+		{
+			"window with its own scale", scaled, image.Pt(2432, 1472), false,
+			scaledButton, scaledFramed,
+		},
+		{"x11", scaled, image.Point{}, true, scaledButton, scaledFramed},
+		{"page at 100%", plain, image.Pt(1520, 920), false, button, framed},
+		{"page taller than its view", long, image.Pt(1520, 920), false, button, framed},
+	}
+
+	for _, test := range tests {
+		place := placement{frame: image.Rect(0, 0, 1540, 940), window: test.window}
+
+		for path, scan := range scanPaths(t, scanner, test.frame, false, place) {
+			t.Run(test.name+"/"+path, func(t *testing.T) {
+				client := New(zap.NewNop(), nil)
+				client.x11 = test.x11
+
+				got := map[string]image.Rectangle{}
+				for _, node := range scan(client, rolesSet(resolveLinuxRoles(t, "button"))) {
+					got[fixtureName(node)] = node.rect
+				}
+
+				prefix := strings.TrimPrefix(string(test.frame.ref.Path), "/fixture/")
+				want := map[string]image.Rectangle{
+					prefix + "/toolbar": image.Rect(88, 56, 122, 90),
+					prefix + "/button":  test.wantButton,
+					prefix + "/framed":  test.wantFramed,
+				}
+
+				if !maps.Equal(got, want) {
+					t.Errorf("hints at %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestClient_ScanManyPages tests that pages, which are only read for their
+// scale, leave room for the hints after them.
+func TestClient_ScanManyPages(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+	frame := child("frame", "frame", atspiStateShowing)
+
+	for index := range atspiMaxNodes + 2*collectionMaxWorkers {
+		page := child(fmt.Sprintf("page%d", index), "document web",
+			atspiStateShowing, atspiStateEnabled)
+		page.parent = frame
+		frame.children = append(frame.children, page)
+	}
+
+	frame.children = append(frame.children,
+		child("button", "push button", atspiStateShowing, atspiStateEnabled))
+
+	exportFixture(t, app, frame)
+
+	client := New(zap.NewNop(), nil)
+	client.x11 = false
+
+	out, ok := client.collectViaCollection(t.Context(), scanner, frame.ref,
+		rolesSet(resolveLinuxRoles(t, "button")), false, placement{}, false)
+	if !ok || len(out) != 1 {
+		t.Errorf("got %d hints and ok %v, want the button", len(out), ok)
+	}
+}
+
+// TestClient_ScanPageQueryFails tests that a page is still corrected when the
+// query for its elements fails.
+func TestClient_ScanPageQueryFails(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+
+	button := child("button", "push button", atspiStateShowing, atspiStateEnabled)
+	button.screenOrigin, button.size = image.Pt(20, 20), image.Pt(40, 40)
+
+	page := child("page", "document web", atspiStateShowing, atspiStateEnabled)
+	page.size = image.Pt(200, 200)
+	page.matchesFail = true
+	page.children = []*fakeAccessible{button}
+
+	frame := child("frame", "frame", atspiStateShowing)
+	frame.size = image.Pt(100, 100)
+	frame.children = []*fakeAccessible{page}
+	page.parent = frame
+
+	exportFixture(t, app, frame)
+
+	client := New(zap.NewNop(), nil)
+	client.x11 = false
+
+	out, _, _ := client.scan(t.Context(), scanner, frame.ref,
+		rolesSet(resolveLinuxRoles(t, "button")), false, 0, placement{}, false)
+
+	want := image.Rect(10, 10, 30, 30)
+	if len(out) != 1 || out[0].rect != want {
+		t.Errorf("got %d hints, want one at %v", len(out), want)
 	}
 }
 
@@ -1431,6 +1636,7 @@ func scanPaths(
 	scanner *dbus.Conn,
 	frame *fakeAccessible,
 	readState bool,
+	place placement,
 ) map[string]func(*Client, map[string]struct{}) []*atspiNode {
 	t.Helper()
 
@@ -1449,7 +1655,7 @@ func scanPaths(
 				atspiWalkDepthCeiling,
 				&out,
 				&visited,
-				placement{},
+				place,
 				readState,
 			)
 
@@ -1457,7 +1663,7 @@ func scanPaths(
 		},
 		"collection": func(client *Client, roles map[string]struct{}) []*atspiNode {
 			out, ok := client.collectViaCollection(
-				t.Context(), scanner, frame.ref, roles, false, placement{}, readState)
+				t.Context(), scanner, frame.ref, roles, false, place, readState)
 			if !ok {
 				t.Fatal("the Collection path fell back to the walk")
 			}

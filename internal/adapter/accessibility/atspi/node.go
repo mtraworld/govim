@@ -37,6 +37,8 @@ type atspiNode struct {
 	identifier  string
 	focused     bool
 	rect        image.Rectangle
+	// pageScale is what rect was divided by, or 0. See page_scale.go.
+	pageScale float64
 }
 
 // clipToFrame cuts each node to the window frame, so a half-visible element is

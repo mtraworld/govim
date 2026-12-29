@@ -76,6 +76,17 @@ type windowFrame struct {
 	// moveToProcess moves the walk to the process that owns the focused window
 	// and returns its frame. Nil keeps this one.
 	moveToProcess func(pid int) windowFrame
+
+	// windowSize receives the compositor's size for the window. See sized.
+	windowSize *image.Point
+}
+
+// sized records the focused window's size. A source calls it once the window is
+// known to be frame's, even if it then has no origin to give.
+func (f windowFrame) sized(width, height int) {
+	if f.windowSize != nil {
+		*f.windowSize = image.Pt(width, height)
+	}
 }
 
 // inProcess returns the frame to check the focused window against, given the

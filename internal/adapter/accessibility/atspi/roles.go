@@ -112,7 +112,7 @@ var atspiRoleNames = []string{
 	"document spreadsheet",
 	"document presentation",
 	"document text",
-	"document web",
+	atspiRoleDocumentWeb,
 	"document email",
 	"comment",
 	"list box",
