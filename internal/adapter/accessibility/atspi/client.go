@@ -95,10 +95,11 @@ const (
 // atspiRoleFrame is the AT-SPI role of a top level window.
 const atspiRoleFrame = "frame"
 
-// Role names used in both the ordered list and the alias map.
+// Role names used in the ordered list and elsewhere.
 const (
 	atspiRolePushButton     = "push button"
 	atspiRolePushButtonMenu = "push button menu"
+	atspiRoleDocumentWeb    = "document web"
 )
 
 // accRef is an AT-SPI (bus name, object path) reference.
@@ -123,6 +124,10 @@ type Client struct {
 	logger         *zap.Logger
 	settingsSource ax.SettingsSource
 	windowOrigin   windowOriginSource
+
+	// x11 turns off the page correction in page_scale.go. X11 windows are
+	// measured in device pixels, as a page is.
+	x11 bool
 
 	// originFailure is the origin source's last failure, so a lasting failure
 	// warns once. Any scan goroutine may touch it.
@@ -174,11 +179,14 @@ func New(logger *zap.Logger, settingsSource ax.SettingsSource) *Client {
 		logger = zap.NewNop()
 	}
 
+	backend := platform.DetectLinuxBackend()
+
 	client := &Client{
 		Client:         native.New(logger, settingsSource),
 		logger:         logger.Named("accessibility.atspi"),
 		settingsSource: settingsSource,
-		windowOrigin:   newWindowOriginSource(platform.DetectLinuxBackend(), logger),
+		windowOrigin:   newWindowOriginSource(backend, logger),
+		x11:            backend == platform.BackendX11,
 	}
 	client.uiWatch = newUIWatcher(client.logger, client.dialA11yBus)
 
@@ -440,11 +448,24 @@ func (c *Client) Close() error {
 
 // placement is how a scan maps AT-SPI extents to screen pixels: the coord type
 // to read and the offset to add. frame is the window placed the same way, empty
-// when unknown.
+// when unknown. window is the compositor's size for it, zero when unknown.
+// pageScale is set by the walk inside a page reported too large, and is 0
+// elsewhere.
 type placement struct {
 	coordType uint32
 	offset    image.Point
 	frame     image.Rectangle
+	window    image.Point
+	pageScale float64
+}
+
+// toScreen maps extents an app reported to screen pixels.
+func (p placement) toScreen(rect image.Rectangle) image.Rectangle {
+	if p.pageScale > 0 {
+		rect = unscale(rect, p.pageScale)
+	}
+
+	return rect.Add(p.offset)
 }
 
 // placementFor returns how to place win's elements, and whether a compositor
@@ -473,6 +494,7 @@ func (c *Client) placementFor(
 		Height:       frameRect.Dy(),
 		FocusedAppID: win.focusedAppID,
 		FocusedTitle: win.focusedTitle,
+		windowSize:   &screen.window,
 	}
 	frame.moveToProcess = func(pid int) windowFrame {
 		if c.moveToProcess(ctx, conn, win, pid) {
@@ -511,6 +533,7 @@ func (c *Client) placementFor(
 			coordType: atspiCoordScreen,
 			offset:    offset,
 			frame:     frameRect.Add(offset),
+			window:    screen.window,
 		}, true
 	}
 
@@ -520,6 +543,7 @@ func (c *Client) placementFor(
 		coordType: atspiCoordWindow,
 		offset:    offset,
 		frame:     frameInWindow.Add(offset),
+		window:    screen.window,
 	}, true
 }
 
@@ -616,6 +640,12 @@ func (c *Client) collectViaCollection(
 		return nil, false
 	}
 
+	_, wantsPages := roleSet[atspiRoleDocumentWeb]
+	if !c.x11 && !wantsPages {
+		// unscalePages needs the pages.
+		ids = append(ids, atspiRoleNameToID[atspiRoleDocumentWeb])
+	}
+
 	rule := atspiMatchRule{
 		States:     collectionStates(anyState),
 		StateMatch: atspiMatchAll,
@@ -628,12 +658,7 @@ func (c *Client) collectViaCollection(
 		Invert:     false,
 	}
 
-	var matches []accRef
-
-	err := conn.Object(root.Name, root.Path).
-		CallWithContext(ctx, atspiCollectionIfc+".GetMatches", 0,
-			rule, atspiSortCanonical, int32(0), true).
-		Store(&matches)
+	matches, err := c.matches(ctx, conn, root, rule)
 	if err != nil {
 		c.logger.Debug("AT-SPI Collection.GetMatches unavailable; falling back to walk",
 			zap.Error(err))
@@ -694,9 +719,19 @@ func (c *Client) collectViaCollection(
 
 	out := make([]*atspiNode, 0, len(results))
 
+	var pages []accRef
+
 	for _, node := range results {
 		if node == nil {
 			continue
+		}
+
+		if node.role == atspiRoleDocumentWeb {
+			pages = append(pages, node.ref)
+
+			if !wantsPages {
+				continue
+			}
 		}
 
 		out = append(out, node)
@@ -710,7 +745,28 @@ func (c *Client) collectViaCollection(
 		return nil, false
 	}
 
+	if !c.x11 {
+		c.unscalePages(ctx, conn, pages, rule, out, place)
+	}
+
 	return out, true
+}
+
+// matches returns the descendants of root that match rule, parents first.
+func (c *Client) matches(
+	ctx context.Context,
+	conn *dbus.Conn,
+	root accRef,
+	rule atspiMatchRule,
+) ([]accRef, error) {
+	var refs []accRef
+
+	err := conn.Object(root.Name, root.Path).
+		CallWithContext(ctx, atspiCollectionIfc+".GetMatches", 0,
+			rule, atspiSortCanonical, int32(0), true).
+		Store(&refs)
+
+	return refs, err
 }
 
 // materializeMatch turns a GetMatches result into an atspiNode, or nil if the
@@ -726,6 +782,11 @@ func (c *Client) materializeMatch(
 	// A toolkit may return a role we did not ask for.
 	roleName := strings.ToLower(c.roleName(ctx, conn, ref))
 	if !candidateRole(roleName, roleSet) {
+		if roleName == atspiRoleDocumentWeb {
+			// Not a hint. The caller needs it to find the page.
+			return &atspiNode{ref: ref, role: roleName}
+		}
+
 		return nil
 	}
 
@@ -866,7 +927,8 @@ func (c *Client) readNode(
 		ref:         ref,
 		id:          string(ref.Path) + "@" + ref.Name,
 		role:        roleName,
-		rect:        rect.Add(place.offset),
+		rect:        place.toScreen(rect),
+		pageScale:   place.pageScale,
 		title:       c.propertyString(ctx, nameCall),
 		description: c.propertyString(ctx, descriptionCall),
 	}
@@ -1033,6 +1095,12 @@ func (c *Client) walk(
 	// and editable.
 	roleName, matched := c.showingRole(ctx, conn, ref, roles, anyState,
 		strings.ToLower(c.roleName(ctx, conn, ref)))
+
+	if !c.x11 && place.pageScale == 0 && roleName == atspiRoleDocumentWeb {
+		if scale, _ := c.pageScale(ctx, conn, ref, place); scale != 1 {
+			place.pageScale = scale
+		}
+	}
 
 	if matched {
 		node := c.readNode(ctx, conn, ref, roleName, place, readState)

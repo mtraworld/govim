@@ -70,6 +70,8 @@ func (s *kwinOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 	}
 
 	rect := window.Rect
+	frame.sized(rect.Dx(), rect.Dy())
+
 	if absInt(rect.Dx()-frame.Width) > windowOriginSizeTolerance ||
 		absInt(rect.Dy()-frame.Height) > windowOriginSizeTolerance {
 		s.logger.Debug("KWin origin rejected: cached size does not match AT-SPI frame",

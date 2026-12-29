@@ -32,6 +32,8 @@ func (u *umbrielOriginSource) originFor(frame windowFrame) (image.Point, bool, e
 		return image.Point{}, false, err
 	}
 
+	frame.sized(rect.Dx(), rect.Dy())
+
 	if absInt(rect.Dx()-frame.Width) > windowOriginSizeTolerance ||
 		absInt(rect.Dy()-frame.Height) > windowOriginSizeTolerance {
 		u.logger.Debug("Umbriel origin rejected: window size does not match AT-SPI frame",

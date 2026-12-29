@@ -43,6 +43,9 @@ func (h *hyprlandOriginSource) originFor(frame windowFrame) (image.Point, bool, 
 	}
 
 	frame = frame.inProcess(win.PID)
+	if len(win.Size) >= coordPairLen {
+		frame.sized(win.Size[0], win.Size[1])
+	}
 
 	origin, ok := hyprlandComputeOrigin(win, frame.Width, frame.Height, h.logger)
 

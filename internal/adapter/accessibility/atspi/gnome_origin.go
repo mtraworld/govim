@@ -76,6 +76,8 @@ func gnomeOrigin(
 	}
 
 	rect := window.Rect
+	frame.sized(rect.Dx(), rect.Dy())
+
 	if absInt(rect.Dx()-frame.Width) > windowOriginSizeTolerance ||
 		absInt(rect.Dy()-frame.Height) > windowOriginSizeTolerance {
 		logger.Debug("GNOME origin rejected: cached size does not match AT-SPI frame",

@@ -42,6 +42,7 @@ func (c *Client) visibleNodes(
 ) []*atspiNode {
 	keep := make([]bool, len(nodes))
 	sem := make(chan struct{}, collectionMaxWorkers)
+	scale := hitScale(nodes)
 
 	var waitGroup sync.WaitGroup
 
@@ -68,7 +69,9 @@ func (c *Client) visibleNodes(
 			}
 
 			bounds := node.rect.Sub(place.offset)
-			center := image.Pt(bounds.Min.X+bounds.Dx()/2, bounds.Min.Y+bounds.Dy()/2)
+			center := image.Pt(
+				int(float64(bounds.Min.X+bounds.Dx()/2)*scale),
+				int(float64(bounds.Min.Y+bounds.Dy()/2)*scale))
 
 			keep[slot] = c.hitReaches(ctx, conn, frame, node.ref, center, place.coordType)
 		}(index, node)
