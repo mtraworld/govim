@@ -99,11 +99,12 @@ Hints read window positions from the compositor.
   misaligned. Floating and fullscreen windows are fine. Releases after 26.04
   report tiled windows too
   ([niri#4711](https://github.com/niri-wm/niri/pull/4711)), and hints line up.
-- **River, Wayfire, labwc:** the compositor reports no positions, so Neru
+- **River, Wayfire, labwc, mango, Budgie:** Neru cannot read positions, so it
   places hints in native apps relative to the window, not the screen.
 
-On River, Wayfire and labwc, `--capture-scope window` falls back to the full
-screen. This applies to grid modes, `vision`, `contour` and `segment` alike.
+On River, Wayfire, labwc, mango and Budgie, `--capture-scope window` falls back
+to the full screen. This applies to grid modes, `vision`, `contour` and
+`segment` alike.
 Neru logs a warning each time. `neru query window` and `move_mouse --window`
 refuse. Grid modes with the default screen scope are not affected. See also
 [Known gaps](../reference/platform-support.md#known-gaps).
@@ -149,12 +150,6 @@ it.
 
 Mutter's experimental `xwayland-native-scaling` feature moves the overlay on
 scaled monitors. Turn it off. The daemon warns at startup when it sees this.
-
-### Budgie, Cinnamon and Pantheon
-
-Budgie identifies as GNOME, so Neru gives it this backend. That path is
-untested, and Budgie's shell cannot load the extension. For Cinnamon and
-Pantheon, see [Supported desktops](linux.md#supported-desktops).
 
 ## Global hotkeys on Wayland
 

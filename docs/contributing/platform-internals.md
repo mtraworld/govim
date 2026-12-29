@@ -14,7 +14,7 @@ in `linux/wayland-kde`.
 | Backend           | Detected when                                                                                  |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
 | `x11`             | `DISPLAY` set, no `WAYLAND_DISPLAY`                                                            |
-| `wayland-wlroots` | Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, a `:wlroots` tag, or unset `XDG_CURRENT_DESKTOP` |
+| `wayland-wlroots` | Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, mango, Budgie, a `:wlroots` tag, or unset `XDG_CURRENT_DESKTOP` |
 | `wayland-kde`     | `XDG_CURRENT_DESKTOP` contains `KDE`                                                           |
 | `wayland-cosmic`  | `XDG_CURRENT_DESKTOP` contains `COSMIC`                                                        |
 | `wayland-gnome`   | `XDG_CURRENT_DESKTOP` contains `GNOME`                                                         |
