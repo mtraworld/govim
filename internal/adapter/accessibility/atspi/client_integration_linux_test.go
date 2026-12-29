@@ -1045,6 +1045,99 @@ func TestClient_PlacementFor(t *testing.T) {
 	}
 }
 
+// shadowOrigin is an origin source that checks a window's size as the real ones
+// do.
+type shadowOrigin struct{ window image.Rectangle }
+
+func (shadowOrigin) start() {}
+
+func (s shadowOrigin) originFor(frame windowFrame) (image.Point, bool, error) {
+	frame = frame.sized(s.window.Dx(), s.window.Dy())
+	fits := absInt(s.window.Dx()-frame.Width) <= windowOriginSizeTolerance &&
+		absInt(s.window.Dy()-frame.Height) <= windowOriginSizeTolerance
+
+	return s.window.Min, fits, nil
+}
+
+// TestClient_PlacementForShadow tests a frame that includes the window's
+// shadow, as Chromium's does. A panel inside it is the window itself.
+func TestClient_PlacementForShadow(t *testing.T) {
+	address := startPrivateBus(t)
+
+	app := connectBus(t, address)
+	scanner := connectBus(t, address)
+
+	child := fixtureChild(app.Names()[0])
+
+	// layers nests a panel per rectangle in a frame of 900 by 700.
+	layers := func(name string, panels ...image.Rectangle) *fakeAccessible {
+		frame := child(name, "frame", atspiStateShowing)
+		frame.size = image.Pt(900, 700)
+
+		parent := frame
+		for index, bounds := range panels {
+			panel := child(fmt.Sprintf("%s/%d", name, index), "panel", atspiStateShowing)
+			panel.windowOrigin, panel.size = bounds.Min, bounds.Size()
+			parent.children = []*fakeAccessible{panel}
+			parent = panel
+		}
+
+		exportFixture(t, app, frame)
+
+		return frame
+	}
+
+	whole := image.Rect(0, 0, 900, 700)
+
+	tests := []struct {
+		name       string
+		frame      *fakeAccessible
+		window     image.Rectangle
+		wantKnown  bool
+		wantOffset image.Point
+	}{
+		{
+			"shadow within the size tolerance",
+			layers("small", whole, whole, image.Rect(12, 10, 888, 685)),
+			image.Rect(202, 79, 1078, 754), true, image.Pt(190, 69),
+		},
+		{
+			"shadow past the size tolerance",
+			layers("large", whole, whole, image.Rect(16, 10, 884, 668)),
+			image.Rect(166, 22, 1034, 680), true, image.Pt(150, 12),
+		},
+		{
+			"no shadow",
+			layers("none", whole),
+			image.Rect(166, 22, 1066, 722), true, image.Pt(166, 22),
+		},
+		{
+			"another window",
+			layers("other", whole, image.Rect(0, 40, 900, 700)),
+			image.Rect(166, 22, 1034, 680), false,
+			image.Point{},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := New(zap.NewNop(), nil)
+			client.windowOrigin = shadowOrigin{test.window}
+
+			place, known := client.placementFor(
+				t.Context(), scanner, &atspiWindow{ref: test.frame.ref})
+			if known != test.wantKnown || place.offset != test.wantOffset {
+				t.Fatalf("offset %v known %v, want %v %v",
+					place.offset, known, test.wantOffset, test.wantKnown)
+			}
+
+			if known && place.frame != test.window {
+				t.Errorf("frame at %v, want %v", place.frame, test.window)
+			}
+		})
+	}
+}
+
 // hasStates reports whether states has every bit set in want.
 func hasStates(states []uint32, want []int32) bool {
 	for word, bits := range want {

@@ -60,7 +60,7 @@ func (n *niriOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 
 	frame = frame.inProcess(win.PID)
 	if size := win.Layout.WindowSize; len(size) >= coordPairLen {
-		frame.sized(size[0], size[1])
+		frame = frame.sized(size[0], size[1])
 	}
 
 	tileX, tileY, ok := niriOriginTile(win, frame.Width, frame.Height, n.logger)

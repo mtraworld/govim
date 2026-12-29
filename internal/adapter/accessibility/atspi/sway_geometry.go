@@ -37,7 +37,9 @@ func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 
 	if focused := tree.FocusedNode(); focused != nil {
 		frame = frame.inProcess(focused.PID)
-		frame.sized(focused.Rect.Width, focused.Rect.Height)
+
+		content := swayContent(focused)
+		frame = frame.sized(content.Dx(), content.Dy())
 	}
 
 	origin, ok := swayComputeOrigin(&tree, frame.Width, frame.Height, s.logger)
@@ -57,25 +59,30 @@ func swayComputeOrigin(
 		return image.Point{}, false
 	}
 
-	// Prefer window_rect, which leaves out decorations. Use rect if it has no
-	// size.
-	contentW, contentH := focused.WindowRect.Width, focused.WindowRect.Height
-	originX := focused.Rect.X + focused.WindowRect.X
-	originY := focused.Rect.Y + focused.WindowRect.Y
+	content := swayContent(focused)
 
-	if contentW <= 0 || contentH <= 0 {
-		contentW, contentH = focused.Rect.Width, focused.Rect.Height
-		originX, originY = focused.Rect.X, focused.Rect.Y
-	}
-
-	if absInt(contentW-frameW) > windowOriginSizeTolerance ||
-		absInt(contentH-frameH) > windowOriginSizeTolerance {
+	if absInt(content.Dx()-frameW) > windowOriginSizeTolerance ||
+		absInt(content.Dy()-frameH) > windowOriginSizeTolerance {
 		logger.Debug("Sway origin rejected: window size does not match AT-SPI frame",
-			zap.Int("content_w", contentW), zap.Int("content_h", contentH),
+			zap.Int("content_w", content.Dx()), zap.Int("content_h", content.Dy()),
 			zap.Int("frame_w", frameW), zap.Int("frame_h", frameH))
 
 		return image.Point{}, false
 	}
 
-	return image.Pt(originX, originY), true
+	return content.Min, true
+}
+
+// swayContent returns where node's content is on screen. It prefers window_rect,
+// which leaves out decorations, and uses rect if that has no size.
+func swayContent(node *compositorcli.SwayNode) image.Rectangle {
+	origin := image.Pt(node.Rect.X, node.Rect.Y)
+	size := image.Pt(node.Rect.Width, node.Rect.Height)
+
+	if node.WindowRect.Width > 0 && node.WindowRect.Height > 0 {
+		origin = origin.Add(image.Pt(node.WindowRect.X, node.WindowRect.Y))
+		size = image.Pt(node.WindowRect.Width, node.WindowRect.Height)
+	}
+
+	return image.Rectangle{Min: origin, Max: origin.Add(size)}
 }

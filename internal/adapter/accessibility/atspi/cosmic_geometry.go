@@ -37,7 +37,7 @@ func (s *cosmicOriginSource) originFor(frame windowFrame) (image.Point, bool, er
 		return image.Point{}, false, nil
 	}
 
-	frame.sized(bounds.Dx(), bounds.Dy())
+	frame = frame.sized(bounds.Dx(), bounds.Dy())
 
 	return cosmicOrigin(bounds, frame, s.logger)
 }

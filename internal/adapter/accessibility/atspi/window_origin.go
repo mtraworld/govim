@@ -77,16 +77,19 @@ type windowFrame struct {
 	// and returns its frame. Nil keeps this one.
 	moveToProcess func(pid int) windowFrame
 
-	// windowSize receives the compositor's size for the window. See sized.
-	windowSize *image.Point
+	// fitToWindow takes the compositor's size for the window. See sized.
+	fitToWindow func(size image.Point) windowFrame
 }
 
-// sized records the focused window's size. A source calls it once the window is
-// known to be frame's, even if it then has no origin to give.
-func (f windowFrame) sized(width, height int) {
-	if f.windowSize != nil {
-		*f.windowSize = image.Pt(width, height)
+// sized returns the frame to check the focused window against, given the
+// window's size. A shadow the app drew is left out of it. A source calls this
+// once the window is known to be frame's, even if it then has no origin to give.
+func (f windowFrame) sized(width, height int) windowFrame {
+	if f.fitToWindow == nil {
+		return f
 	}
+
+	return f.fitToWindow(image.Pt(width, height))
 }
 
 // inProcess returns the frame to check the focused window against, given the
