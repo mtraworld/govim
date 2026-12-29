@@ -225,7 +225,7 @@ Desktops share mechanisms, so split code by mechanism:
   DE-named files. When several subsystems need the same fact, use a DE-named
   package (`platform/kwin`, `platform/gnomeshell`). A mechanism shared across
   compositors gets a package named for it, such as `platform/compositorcli` for
-  niri, Sway, Hyprland and Umbriel.
+  niri, Sway, scroll, Hyprland and Umbriel.
 
 **To add a compositor**: add a `LinuxBackend` value and detection in
 `backend_linux.go`, then route it in the factory and the dispatch seams. Add a

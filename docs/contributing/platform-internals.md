@@ -430,14 +430,15 @@ report the same numbers in both, measured on niri.
 | KDE / KWin | KWin script reporting focused-window geometry over D-Bus     | Reports on activation and on the focused window moving, resizing or going away. Neru reinstalls the script when KWin restarts. A drag reports its final rectangle. |
 | niri       | `niri msg -j focused-window` / `focused-output`              | The origin is the tile position plus `window_offset_in_tile`, the border. On niri 26.04 and earlier, **tiled** windows expose no on-screen position ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints are misaligned there. Releases after 26.04 report them ([niri#4711](https://github.com/niri-wm/niri/pull/4711)). niri names no focused window while Neru's overlay has the keyboard, so Neru then uses the focused workspace's `active_window_id`. |
 | Sway       | `swaymsg -t get_tree`                                        | Sway marks no node focused while Neru's overlay has the keyboard, so Neru then follows the `focus` lists to the last focused window. |
+| scroll     | `scrollmsg -t get_tree`                                      | A Sway fork with the same tree, so the Sway limit applies.                                                                |
 | Hyprland   | `hyprctl -j activewindow`                                    | none                                                                                                                       |
 | Umbriel    | `umbriel focused-window --json`                              | Exits 1 when nothing has focus, so Neru then asks `umbriel windows --json` to tell that from a failure. |
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
 | COSMIC     | `zcosmic_toplevel_info_v1` geometry                          | none                                                                                                                      |
 | Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so hints stay window-relative. |
 
-Two copies of an app can have windows with the same title. niri, Sway, Hyprland
-and X11 (`_NET_WM_PID`) also give the focused window's PID. Neru compares it
+Two copies of an app can have windows with the same title. niri, Sway, scroll,
+Hyprland and X11 (`_NET_WM_PID`) also give the focused window's PID. Neru compares it
 with the PID behind the AT-SPI bus name and moves to the other copy when they
 differ. If it can't tell which window of that copy has focus, no hints appear.
 For a Flatpak app the bus has the PID of a proxy, so Neru keeps the window it

@@ -10,9 +10,9 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 )
 
-// swayOriginSource reads the origin from `swaymsg -t get_tree`. The focused
-// node's content origin is rect plus window_rect, which leaves out server side
-// decorations like AT-SPI does.
+// swayOriginSource reads the origin from the tree of Sway or scroll. The
+// focused node's content origin is rect plus window_rect, which leaves out
+// server side decorations like AT-SPI does.
 type swayOriginSource struct {
 	logger *zap.Logger
 }
@@ -28,9 +28,7 @@ func newSwayOriginSource(logger *zap.Logger) *swayOriginSource {
 func (s *swayOriginSource) start() {}
 
 func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, error) {
-	var tree compositorcli.SwayNode
-
-	err := compositorcli.Query(&tree, "swaymsg", "-t", "get_tree")
+	tree, err := compositorcli.SwayTree()
 	if err != nil {
 		return image.Point{}, false, err
 	}
@@ -42,7 +40,7 @@ func (s *swayOriginSource) originFor(frame windowFrame) (image.Point, bool, erro
 		frame = frame.sized(content.Dx(), content.Dy())
 	}
 
-	origin, ok := swayComputeOrigin(&tree, frame.Width, frame.Height, s.logger)
+	origin, ok := swayComputeOrigin(tree, frame.Width, frame.Height, s.logger)
 
 	return origin, ok, nil
 }

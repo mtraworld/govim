@@ -11,6 +11,7 @@ import (
 var compositorSocketEnv = []string{
 	"HYPRLAND_INSTANCE_SIGNATURE",
 	"NIRI_SOCKET",
+	"SCROLLSOCK",
 	"SWAYSOCK",
 	"UMBRIEL_SOCKET",
 }
@@ -27,6 +28,8 @@ var compositorSocketReaders = map[string]string{
 	"internal/adapter/accessibility/atspi/window_origin.go": "picks the " +
 		"compositor CLI to query for the focused window's origin, reached only " +
 		"from newWindowOriginSource's BackendWaylandWlroots arm",
+	"internal/adapter/platform/compositorcli/sway.go": "picks swaymsg or " +
+		"scrollmsg, reached only after one of the two readers above chose Sway",
 	"internal/adapter/platform/linux/system_cursor_ipc.go": "picks the " +
 		"compositor CLI to query for the physical cursor position, reached only " +
 		"from SystemAdapter.SyncCursorPosition behind waylandUsesWlrClientStack; " +
