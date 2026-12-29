@@ -375,6 +375,8 @@ const (
 	NameSearchHints Name = "search_hints"
 	// NameRefreshHints rescans hints mode with the flags the session holds.
 	NameRefreshHints Name = "refresh_hints"
+	// NameRaiseHints draws covered labels on top in hints mode.
+	NameRaiseHints Name = "raise_hints"
 	// NameSessionAction runs the open hints session's --action at the cursor.
 	NameSessionAction Name = "session_action"
 	// NameCopyText copies the text of the selected hint to the clipboard.
@@ -486,7 +488,7 @@ func IsKnownName(name Name) bool {
 		NameWaitForModeExit, NameSaveCursorPos, NameRestoreCursorPos,
 		NameScrollUp, NameScrollDown, NameScrollLeft, NameScrollRight,
 		NameGoTop, NameGoBottom, NamePageUp, NamePageDown,
-		NameMoveMonitor, NameFeed, NameSleep, NameCycleHint, NameSearchHints, NameRefreshHints, NameSessionAction, NameCopyText, NameSnap,
+		NameMoveMonitor, NameFeed, NameSleep, NameCycleHint, NameSearchHints, NameRefreshHints, NameRaiseHints, NameSessionAction, NameCopyText, NameSnap,
 		NameHideCursor, NameShowCursor:
 		return true
 	default:
@@ -538,7 +540,7 @@ func IsScrollSubAction(name string) bool {
 		NameMoveMouse, NameMoveMouseRelative, NameScroll,
 		NameReset, NameBackspace, NameMoveCell, NameBisect,
 		NameWaitForModeExit, NameSaveCursorPos, NameRestoreCursorPos,
-		NameMoveMonitor, NameFeed, NameSleep, NameCycleHint, NameSearchHints, NameRefreshHints, NameSessionAction, NameCopyText, NameSnap,
+		NameMoveMonitor, NameFeed, NameSleep, NameCycleHint, NameSearchHints, NameRefreshHints, NameRaiseHints, NameSessionAction, NameCopyText, NameSnap,
 		NameHideCursor, NameShowCursor:
 		return false
 	default:
@@ -612,6 +614,7 @@ func (n Name) ToType() (Type, error) {
 		NameCycleHint,
 		NameSearchHints,
 		NameRefreshHints,
+		NameRaiseHints,
 		NameSessionAction,
 		NameCopyText,
 		NameSnap,

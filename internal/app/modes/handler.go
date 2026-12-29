@@ -110,6 +110,10 @@ type handlerState struct {
 	// (`hints.go`, `monitor.go`, `handler_refresh.go`).
 	hintsFrameOnScreen bool
 
+	// raisedHints is which raise_hints run last raised a label. A higher one
+	// draws on top. Cleared by the first draw of a new set of hints.
+	raisedHints map[string]int
+	raiseCount  int
 	// hintsPointer is the virtual pointer the last hints frame had.
 	hintsPointer ports.GridPointer
 	// vim is the open vim session, or nil.

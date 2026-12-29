@@ -287,6 +287,25 @@ func (m *simOverlayPort) DrawHintSearch(search ports.HintSearch) error {
 
 func (m *simOverlayPort) HideHintSearch() {}
 
+// CoveredHints reports what the overlay would for labels 20 px square.
+func (m *simOverlayPort) CoveredHints(frame ports.HintsFrame) []int {
+	badges := make([]image.Rectangle, len(frame.Hints))
+	for index, label := range frame.Hints {
+		badges[index] = image.Rectangle{Max: image.Pt(20, 20)}.Add(label.Position())
+	}
+
+	var covered []int
+
+	for index, bounds := range badges {
+		if slices.ContainsFunc(badges[index+1:], bounds.Overlaps) &&
+			!slices.ContainsFunc(covered, func(i int) bool { return bounds.Overlaps(badges[i]) }) {
+			covered = append(covered, index)
+		}
+	}
+
+	return covered
+}
+
 // VimStatusBar reports a bar vimStatusHeight tall at the bottom of region,
 // or none.
 func (m *simOverlayPort) VimStatusBar(region image.Rectangle) image.Rectangle {

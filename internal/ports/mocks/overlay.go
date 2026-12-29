@@ -403,6 +403,9 @@ func (m *MockOverlayPort) HideHintSearch() {
 	}
 }
 
+// CoveredHints implements ports.OverlayPort. It reports none.
+func (m *MockOverlayPort) CoveredHints(ports.HintsFrame) []int { return nil }
+
 // VimStatusBar implements ports.OverlayPort. It reports no bar.
 func (m *MockOverlayPort) VimStatusBar(image.Rectangle) image.Rectangle {
 	return image.Rectangle{}

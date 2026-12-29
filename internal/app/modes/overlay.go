@@ -26,6 +26,9 @@ type overlaySurface interface {
 	DrawHintSearch(search ports.HintSearch) error
 	HideHintSearch()
 
+	// CoveredHints returns the labels a later label covers. It draws nothing.
+	CoveredHints(frame ports.HintsFrame) []int
+
 	// VimStatusBar returns the status bar's strip of region. Vim skips it
 	// when reading.
 	VimStatusBar(region image.Rectangle) image.Rectangle

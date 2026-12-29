@@ -2,9 +2,12 @@ package modes
 
 import (
 	"image"
+	"slices"
 
 	"go.uber.org/zap"
 
+	"github.com/y3owk1n/neru/v2/internal/derrors"
+	"github.com/y3owk1n/neru/v2/internal/domain"
 	domainHint "github.com/y3owk1n/neru/v2/internal/domain/hint"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
@@ -16,6 +19,10 @@ import (
 func (h *handlerState) drawHints(filteredHints []*domainHint.Interface) {
 	if h.overlayPort == nil {
 		return
+	}
+
+	if !h.hintsFrameOnScreen {
+		h.raisedHints = nil
 	}
 
 	frame := h.hintsFrame(filteredHints)
@@ -32,9 +39,17 @@ func (h *handlerState) drawHints(filteredHints []*domainHint.Interface) {
 	h.hintsFrameOnScreen = true
 }
 
-// hintsFrame is the frame for hints, with the pointer drawn in the same pass.
+// hintsFrame is the frame for hints, raised ones on top, with the pointer drawn
+// in the same pass.
 func (h *handlerState) hintsFrame(hints []*domainHint.Interface) ports.HintsFrame {
 	h.hintsPointer = h.sessionPointer(h.hintsSession())
+
+	if len(h.raisedHints) > 0 {
+		hints = slices.Clone(hints)
+		slices.SortStableFunc(hints, func(a, b *domainHint.Interface) int {
+			return h.raisedHints[a.Label()] - h.raisedHints[b.Label()]
+		})
+	}
 
 	return ports.HintsFrame{Screen: h.screenBounds, Hints: hints, Pointer: h.hintsPointer}
 }
@@ -47,6 +62,48 @@ func (h *handlerState) refreshHintsVirtualPointer() {
 		return
 	}
 
+	h.redrawHints("move the hints pointer")
+}
+
+// raiseHints draws covered labels on top. Where several overlap, the one
+// raised longest ago comes first. Caller must hold h.mu.
+func (h *handlerState) raiseHints() error {
+	if h.appState.CurrentMode() != domain.ModeHints {
+		return derrors.New(derrors.CodeInvalidInput, "raise_hints requires hints mode")
+	}
+
+	if h.hints == nil || h.hints.Context == nil || h.hints.Context.Manager() == nil {
+		return derrors.New(derrors.CodeActionFailed, "hints component not available")
+	}
+
+	if !h.hintsFrameOnScreen {
+		return nil
+	}
+
+	frame := h.hintsFrame(h.hints.Context.Manager().FilteredHints())
+
+	covered := h.overlayPort.CoveredHints(frame)
+	if len(covered) == 0 {
+		return nil
+	}
+
+	if h.raisedHints == nil {
+		h.raisedHints = make(map[string]int)
+	}
+
+	h.raiseCount++
+	for _, index := range covered {
+		h.raisedHints[frame.Hints[index].Label()] = h.raiseCount
+	}
+
+	h.redrawHints("raise covered hints")
+
+	return nil
+}
+
+// redrawHints redraws the visible labels with the typed prefix, and the search
+// input over them.
+func (h *handlerState) redrawHints(operation string) {
 	manager := h.hints.Context.Manager()
 	if manager == nil {
 		return
@@ -64,7 +121,7 @@ func (h *handlerState) refreshHintsVirtualPointer() {
 		}
 	}
 
-	h.redrawFrame(h.hintsFrame(drawn), "move the hints pointer")
+	h.redrawFrame(h.hintsFrame(drawn), operation)
 
 	if h.hints.Context.SearchActive() {
 		h.drawHintSearchInput()

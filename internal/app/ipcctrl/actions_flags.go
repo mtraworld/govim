@@ -69,6 +69,7 @@ var actionFlagSupport = map[string][]string{
 	string(action.NameBackspace):     {},
 	string(action.NameSearchHints):   {flagConfirmOnLabel},
 	string(action.NameRefreshHints):  {},
+	string(action.NameRaiseHints):    {},
 	string(action.NameSessionAction): {},
 	string(action.NameCopyText):      {},
 	string(action.NameSnap): {

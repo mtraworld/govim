@@ -155,6 +155,7 @@ func TestCommandInitialization(t *testing.T) {
 		"bisect":              false,
 		"cycle_hint":          false,
 		"refresh_hints":       false,
+		"raise_hints":         false,
 		"session_action":      false,
 		"copy_text":           false,
 		"snap":                false,

@@ -198,6 +198,22 @@ func (c *Controller) handleRefreshHintsAction() ipc.Response {
 	return succeed("refresh_hints performed")
 }
 
+// handleRaiseHintsAction draws covered labels on top in hints mode.
+func (c *Controller) handleRaiseHintsAction() ipc.Response {
+	if c.Modes == nil {
+		return failAction(msgModesHandlerNotAvailable)
+	}
+
+	err := c.Modes.RaiseHints()
+	if err != nil {
+		c.Logger.Debug("Failed to raise hints", zap.Error(err))
+
+		return failAction("failed to raise hints: " + err.Error())
+	}
+
+	return succeed("raise_hints performed")
+}
+
 // handleSessionAction runs the open hints session's --action at the cursor. In
 // a copy_text session it copies the hint's text like copy_text.
 func (c *Controller) handleSessionAction(ctx context.Context) ipc.Response {

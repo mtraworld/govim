@@ -41,8 +41,8 @@ const (
 	HintBelow
 )
 
-// ResolveHintOffset maps a configured placement onto the offset the Linux and
-// Windows overlays draw through PlaceHint. Every value in
+// ResolveHintOffset maps a configured placement onto the offset PlaceHint
+// takes, for the Linux and Windows draws and CoveredHints. Every value in
 // config.HintPlacements() needs a branch here. Anything else returns
 // CodeNotSupported, like macOS (hintPlacementValue), so a new placement can't
 // silently draw somewhere wrong.

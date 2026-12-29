@@ -128,6 +128,15 @@ func (h *Handler) RefreshHints() error {
 	return nil
 }
 
+// RaiseHints draws the labels that other labels cover on top. If none is
+// covered it does nothing.
+func (h *Handler) RaiseHints() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.raiseHints()
+}
+
 // SessionAction runs the hints session's --action (with --modifier and sticky
 // modifiers) at the selection, or the cursor without one, and leaves the mode
 // open, for select_with. No --action means nothing runs. A copy_text session

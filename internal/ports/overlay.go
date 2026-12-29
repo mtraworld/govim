@@ -396,6 +396,10 @@ type OverlayPort interface {
 	// matters, and it runs from teardown.
 	HideHintSearch()
 
+	// CoveredHints returns the indexes in frame.Hints of labels that a later
+	// label covers. None of them overlap each other.
+	CoveredHints(frame HintsFrame) []int
+
 	// VimStatusBar returns the strip vim's status bar takes up at the bottom of
 	// region, in region's coordinates, so vim reads only text above it and a
 	// capture needn't hide the bar.
