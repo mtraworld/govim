@@ -1363,11 +1363,11 @@ type simAccessibility struct {
 	notifications []string
 }
 
-func (a *simAccessibility) notify(title string) {
+func (a *simAccessibility) notify(notification string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.notifications = append(a.notifications, title)
+	a.notifications = append(a.notifications, notification)
 }
 
 func (a *simAccessibility) notified() []string {
@@ -1662,8 +1662,8 @@ func buildSimHarness(
 
 			return nil
 		},
-		ShowNotificationFunc: func(_ context.Context, title, _ string) error {
-			accessibility.notify(title)
+		ShowNotificationFunc: func(_ context.Context, title, message string) error {
+			accessibility.notify(title + ": " + message)
 
 			return nil
 		},
