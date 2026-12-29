@@ -1560,7 +1560,10 @@ func TestClient_ScanManyPages(t *testing.T) {
 
 	exportFixture(t, app, frame)
 
-	out, ok := New(zap.NewNop(), nil).collectViaCollection(t.Context(), scanner, frame.ref,
+	client := New(zap.NewNop(), nil)
+	client.x11 = false
+
+	out, ok := client.collectViaCollection(t.Context(), scanner, frame.ref,
 		rolesSet(resolveLinuxRoles(t, "button")), false, placement{}, false)
 	if !ok || len(out) != 1 {
 		t.Errorf("got %d hints and ok %v, want the button", len(out), ok)
@@ -1592,7 +1595,10 @@ func TestClient_ScanPageQueryFails(t *testing.T) {
 
 	exportFixture(t, app, frame)
 
-	out, _, _ := New(zap.NewNop(), nil).scan(t.Context(), scanner, frame.ref,
+	client := New(zap.NewNop(), nil)
+	client.x11 = false
+
+	out, _, _ := client.scan(t.Context(), scanner, frame.ref,
 		rolesSet(resolveLinuxRoles(t, "button")), false, 0, placement{}, false)
 
 	want := image.Rect(10, 10, 30, 30)
