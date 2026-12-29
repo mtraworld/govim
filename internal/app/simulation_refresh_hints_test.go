@@ -165,3 +165,20 @@ func TestSimulation_HintsNothingToLabel(t *testing.T) {
 		})
 	}
 }
+
+// TestSimulation_HintsOtherDisplayNotice is the regression test for #1684. A
+// hotkey press shows no error, so the user needs the notification.
+func TestSimulation_HintsOtherDisplayNotice(t *testing.T) {
+	sim := newSimHarnessWithDisplays(t, refreshHintsConfig("hints"), []*element.Element{
+		simElement(t, "save", image.Rect(2000, 100, 2120, 140), "Save"),
+	}, []simDisplay{
+		{name: mainDisplayName, bounds: simScreen},
+		{name: secondDisplayName, bounds: image.Rect(1920, 0, 3840, 1080)},
+	})
+
+	sim.pressHotkey(hintsHotkey)
+	sim.waitFor("a notification that the hints are on another display", func() bool {
+		return slices.Contains(sim.accessibility.notified(), "neru hints")
+	})
+	sim.waitMode(domain.ModeIdle)
+}

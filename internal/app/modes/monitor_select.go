@@ -249,23 +249,24 @@ func (h *handlerState) discoverMonitorsForSelection() ([]monitorSelectTarget, er
 
 func (h *handlerState) reportMonitorSelectNotSupported() {
 	h.logger.Warn("Monitor select is not supported on this platform")
+	h.notifyUser("neru monitor_select", "Not supported on this platform")
+}
 
+// notifyUser shows a notification from a goroutine. It is a blocking session
+// bus call on Linux, so it stays off h.mu.
+func (h *handlerState) notifyUser(title, message string) {
 	if h.system == nil {
 		return
 	}
 
-	// A notification is a blocking session bus call on Linux, so keep it off
-	// h.mu. The goroutine uses only these copies.
+	// The goroutine uses only these copies.
 	system, logger, ctx := h.system, h.logger, h.ctx
 
 	go func() {
-		err := system.ShowNotification(
-			ctx,
-			"neru monitor_select",
-			"Not supported on this platform",
-		)
+		err := system.ShowNotification(ctx, title, message)
 		if err != nil {
-			logger.Warn("Could not notify that monitor_select is unsupported", zap.Error(err))
+			logger.Warn("Could not show notification",
+				zap.String("notification", title), zap.Error(err))
 		}
 	}()
 }
