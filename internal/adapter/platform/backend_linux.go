@@ -200,6 +200,7 @@ func detectLinuxBackendFromEnv(
 			strings.Contains(desktop, "LABWC"),
 			strings.Contains(desktop, "UMBRIEL"),
 			strings.Contains(desktop, "MANGO"),
+			strings.Contains(desktop, "SCROLL"),
 			// Compositors tag themselves "<name>:wlroots" for
 			// xdg-desktop-portal-wlr (labwc sets "labwc:wlroots").
 			strings.Contains(desktop, "WLROOTS"):

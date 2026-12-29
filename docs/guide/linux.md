@@ -14,8 +14,8 @@ as in `linux/wayland-kde`. A Wayland session takes `wayland-wlroots` when
 
 | Desktop                                                                            | Backend           | Status                                                     |
 | ---------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
-| Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, mango, Budgie 10.10 or later | `wayland-wlroots` | Supported                                                  |
-| Other wlroots compositors (dwl, cage, SwayFX, scroll, ...)                         | `wayland-wlroots` | [If it has the protocols](linux-desktops.md#wlroots-compositors) |
+| Sway, Hyprland, niri, Umbriel, River, Wayfire, labwc, mango, scroll, Budgie 10.10 or later | `wayland-wlroots` | Supported                                                  |
+| Other wlroots compositors (dwl, cage, SwayFX, ...)                                 | `wayland-wlroots` | [If it has the protocols](linux-desktops.md#wlroots-compositors) |
 | KDE Plasma (Wayland)                                                               | `wayland-kde`     | [Supported](linux-desktops.md#kde-plasma-wayland)          |
 | COSMIC (Wayland)                                                                   | `wayland-cosmic`  | [Supported](linux-desktops.md#cosmic-wayland)              |
 | GNOME (Wayland)                                                                    | `wayland-gnome`   | [Supported with Xwayland and an extension](linux-desktops.md#gnome-wayland) |

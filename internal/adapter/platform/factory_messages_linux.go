@@ -18,7 +18,7 @@ func unsupportedLinuxBackendError(backend LinuxBackend) error {
 	case BackendWaylandOther:
 		return derrors.Newf(
 			derrors.CodeNotSupported,
-			"neru does not recognize this Wayland compositor (XDG_CURRENT_DESKTOP=%q). Supported Wayland compositors are wlroots-based ones such as Sway, Hyprland, niri, River, Wayfire, labwc, mango and Umbriel (or any that tags XDG_CURRENT_DESKTOP with :wlroots), plus Budgie, KDE Plasma, COSMIC, and GNOME through Xwayland. See docs/guide/linux.md.",
+			"neru does not recognize this Wayland compositor (XDG_CURRENT_DESKTOP=%q). Supported Wayland compositors are wlroots-based ones such as Sway, Hyprland, niri, River, Wayfire, labwc, mango, scroll and Umbriel (or any that tags XDG_CURRENT_DESKTOP with :wlroots), plus Budgie, KDE Plasma, COSMIC, and GNOME through Xwayland. See docs/guide/linux.md.",
 			os.Getenv("XDG_CURRENT_DESKTOP"),
 		)
 	case BackendUnknown:
