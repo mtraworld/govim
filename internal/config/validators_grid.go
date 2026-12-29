@@ -378,14 +378,6 @@ func validateRegionGridUI(section string, appearance RecursiveGridUI) error {
 		)
 	}
 
-	if appearance.SecondaryLineWidth < 0 {
-		return derrors.Newf(
-			derrors.CodeInvalidConfig,
-			"%s.ui.secondary_line_width must be non-negative",
-			section,
-		)
-	}
-
 	if appearance.FontSize < 1 || appearance.FontSize > maxFontSize {
 		return derrors.Newf(
 			derrors.CodeInvalidConfig,

@@ -1239,7 +1239,16 @@ func (o *sharedOverlay) drawFrame(
 			continue
 		}
 
-		o.drawRect(cell, style.HighlightColorARGB(), style.LineColorARGB(), style.LineWidthF())
+		fill := style.HighlightColorARGB()
+
+		if bounds, color, ok := style.SecondaryLine(cell, o.srf.surfaceScale()); ok {
+			o.drawRect(cell, fill, 0, 0)
+			o.drawRect(bounds, 0, color, style.LineWidthF())
+
+			fill = 0
+		}
+
+		o.drawRect(cell, fill, style.LineColorARGB(), style.LineWidthF())
 
 		if idx < len(keyRunes) {
 			label := style.LabelChar()

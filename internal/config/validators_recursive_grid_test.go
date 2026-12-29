@@ -127,6 +127,13 @@ func TestConfig_ValidateRecursiveGridUIKey(t *testing.T) {
 			func(cfg *config.Config) { cfg.RecursiveGrid.UI.SubKeyPreviewLabelChar = "ab" },
 			"recursive_grid.ui.sub_key_preview_label_char",
 		},
+		{
+			"secondary line color",
+			func(cfg *config.Config) {
+				cfg.RecursiveGrid.UI.SecondaryLineColor = config.Color{Light: "nope"}
+			},
+			"recursive_grid.ui.secondary_line_color",
+		},
 	}
 
 	for _, testCase := range tests {
@@ -140,37 +147,4 @@ func TestConfig_ValidateRecursiveGridUIKey(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestConfigValidateRecursiveGrid_SecondaryLine(t *testing.T) {
-	t.Run("valid custom secondary line", func(t *testing.T) {
-		cfg := config.DefaultConfig()
-		cfg.RecursiveGrid.Enabled = true
-		cfg.RecursiveGrid.UI.SecondaryLineColor = config.Color{Light: "#000000", Dark: "#ffffff"}
-		cfg.RecursiveGrid.UI.SecondaryLineWidth = 2
-
-		if err := cfg.ValidateRecursiveGrid(); err != nil {
-			t.Fatalf("ValidateRecursiveGrid() unexpected error: %v", err)
-		}
-	})
-
-	t.Run("negative secondary line width rejected", func(t *testing.T) {
-		cfg := config.DefaultConfig()
-		cfg.RecursiveGrid.Enabled = true
-		cfg.RecursiveGrid.UI.SecondaryLineWidth = -1
-
-		if err := cfg.ValidateRecursiveGrid(); err == nil {
-			t.Fatal("ValidateRecursiveGrid() expected error for negative secondary line width")
-		}
-	})
-
-	t.Run("invalid secondary line color format rejected", func(t *testing.T) {
-		cfg := config.DefaultConfig()
-		cfg.RecursiveGrid.Enabled = true
-		cfg.RecursiveGrid.UI.SecondaryLineColor = config.Color{Light: "invalid-color"}
-
-		if err := cfg.ValidateRecursiveGrid(); err == nil {
-			t.Fatal("ValidateRecursiveGrid() expected error for invalid secondary line color")
-		}
-	})
 }

@@ -210,6 +210,7 @@ typedef NS_ENUM(NSInteger, NeruItemKind) {
 /// One grid cell. The layer paints the background, border and labels are
 /// sublayers.
 @interface NeruCellLayer : CALayer
+@property(nonatomic, strong) CALayer *secondaryBorder;  ///< Under border, nil until a second color is set
 @property(nonatomic, strong) CALayer *border;
 @property(nonatomic, strong) NeruLabelLayer *label;
 @property(nonatomic, strong) NeruLabelLayer *fadeLabel;  ///< Outgoing label while a transition cross-fades
@@ -277,6 +278,7 @@ typedef NS_ENUM(NSInteger, NeruItemKind) {
 @property(nonatomic, strong) NSColor *gridBackgroundColor;             ///< Grid background color
 @property(nonatomic, strong) NSColor *gridLabelBackgroundColor;        ///< Grid label badge background color
 @property(nonatomic, strong) NSColor *gridBorderColor;                 ///< Grid border color
+@property(nonatomic, strong) NSColor *gridSecondaryBorderColor;        ///< Second border color, nil for none
 @property(nonatomic, assign) CGFloat gridBorderWidth;                  ///< Grid border width
 @property(nonatomic, assign) BOOL gridDrawLabelBackground;             ///< Draw label badge background
 @property(nonatomic, assign) CGFloat gridLabelBackgroundPaddingX;      ///< Grid label badge horizontal padding
@@ -2030,6 +2032,7 @@ static NeruTextLayout *NeruLayoutFromGlyphStarts(NSString *text, const CGFloat *
 		NeruOrNull(self.gridMatchedBackgroundColor),
 		NeruOrNull(self.gridMatchedBorderColor),
 		NeruOrNull(self.gridBorderColor),
+		NeruOrNull(self.gridSecondaryBorderColor),
 		@(self.gridBorderWidth),
 		@(self.gridDrawLabelBackground),
 		@(self.gridLabelBackgroundPaddingX),
@@ -2160,8 +2163,17 @@ static NeruTextLayout *NeruLayoutFromGlyphStarts(NSString *text, const CGFloat *
 		cell.hidden = NO;
 		cell.frame = cellRect;
 		cell.backgroundColor = isMatched ? matchedFill : plainFill;
+		borderRect = NSOffsetRect(borderRect, -cellRect.origin.x, -cellRect.origin.y);
+		if (self.gridSecondaryBorderColor && !cell.secondaryBorder) {
+			cell.secondaryBorder = [self makePlainLayer];
+			[cell insertSublayer:cell.secondaryBorder below:cell.border];
+		}
+		// The border moved right and down by its width, as Style.SecondaryLine does.
 		NeruPlaceStrokeLayer(
-		    cell.border, NSOffsetRect(borderRect, -cellRect.origin.x, -cellRect.origin.y), self.gridBorderWidth, 0.0,
+		    cell.secondaryBorder, NSOffsetRect(borderRect, self.gridBorderWidth, -self.gridBorderWidth),
+		    self.gridBorderWidth, 0.0, self.gridSecondaryBorderColor);
+		NeruPlaceStrokeLayer(
+		    cell.border, borderRect, self.gridBorderWidth, 0.0,
 		    (isMatched && self.gridMatchedBorderColor ? self.gridMatchedBorderColor : self.gridBorderColor));
 
 		// No label, no preview, except mid-transition.
@@ -3200,6 +3212,7 @@ void NeruDrawGridCells(OverlayWindow window, GridCell *cells, int count, GridCel
 		NSString *matchedBgHex = style.matchedBackgroundColor ? @(style.matchedBackgroundColor) : nil;
 		NSString *matchedBorderHex = style.matchedBorderColor ? @(style.matchedBorderColor) : nil;
 		NSString *borderHex = style.borderColor ? @(style.borderColor) : nil;
+		NSString *secondaryBorderHex = style.secondaryBorderColor ? @(style.secondaryBorderColor) : nil;
 		int borderWidth = style.borderWidth;
 		BOOL drawLabelBackground = style.drawLabelBackground ? YES : NO;
 		CGFloat labelBackgroundPaddingX = style.labelBackgroundPaddingX;
@@ -3267,6 +3280,9 @@ void NeruDrawGridCells(OverlayWindow window, GridCell *cells, int count, GridCel
 				    [controller.overlayView colorFromHex:matchedBorderHex defaultColor:[NSColor blueColor]];
 				controller.overlayView.gridBorderColor = [controller.overlayView colorFromHex:borderHex
 				                                                                 defaultColor:[NSColor grayColor]];
+
+				controller.overlayView.gridSecondaryBorderColor =
+				    [controller.overlayView colorFromHex:secondaryBorderHex defaultColor:nil];
 
 				controller.overlayView.gridBorderWidth = borderWidth > 0 ? borderWidth : 1.0;
 				controller.overlayView.gridDrawLabelBackground = drawLabelBackground;
@@ -3343,6 +3359,7 @@ void NeruAnimateRecursiveGridTransition(
 		NSString *matchedBgHex = style.matchedBackgroundColor ? @(style.matchedBackgroundColor) : nil;
 		NSString *matchedBorderHex = style.matchedBorderColor ? @(style.matchedBorderColor) : nil;
 		NSString *borderHex = style.borderColor ? @(style.borderColor) : nil;
+		NSString *secondaryBorderHex = style.secondaryBorderColor ? @(style.secondaryBorderColor) : nil;
 		int borderWidth = style.borderWidth;
 		BOOL drawLabelBackground = style.drawLabelBackground ? YES : NO;
 		CGFloat labelBackgroundPaddingX = style.labelBackgroundPaddingX;
@@ -3414,6 +3431,9 @@ void NeruAnimateRecursiveGridTransition(
 				    [controller.overlayView colorFromHex:matchedBorderHex defaultColor:[NSColor blueColor]];
 				controller.overlayView.gridBorderColor = [controller.overlayView colorFromHex:borderHex
 				                                                                 defaultColor:[NSColor grayColor]];
+
+				controller.overlayView.gridSecondaryBorderColor =
+				    [controller.overlayView colorFromHex:secondaryBorderHex defaultColor:nil];
 
 				controller.overlayView.gridBorderWidth = borderWidth > 0 ? borderWidth : 1.0;
 				controller.overlayView.gridDrawLabelBackground = drawLabelBackground;
@@ -3617,6 +3637,7 @@ void NeruDrawIncrementGrid(
 		NSString *matchedBgHex = style.matchedBackgroundColor ? @(style.matchedBackgroundColor) : nil;
 		NSString *matchedBorderHex = style.matchedBorderColor ? @(style.matchedBorderColor) : nil;
 		NSString *borderHex = style.borderColor ? @(style.borderColor) : nil;
+		NSString *secondaryBorderHex = style.secondaryBorderColor ? @(style.secondaryBorderColor) : nil;
 		int borderWidth = style.borderWidth;
 		BOOL drawLabelBackground = style.drawLabelBackground ? YES : NO;
 		CGFloat labelBackgroundPaddingX = style.labelBackgroundPaddingX;
@@ -3673,6 +3694,9 @@ void NeruDrawIncrementGrid(
 					controller.overlayView.gridBorderColor = [controller.overlayView colorFromHex:borderHex
 					                                                                 defaultColor:[NSColor grayColor]];
 				}
+
+				controller.overlayView.gridSecondaryBorderColor =
+				    [controller.overlayView colorFromHex:secondaryBorderHex defaultColor:nil];
 
 				// Outside the color guard so a borderWidth change applies by itself.
 				if (borderWidth > 0) {

@@ -330,7 +330,6 @@ func (o *Overlay) DrawRecursiveGrid(
 		borderColor:                 (*C.char)(cachedStyle.BorderColor),
 		borderWidth:                 C.int(style.LineWidth()),
 		secondaryBorderColor:        (*C.char)(cachedStyle.SecondaryBorderColor),
-		secondaryBorderWidth:        C.int(style.SecondaryLineWidth()),
 		drawLabelBackground:         C.int(boolToInt(style.LabelBackground())),
 		labelBackgroundPaddingX:     C.int(style.LabelBackgroundPaddingX()),
 		labelBackgroundPaddingY:     C.int(style.LabelBackgroundPaddingY()),

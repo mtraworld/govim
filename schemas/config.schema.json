@@ -226,6 +226,9 @@
             "min_font_size": {
               "type": "integer"
             },
+            "secondary_line_color": {
+              "$ref": "#/definitions/color"
+            },
             "sub_key_preview": {
               "type": "boolean"
             },
@@ -1546,6 +1549,9 @@
             },
             "min_font_size": {
               "type": "integer"
+            },
+            "secondary_line_color": {
+              "$ref": "#/definitions/color"
             },
             "sub_key_preview": {
               "type": "boolean"
