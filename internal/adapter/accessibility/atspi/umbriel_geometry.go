@@ -32,7 +32,7 @@ func (u *umbrielOriginSource) originFor(frame windowFrame) (image.Point, bool, e
 		return image.Point{}, false, err
 	}
 
-	frame.sized(rect.Dx(), rect.Dy())
+	frame = frame.sized(rect.Dx(), rect.Dy())
 
 	if absInt(rect.Dx()-frame.Width) > windowOriginSizeTolerance ||
 		absInt(rect.Dy()-frame.Height) > windowOriginSizeTolerance {

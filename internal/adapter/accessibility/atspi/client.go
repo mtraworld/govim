@@ -494,12 +494,30 @@ func (c *Client) placementFor(
 		Height:       frameRect.Dy(),
 		FocusedAppID: win.focusedAppID,
 		FocusedTitle: win.focusedTitle,
-		windowSize:   &screen.window,
 	}
 	frame.moveToProcess = func(pid int) windowFrame {
 		if c.moveToProcess(ctx, conn, win, pid) {
 			frameRect, _ = c.extents(ctx, conn, win.ref, atspiCoordScreen)
 			frame.Width, frame.Height = frameRect.Dx(), frameRect.Dy()
+		}
+
+		return frame
+	}
+
+	// window is the part of the frame inside its shadow, empty without one.
+	var window image.Rectangle
+
+	frame.fitToWindow = func(size image.Point) windowFrame {
+		screen.window = size
+
+		if size == image.Pt(frame.Width, frame.Height) {
+			return frame
+		}
+
+		inside, found := c.windowInFrame(ctx, conn, win.ref, size)
+		if found {
+			window = inside
+			frame.Width, frame.Height = size.X, size.Y
 		}
 
 		return frame
@@ -535,6 +553,10 @@ func (c *Client) placementFor(
 			frame:     frameRect.Add(offset),
 			window:    screen.window,
 		}, true
+	}
+
+	if !window.Empty() {
+		frameInWindow = window
 	}
 
 	offset := origin.Sub(frameInWindow.Min)
