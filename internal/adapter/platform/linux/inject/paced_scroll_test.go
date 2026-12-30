@@ -11,6 +11,104 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
+// A click waits for scrolls with a modifier, because it would carry the
+// modifier too. It does not wait for plain scrolls.
+func TestPacedScroller_WaitForModified(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		sent  []pacedScroll
+		waits bool
+	}{
+		{"plain", []pacedScroll{{deltaY: -1}}, false},
+		{"modified", []pacedScroll{{deltaY: -1, modifiers: action.ModCtrl}}, true},
+		{
+			"modified behind a plain one",
+			[]pacedScroll{{deltaY: -1}, {deltaY: -1, modifiers: action.ModCtrl}},
+			true,
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			release := make(chan struct{})
+			scroller := &pacedScroller{run: func(pacedScroll) { <-release }}
+
+			for _, scroll := range testCase.sent {
+				scroller.add(scroll)
+			}
+
+			clicked := make(chan struct{})
+
+			go func() {
+				scroller.waitForModified()
+				close(clicked)
+			}()
+
+			var waited bool
+			select {
+			case <-clicked:
+			case <-time.After(100 * time.Millisecond):
+				waited = true
+			}
+
+			close(release)
+			<-clicked
+
+			if waited != testCase.waits {
+				t.Errorf("waited = %v, want %v", waited, testCase.waits)
+			}
+		})
+	}
+}
+
+// The kernel drops every waiting wheel event when too many come at once, so
+// this counts the events that reach the device.
+func TestPacedScroll_SendTo(t *testing.T) {
+	tests := []struct {
+		name  string
+		delta int
+		want  int
+	}{
+		{"down to the end", -1_000_000, -33_333},
+		{"up to the start", 1_000_000, 33_333},
+		{"just over a page", -1_800, -60},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			device := &uinputScrollRecorder{}
+			withUinputScrollRecorder(t, device)
+
+			pacedScroll{deltaY: testCase.delta}.sendTo(
+				&hyprlandScrollSession{restore: func() {}},
+				wheelFrames(abs(testCase.delta)),
+			)
+
+			var notches, events int
+			for _, batch := range device.batches {
+				if len(batch.values) > wheelPerFrame {
+					t.Errorf("one frame has %d events, want at most %d",
+						len(batch.values), wheelPerFrame)
+				}
+
+				events += len(batch.values)
+				for _, value := range batch.values {
+					notches += value
+				}
+			}
+
+			if events > maxWheelEvents || notches != testCase.want {
+				t.Errorf("sent %d events of %d notches, want at most %d of %d",
+					events, notches, maxWheelEvents, testCase.want)
+			}
+		})
+	}
+}
+
 // Scrolls sent while a long one goes out run after it, in order. A scroll
 // joins the one waiting before it only when it goes the same way with the
 // same modifiers.

@@ -4,6 +4,7 @@ package inject
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -11,12 +12,17 @@ import (
 
 	eventtaplinux "github.com/y3owk1n/neru/v2/internal/adapter/eventtap/linux"
 	linuxplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
 // pacedFrameMs is the gap between the bursts of a long paced scroll, the
 // default smooth scroll frame (180 ms over 20 steps).
 const pacedFrameMs = 9
+
+// modifiedScrollTimeout caps how long a click waits for scrolls with a
+// modifier, a bit more than two long ones.
+const modifiedScrollTimeout = 500 * time.Millisecond
 
 // pacedScroll is one unanimated scroll in the queue.
 type pacedScroll struct {
@@ -33,6 +39,8 @@ type pacedScroller struct {
 	mu      sync.Mutex
 	queue   []pacedScroll
 	running bool
+	// holding is the modifiers of the scroll that is going out.
+	holding action.Modifiers
 }
 
 // busy reports whether a scroll is going out or waiting.
@@ -41,6 +49,25 @@ func (p *pacedScroller) busy() bool {
 	defer p.mu.Unlock()
 
 	return p.running
+}
+
+// waitForModified waits until no scroll with a modifier is going out or
+// waiting. The virtual keyboard holds the modifier for the whole scroll, so a
+// click in that time would carry it too.
+func (p *pacedScroller) waitForModified() {
+	deadline := time.Now().Add(modifiedScrollTimeout)
+	for p.modified() && time.Now().Before(deadline) {
+		time.Sleep(pacedFrameMs * time.Millisecond)
+	}
+}
+
+func (p *pacedScroller) modified() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.holding != 0 || slices.ContainsFunc(p.queue, func(waiting pacedScroll) bool {
+		return waiting.modifiers != 0
+	})
 }
 
 // add queues scroll. One going the same way as the scroll waiting before it,
@@ -71,6 +98,7 @@ func (p *pacedScroller) drain() {
 
 		if len(p.queue) == 0 {
 			p.running = false
+			p.holding = 0
 			p.mu.Unlock()
 
 			return
@@ -78,6 +106,7 @@ func (p *pacedScroller) drain() {
 
 		next := p.queue[0]
 		p.queue = p.queue[1:]
+		p.holding = next.modifiers
 		p.mu.Unlock()
 
 		p.run(next)
@@ -179,10 +208,15 @@ func sendPacedScroll(scroll pacedScroll) {
 	}
 	defer session.Close()
 
+	scroll.sendTo(session, frames)
+}
+
+// sendTo sends the scroll over frames.
+func (s pacedScroll) sendTo(session scrollanim.Session, frames int) {
 	for frame := range frames {
-		err = session.Inject(
-			pacedChunk(scroll.deltaX, frame, frames, session.Granularity()),
-			pacedChunk(scroll.deltaY, frame, frames, session.Granularity()),
+		err := session.Inject(
+			pacedChunk(s.deltaX, frame, frames, session.Granularity()),
+			pacedChunk(s.deltaY, frame, frames, session.Granularity()),
 		)
 		if err != nil {
 			currentLogger().Warn("Stopped a long scroll early",

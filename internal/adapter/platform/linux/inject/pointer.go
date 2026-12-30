@@ -67,6 +67,8 @@ func ClickAtPoint(point image.Point, button action.MouseButton, modifiers action
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
+		pacedScrolls.waitForModified()
+
 		return wlrootsClickAtPoint(point, button, modifiers)
 	}
 
@@ -89,6 +91,8 @@ func MouseDownAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
+		pacedScrolls.waitForModified()
+
 		err := wlrootsMouseDownAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.SetDown(button, point, modifiers)
@@ -122,6 +126,8 @@ func MouseUpAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
+		pacedScrolls.waitForModified()
+
 		err := wlrootsMouseUpAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.Clear(button)
