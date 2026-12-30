@@ -6,61 +6,63 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
 // A click waits for scrolls with a modifier, because it would carry the
-// modifier too. It does not wait for plain scrolls.
+// modifier too. It does not wait for plain scrolls. It fails when a scroll
+// never ends.
 func TestPacedScroller_WaitForModified(t *testing.T) {
-	t.Parallel()
+	const long = 200 * time.Millisecond
+
+	plain := pacedScroll{deltaY: -1}
+	ctrlDown := pacedScroll{deltaY: -1, modifiers: action.ModCtrl}
+	ctrlUp := pacedScroll{deltaY: 1, modifiers: action.ModCtrl}
 
 	tests := []struct {
-		name  string
-		sent  []pacedScroll
-		waits bool
+		name    string
+		sent    []pacedScroll
+		lasts   time.Duration
+		waits   bool
+		refused bool
 	}{
-		{"plain", []pacedScroll{{deltaY: -1}}, false},
-		{"modified", []pacedScroll{{deltaY: -1, modifiers: action.ModCtrl}}, true},
-		{
-			"modified behind a plain one",
-			[]pacedScroll{{deltaY: -1}, {deltaY: -1, modifiers: action.ModCtrl}},
-			true,
-		},
+		{"plain", []pacedScroll{plain}, long, false, false},
+		{"modified", []pacedScroll{ctrlDown}, long, true, false},
+		{"modified behind a plain one", []pacedScroll{plain, ctrlDown}, long, true, false},
+		{"three modified", []pacedScroll{ctrlDown, ctrlUp, ctrlDown}, long, true, false},
+		{"stalled", []pacedScroll{ctrlDown}, time.Minute, true, true},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				scroller := &pacedScroller{run: func(pacedScroll) { time.Sleep(testCase.lasts) }}
 
-			release := make(chan struct{})
-			scroller := &pacedScroller{run: func(pacedScroll) { <-release }}
+				for _, scroll := range testCase.sent {
+					scroller.add(scroll)
+				}
 
-			for _, scroll := range testCase.sent {
-				scroller.add(scroll)
-			}
+				start := time.Now()
+				err := scroller.waitForModified()
 
-			clicked := make(chan struct{})
+				if waited := time.Since(start) > 0; waited != testCase.waits {
+					t.Errorf("waited = %v, want %v", waited, testCase.waits)
+				}
 
-			go func() {
-				scroller.waitForModified()
-				close(clicked)
-			}()
+				if refused := err != nil; refused != testCase.refused {
+					t.Errorf("waitForModified() = %v, want refused %v", err, testCase.refused)
+				}
 
-			var waited bool
-			select {
-			case <-clicked:
-			case <-time.After(100 * time.Millisecond):
-				waited = true
-			}
+				if err == nil && scroller.modified() {
+					t.Error("the click goes out while a scroll holds Ctrl")
+				}
 
-			close(release)
-			<-clicked
-
-			if waited != testCase.waits {
-				t.Errorf("waited = %v, want %v", waited, testCase.waits)
-			}
+				// synctest fails when a scroll is still running at the end.
+				time.Sleep(time.Duration(len(testCase.sent)) * testCase.lasts)
+			})
 		})
 	}
 }

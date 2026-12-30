@@ -13,6 +13,7 @@ import (
 	eventtaplinux "github.com/y3owk1n/neru/v2/internal/adapter/eventtap/linux"
 	linuxplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
+	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
@@ -21,8 +22,8 @@ import (
 const pacedFrameMs = 9
 
 // modifiedScrollTimeout caps how long a click waits for scrolls with a
-// modifier, a bit more than two long ones.
-const modifiedScrollTimeout = 500 * time.Millisecond
+// modifier, about ten long ones.
+const modifiedScrollTimeout = 2 * time.Second
 
 // pacedScroll is one unanimated scroll in the queue.
 type pacedScroll struct {
@@ -52,13 +53,19 @@ func (p *pacedScroller) busy() bool {
 }
 
 // waitForModified waits until no scroll with a modifier is going out or
-// waiting. The virtual keyboard holds the modifier for the whole scroll, so a
-// click in that time would carry it too.
-func (p *pacedScroller) waitForModified() {
+// waiting, or returns an error at the timeout. The virtual keyboard holds the
+// modifier for the whole scroll, so a click in that time would carry it too.
+func (p *pacedScroller) waitForModified() error {
 	deadline := time.Now().Add(modifiedScrollTimeout)
-	for p.modified() && time.Now().Before(deadline) {
+	for p.modified() {
+		if time.Now().After(deadline) {
+			return derrors.New(derrors.CodeTimeout, "a scroll is still holding its modifier")
+		}
+
 		time.Sleep(pacedFrameMs * time.Millisecond)
 	}
+
+	return nil
 }
 
 func (p *pacedScroller) modified() bool {

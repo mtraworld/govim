@@ -67,7 +67,10 @@ func ClickAtPoint(point image.Point, button action.MouseButton, modifiers action
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		pacedScrolls.waitForModified()
+		err := pacedScrolls.waitForModified()
+		if err != nil {
+			return err
+		}
 
 		return wlrootsClickAtPoint(point, button, modifiers)
 	}
@@ -91,9 +94,12 @@ func MouseDownAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		pacedScrolls.waitForModified()
+		err := pacedScrolls.waitForModified()
+		if err != nil {
+			return err
+		}
 
-		err := wlrootsMouseDownAtPoint(point, button, modifiers)
+		err = wlrootsMouseDownAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.SetDown(button, point, modifiers)
 		}
@@ -126,7 +132,8 @@ func MouseUpAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		pacedScrolls.waitForModified()
+		// Release the button even after a timeout, or it stays down.
+		_ = pacedScrolls.waitForModified()
 
 		err := wlrootsMouseUpAtPoint(point, button, modifiers)
 		if err == nil {
@@ -154,6 +161,9 @@ func MouseUp(button action.MouseButton) error {
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
+		// Release the button even after a timeout, or it stays down.
+		_ = pacedScrolls.waitForModified()
+
 		err := wlrootsMouseUp(button)
 		if err == nil {
 			linuxHeldButtons.Clear(button)
