@@ -3,7 +3,9 @@ package scrollanim
 import (
 	"math"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
@@ -810,5 +812,91 @@ func TestAnimator_StopTakenRequest(t *testing.T) {
 
 	if opens != 0 {
 		t.Errorf("a request taken before Stop opened %d sessions, want none", opens)
+	}
+}
+
+// modifierSession counts the open sessions that hold a modifier.
+type modifierSession struct {
+	fakeScrollSession
+
+	open *atomic.Int32
+}
+
+func (s *modifierSession) Close() { s.open.Add(-1) }
+
+func TestAnimator_HoldsModifier(t *testing.T) {
+	const ctrl = action.ModCtrl
+
+	tests := []struct {
+		name string
+		sent []action.Modifiers
+		// gap is the time after each request. At 0 the next request joins it in
+		// the queue. Otherwise the next one preempts it.
+		gap  time.Duration
+		stop bool
+		want bool
+	}{
+		{"plain", []action.Modifiers{0}, 0, false, false},
+		{"modified", []action.Modifiers{ctrl}, 0, false, true},
+		{"joined", []action.Modifiers{ctrl, ctrl, ctrl}, 0, false, true},
+		{"preempted", []action.Modifiers{ctrl, ctrl}, 20 * time.Millisecond, false, true},
+		{"plain after modified", []action.Modifiers{ctrl, 0}, 20 * time.Millisecond, false, true},
+		{"stopped", []action.Modifiers{ctrl}, 20 * time.Millisecond, true, true},
+		{"stopped while queued", []action.Modifiers{ctrl, ctrl}, 0, true, true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var open atomic.Int32
+
+				animator := New(func(modifiers action.Modifiers) (Session, error) {
+					if modifiers == 0 {
+						return &fakeScrollSession{}, nil
+					}
+
+					open.Add(1)
+
+					return &modifierSession{open: &open}, nil
+				}, testMaxUnits)
+
+				for _, modifiers := range test.sent {
+					animator.Animate(0, -300, modifiers, 20, 180, 1)
+
+					if !animator.Busy() {
+						t.Error("Busy() = false after Animate")
+					}
+
+					if got := animator.HoldsModifier(); got != test.want {
+						t.Errorf("HoldsModifier() = %v, want %v", got, test.want)
+					}
+
+					time.Sleep(test.gap)
+				}
+
+				if test.stop {
+					animator.Stop()
+				}
+
+				deadline := time.Now().Add(time.Second)
+				for animator.Busy() {
+					if !animator.HoldsModifier() && open.Load() > 0 {
+						t.Fatal("HoldsModifier() = false while a session holds Ctrl")
+					}
+
+					if time.Now().After(deadline) {
+						t.Fatal("Busy() stays true after the scroll")
+					}
+
+					time.Sleep(time.Millisecond)
+				}
+
+				if animator.HoldsModifier() || open.Load() > 0 {
+					t.Error("Busy() = false while a scroll holds Ctrl")
+				}
+
+				animator.Stop()
+			})
+		})
 	}
 }
