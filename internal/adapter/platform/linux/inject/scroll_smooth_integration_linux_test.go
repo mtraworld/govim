@@ -33,8 +33,7 @@ func useSmoothScroll(t *testing.T, scroll motion.SmoothScroll) {
 }
 
 // requireDesktop skips unless the run opted into driving the real desktop.
-// `just test-desktop` and the headless sway CI leg set it. Plain `just test`
-// doesn't.
+// `just test-desktop` sets it. Plain `just test` doesn't.
 func requireDesktop(t *testing.T) {
 	t.Helper()
 

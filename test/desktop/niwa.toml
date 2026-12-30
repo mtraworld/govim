@@ -1,0 +1,9 @@
+# Uses Neru on real desktops, in virtual machines that are reset before each check.
+# https://github.com/y3owk1n/niwa
+name = "neru"
+build = "./build-neru"
+recipes = "machines" # neru-build, which build-neru uses
+files = ["build/neru", "page.html", "hotkeys.toml"]
+prepare = "prepare"
+checks = "checks"
+machines = ["gnome", "kde", "hyprland", "sway", "debian-x11"]

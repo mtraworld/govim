@@ -120,9 +120,8 @@ plus `fmt-check` on macOS. `test` runs `test-ci`. So a green local run
 covers one leg of three.
 
 The Linux test leg also runs `test-nocgo`. `coverage` runs on macOS for pushes
-to `main` only. The two
-[Linux desktop legs](#what-the-linux-desktop-legs-cover-and-what-they-do-not)
-run on Ubuntu. CI does not run `check-cross`. For the deepest local check on a
+to `main` only. The [desktop jobs](#what-the-desktop-jobs-cover-and-what-they-do-not)
+use Neru on five Linux desktops. CI does not run `check-cross`. For the deepest local check on a
 real desktop session, also run `just test-all`.
 
 | Check | Covers | Misses |
@@ -131,33 +130,39 @@ real desktop session, also run `just test-all`.
 | `just check-cross` (in `just ci`, no Docker) | plain `//go:build linux` and `//go:build windows` files, CGO off | cgo-tagged files |
 | `just lint-cross`, `just test-linux` (Docker) | the cgo Linux paths | left out of `just ci` so it runs without Docker ([ADR 0012](../adr/0012-the-first-hour-must-not-lie.md)). No workflow calls them. They are local stand-ins for CI's native Linux leg |
 
-### What the Linux desktop legs cover, and what they do not
+### What the desktop jobs cover, and what they do not
 
-Two CI jobs run `just test-desktop` in a disposable Linux session
-with D-Bus and AT-SPI. (On a local machine it takes over the desktop.) Both
-need `CGO_ENABLED=1` and a responding accessibility bus. Both check their
-session before any test runs. A failure reds the run, but the ruleset does not
-require these jobs, so it does not block a merge.
+The checks in `test/desktop` use Neru the way a person does. They press a
+hotkey, type a label, and look at the screen for what happened, so they do not
+trust what Neru says about itself. [niwa](https://github.com/y3owk1n/niwa) runs
+them in virtual machines, and resets the machine before each check.
 
-| Job | Session | Required | Bar under [ADR 0013](../adr/0013-parity-is-measured-in-words-not-subsystems.md) |
-| --- | ------- | -------- | --- |
-| `desktop (ubuntu-latest)` | sway on the wlroots headless backend, Xwayland off | `zwlr_layer_shell_v1`, `zwlr_virtual_pointer_manager_v1` | behavioral parity (the blessed stack) |
-| `desktop-x11 (ubuntu-latest)` | Xvfb with openbox, for `_NET_ACTIVE_WINDOW` | XTEST, XFIXES, RANDR, an EWMH window manager | capability parity |
+| Check | What it does |
+| ----- | ------------ |
+| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The hint must be on the button, and the page must stay visible. |
+| `grid` | Clicks the button with the recursive grid, which does not use the accessibility tree. |
+| `scroll` | Scrolls to the end of the page. The page must not get the keys during scroll mode, and must get them after `Escape`. |
+| `second-monitor` | Compares hint and button for a window on the second monitor. |
 
-The X11 leg exercises XTest, `XGrabKey`, `XGrabKeyboard`, XRandR,
-`XGetImage`, the XFixes overlay shape, `_NET_ACTIVE_WINDOW` and `WM_CLASS`
-identity, and `Xft.dpi` scaling. Both legs run with nothing focused. This is
-the only place CI covers that state for the capability contract tests in
-`internal/adapter/platform`. A leg fails if nothing executed, or if a test
-skipped because it could not see the display server.
+CI runs all of them on GNOME, KDE Plasma, Hyprland, Sway, and X11 with Openbox,
+in one job each. A failure reds the run, but the ruleset does not require these
+jobs, so it does not block a merge. A failed job uploads screenshots and the log
+of Neru as `desktop-MACHINE`.
 
-Neither leg covers:
+To run them on your computer, install niwa and name the machines, or none for
+all five. The first run builds the machines, which takes minutes:
 
-- **The macOS and Windows desktop tests.**
-- **`neru services`**, which needs a systemd user manager.
-- **KDE**, **a focused window**, and **behavioral parity on X11**.
-- **Device access.** No `/dev/dri` and no `input` group, so the evdev and
-  uinput paths cannot run.
+```bash
+cd test/desktop && niwa check sway gnome
+```
+
+They do not cover:
+
+- **macOS and Windows.**
+- **The integration tests that need a display server.** CI skips those. `just
+  test-desktop` runs them in your own session.
+- **X11 without a compositor.** The overlay hides the whole screen there, so
+  `prepare` starts picom.
 
 ## Building
 
@@ -236,8 +241,7 @@ docker run --rm -v "$PWD":/src -w /src -e CGO_ENABLED=1 neru-linux-ci \
   go test -tags=integration ./...
 ```
 
-CI runs them on `ubuntu-latest` through `just test-ci`, and on the
-[Linux desktop legs](#what-the-linux-desktop-legs-cover-and-what-they-do-not).
+CI runs them on `ubuntu-latest` through `just test-ci`, without a display server.
 
 ### Running integration tests
 

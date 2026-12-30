@@ -1,0 +1,14 @@
+<!doctype html>
+<title>page</title>
+<!-- The checks look for these colours on the screen. A click turns the magenta button
+     green, the letter j turns the bar cyan, and the blue block is far below. -->
+<style>
+  body { margin: 0; height: 9000px; background: #fff }
+  button { position: absolute; left: 60px; top: 150px; width: 200px; height: 40px; border: 0; background: #f0f; color: #f0f }
+  #bar { position: fixed; left: 400px; top: 60px; width: 200px; height: 40px; background: #ccc }
+  #far { position: absolute; left: 60px; top: 1500px; width: 400px; height: 6000px; background: #00f }
+</style>
+<button onclick="this.style.background = this.style.color = '#0f0'">mark</button>
+<div id="bar"></div>
+<div id="far"></div>
+<script>onkeydown = e => { if (e.key == 'j') bar.style.background = '#0ff' }</script>

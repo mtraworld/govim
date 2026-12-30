@@ -1,0 +1,15 @@
+#!/bin/bash
+# The hints of a window on the second monitor are on that monitor.
+set -euo pipefail
+m=$1; . ./lib.sh
+niwa monitors "$m" 2 > /dev/null; sleep 1
+start_neru
+niwa click "$m" 700 500 --monitor 2 # a new window opens on the monitor in use
+niwa open "$m" page.html
+for _ in $(seq 25); do
+  for on in 2 1; do niwa find "$m" $magenta --monitor $on > /dev/null 2>&1 && break 2; done
+  sleep 0.2
+done
+echo "the window is on monitor $on"
+[ $on = 2 ] || { niwa click "$m" 700 700 --monitor 1; sleep 0.5; } # Neru labels the monitor with the pointer
+on_target $on
