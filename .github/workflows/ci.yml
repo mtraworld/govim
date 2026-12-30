@@ -175,7 +175,7 @@ jobs:
                   key: go-${{ runner.os }}-${{ matrix.check }}-${{ hashFiles('go.sum') }}-${{ steps.gocache.outputs.day }}
 
     # Uses Neru on real desktops, in virtual machines. See test/desktop. The ruleset
-    # doesn't require these jobs, so a red one doesn't block a merge.
+    # doesn't require these jobs, so a failed one doesn't block a merge.
     desktop:
         name: desktop (${{ matrix.machine }})
         strategy:
@@ -186,10 +186,12 @@ jobs:
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v7
-            - uses: y3owk1n/niwa@main
+            - uses: y3owk1n/niwa@v1
               with:
                   path: test/desktop
                   args: ${{ matrix.machine }}
                   artifact: desktop-${{ matrix.machine }}
-                  # Five machines would take more than the 10 GB that a repo has.
+                  # The repo's other caches already fill its 10 GB, so build the machines
+                  # each time. The tools are small, and one copy from main is enough.
                   cache: "false"
+                  save-cache: ${{ github.event_name == 'push' }}

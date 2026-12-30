@@ -57,7 +57,7 @@ func currentScreenSize(t *testing.T) image.Point {
 	return size
 }
 
-// Desktop tier and single monitor only, since xrandr -s can't restore a
+// NERU_DESKTOP_TESTS and single monitor only, since xrandr -s can't restore a
 // multi-monitor size. Run it in a nested Xephyr -resizeable.
 func TestManagerResizeToActiveScreen(t *testing.T) {
 	if os.Getenv("NERU_DESKTOP_TESTS") == "" {

@@ -302,6 +302,12 @@ next person loses the same day:
   observe at all. An Xvfb harness would let the X11 half be checked instead
   of argued.
 
+  The desktop jobs replaced the headless sway job. They run Sway, Hyprland, KDE
+  Plasma, GNOME and X11 in virtual machines. The `scroll` check there scrolls
+  Firefox through libei, XTest and the uinput wheel. Only the sub-notch test on
+  Sway looks at single deltas. `docs/contributing/development.md` says what the
+  jobs cover.
+
 ## Amendment: Stable was parity restated, so it could not gate on parity
 
 The graduation criterion this ADR set has been met, and it is not being

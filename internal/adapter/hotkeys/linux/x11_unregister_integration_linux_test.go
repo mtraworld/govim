@@ -12,7 +12,7 @@ import (
 )
 
 // TestManager_UnregisterAllDuringPress presses a grabbed key into the running
-// X server, so it runs only in the desktop tier.
+// X server, so it runs only with NERU_DESKTOP_TESTS set.
 func TestManager_UnregisterAllDuringPress(t *testing.T) {
 	if os.Getenv("NERU_DESKTOP_TESTS") == "" {
 		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")

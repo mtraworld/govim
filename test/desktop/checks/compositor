@@ -1,0 +1,10 @@
+#!/bin/bash
+# The X11 machine has no compositor. With one, Neru draws in another way.
+set -euo pipefail
+m=$1; . ./lib.sh
+[ "$kind" = debian-x11 ] || { echo "a Wayland desktop always has one"; exit 77; }
+niwa app "$m" picom --backend xrender
+sleep 1
+checks/integration "$m"
+checks/hints "$m"
+niwa run "$m" pgrep -x picom > /dev/null || fail "the compositor ended"

@@ -17,7 +17,7 @@ import (
 const xpropTimeout = 5 * time.Second
 
 // TestX11FocusedApplicationPID_AWindowManagerIsNeverMistakenForNoWindowManager
-// needs a live X server. Openbox in CI's X11 leg sets _NET_ACTIVE_WINDOW only
+// needs a live X server. Openbox on CI's X11 machine sets _NET_ACTIVE_WINDOW only
 // once a window takes focus. See #1495.
 func TestX11FocusedApplicationPID_AWindowManagerIsNeverMistakenForNoWindowManager(
 	t *testing.T,

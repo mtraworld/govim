@@ -22,8 +22,8 @@ const (
 )
 
 // TestEventTap_X11ReferenceLayout loads keymaps into the running
-// X server with setxkbmap and restores the original after, so it runs only in
-// the desktop tier.
+// X server with setxkbmap and restores the original after, so it runs only with
+// NERU_DESKTOP_TESTS set.
 func TestEventTap_X11ReferenceLayout(t *testing.T) {
 	if os.Getenv("NERU_DESKTOP_TESTS") == "" {
 		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")

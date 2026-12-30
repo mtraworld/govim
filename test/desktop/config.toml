@@ -1,0 +1,15 @@
+# On Linux, Neru has no hotkeys until the user adds them. The checks look for the colours.
+[hotkeys]
+"Ctrl+Shift+Space" = "hints"
+"Ctrl+Shift+M" = "hints --text target" # only the button of page.html gets a label
+"Ctrl+Shift+C" = "recursive_grid"
+"Ctrl+Shift+S" = "scroll"
+
+[hints.ui]
+placement = "center"
+background_color = "#FFFF00"
+border_color = "#FFFF00"
+
+[recursive_grid.ui]
+line_width = 4
+line_color = "#FF8000"

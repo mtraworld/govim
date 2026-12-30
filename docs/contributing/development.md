@@ -133,21 +133,23 @@ real desktop session, also run `just test-all`.
 ### What the desktop jobs cover, and what they do not
 
 The checks in `test/desktop` use Neru the way a person does. They press a
-hotkey, type a label, and look at the screen for what happened, so they do not
-trust what Neru says about itself. [niwa](https://github.com/y3owk1n/niwa) runs
-them in virtual machines, and resets the machine before each check.
+hotkey, type a label, and look for the result on the screen, not in what Neru
+reports. [niwa](https://github.com/y3owk1n/niwa) runs them in virtual machines,
+and resets the machine before each check.
 
 | Check | What it does |
 | ----- | ------------ |
-| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The hint must be on the button, and the page must stay visible. |
-| `grid` | Clicks the button with the recursive grid, which does not use the accessibility tree. |
-| `scroll` | Scrolls to the end of the page. The page must not get the keys during scroll mode, and must get them after `Escape`. |
-| `second-monitor` | Compares hint and button for a window on the second monitor. |
+| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
+| `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
+| `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
+| `second-monitor` | Opens the page on the second monitor. The label must be drawn in the middle of the button there, and typing it must click the button. |
+| `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
+| `compositor` | Runs `integration` and `hints` again on X11 with picom. The other X11 checks have no compositor. |
 
 CI runs all of them on GNOME, KDE Plasma, Hyprland, Sway, and X11 with Openbox,
-in one job each. A failure reds the run, but the ruleset does not require these
-jobs, so it does not block a merge. A failed job uploads screenshots and the log
-of Neru as `desktop-MACHINE`.
+in one job each. A failed job fails the run, but the ruleset does not require these
+jobs, so it does not block a merge. A failed job uploads `desktop-MACHINE`, with
+the steps of the check, a screenshot from before each one, and the log of Neru.
 
 To run them on your computer, install niwa and name the machines, or none for
 all five. The first run builds the machines, which takes minutes:
@@ -156,13 +158,9 @@ all five. The first run builds the machines, which takes minutes:
 cd test/desktop && niwa check sway gnome
 ```
 
-They do not cover:
-
-- **macOS and Windows.**
-- **The integration tests that need a display server.** CI skips those. `just
-  test-desktop` runs them in your own session.
-- **X11 without a compositor.** The overlay hides the whole screen there, so
-  `prepare` starts picom.
+They do not cover macOS and Windows, or the integration tests of the packages
+that `build-neru` does not list. The `test` jobs run those with no display
+server.
 
 ## Building
 

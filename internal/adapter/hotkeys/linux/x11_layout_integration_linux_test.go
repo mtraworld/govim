@@ -17,7 +17,7 @@ import (
 
 // TestManager_RegisterForcedX11Layout loads keymaps into the
 // running X server with setxkbmap and restores the original after, so it runs
-// only in the desktop tier.
+// only with NERU_DESKTOP_TESTS set.
 func TestManager_RegisterForcedX11Layout(t *testing.T) {
 	if os.Getenv("NERU_DESKTOP_TESTS") == "" {
 		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")

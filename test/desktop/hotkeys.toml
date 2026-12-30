@@ -1,5 +1,0 @@
-# On Linux, Neru has no hotkeys until the user adds them.
-[hotkeys]
-"Ctrl+Shift+Space" = "hints"
-"Ctrl+Shift+C" = "recursive_grid"
-"Ctrl+Shift+S" = "scroll"
