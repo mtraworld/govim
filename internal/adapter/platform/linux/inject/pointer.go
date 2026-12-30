@@ -169,6 +169,42 @@ func scrollNotches(delta int) int {
 	return max((abs(delta)+scrollPixelsPerNotch/2)/scrollPixelsPerNotch, 1)
 }
 
+// The kernel holds 64 input events for a reader, three for each wheel event, and
+// drops them all when more come. These keep room for a compositor that is a few
+// frames late.
+const (
+	// wheelAtOnce caps the wheel events of a scroll that goes out in one write.
+	wheelAtOnce = 10
+	// wheelPerFrame caps the wheel events of one frame of a longer scroll.
+	wheelPerFrame = 5
+	// maxWheelEvents caps the events of one whole scroll. Past it each event
+	// carries more notches, so go_bottom doesn't leave an app seconds behind.
+	maxWheelEvents = 100
+	// maxNotchesAtOnce is the longest scroll that goes out in one write, up to
+	// five notches an event. Browsers scroll at most one page per event.
+	maxNotchesAtOnce = 50
+)
+
+// wheelEvents splits delta pixels into the notches of each wheel event, signed
+// like delta. One each, or more when that would take over maxEvents.
+func wheelEvents(delta, maxEvents int) []int {
+	notches := scrollNotches(delta)
+	events := make([]int, min(notches, maxEvents))
+
+	for index := range events {
+		events[index] = notches / len(events)
+		if index < notches%len(events) {
+			events[index]++
+		}
+
+		if delta < 0 {
+			events[index] = -events[index]
+		}
+	}
+
+	return events
+}
+
 // ScrollAtCursor scrolls at the cursor with modifiers held.
 //
 // deltaX is positive left. Every Linux layer below reads positive as right,
@@ -183,9 +219,9 @@ func scrollNotches(delta int) int {
 func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
 	deltaX = -deltaX
 
-	// A scroll sent while a long libei scroll goes out waits its turn, even
+	// A scroll sent while a long paced scroll goes out waits its turn, even
 	// when a reload turned smooth scroll on meanwhile.
-	if libeiScrolls.busy() {
+	if pacedScrolls.busy() {
 		return queuePacedScroll(deltaX, deltaY, modifiers)
 	}
 
@@ -215,8 +251,7 @@ func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
 	// Drop chunks scheduled before a reload turned animation off.
 	scrollAnim.Stop()
 
-	if currentLinuxBackend() == linuxBackendWayland &&
-		linuxplatform.LibeiScrollFrames(float64(max(abs(deltaX), abs(deltaY)))) > 0 {
+	if scrollFrames(deltaX, deltaY) > 0 {
 		return queuePacedScroll(deltaX, deltaY, modifiers)
 	}
 
@@ -229,7 +264,7 @@ func queuePacedScroll(deltaX, deltaY int, modifiers action.Modifiers) error {
 		return err
 	}
 
-	libeiScrolls.add(pacedScroll{deltaX: deltaX, deltaY: deltaY, modifiers: modifiers})
+	pacedScrolls.add(pacedScroll{deltaX: deltaX, deltaY: deltaY, modifiers: modifiers})
 
 	return nil
 }
@@ -272,49 +307,23 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 			waitForWaylandModifierPress()
 		}
 
-		// maxBatchEvents caps uinput events per write so neither the kernel evdev
-		// buffer (~8192 bytes) nor the Wayland socket overflows.
-		const maxBatchEvents = 50
-
 		// fallbackCause is the uinput error, for the warning below.
 		var fallbackCause error
 
+		// Returns what is left for the virtual pointer to send.
 		sendScaledScroll := func(axis int, delta int) int {
 			if delta == 0 {
 				return 0
 			}
 
-			totalNotches := scrollNotches(delta)
+			err := uinputScrollBatch(axis, wheelEvents(delta, wheelAtOnce))
+			if err != nil {
+				fallbackCause = err
 
-			remainingNotches := totalNotches
-			batch := make([]int, 0, maxBatchEvents)
-
-			value := 1
-			if delta < 0 {
-				value = -1
+				return delta
 			}
 
-			for remainingNotches > 0 {
-				batch = append(batch, value)
-				remainingNotches--
-
-				if len(batch) >= maxBatchEvents || remainingNotches == 0 {
-					err := uinputScrollBatch(axis, batch)
-					if err != nil {
-						// uinput failed. The virtual pointer sends the unsent notches.
-						remainingNotches += len(batch)
-						fallbackCause = err
-
-						break
-					}
-
-					batch = batch[:0]
-				}
-			}
-
-			return uinputScrollRemainder(
-				delta, totalNotches, remainingNotches, scrollPixelsPerNotch,
-			)
+			return 0
 		}
 
 		remainY := sendScaledScroll(uinputScrollAxisVertical, deltaY)
@@ -340,22 +349,6 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 	}
 
 	return nil
-}
-
-// uinputScrollRemainder is the unsent part of a scroll, in pixels, for the
-// virtual pointer to finish. Zero when every notch went out, so rounding
-// leftovers don't become an opposite notch that Chromium cancels out.
-func uinputScrollRemainder(delta, totalNotches, remainingNotches, scale int) int {
-	if remainingNotches == 0 {
-		return 0
-	}
-
-	pixelsSent := (totalNotches - remainingNotches) * scale
-	if delta > 0 {
-		return max(delta-pixelsSent, 0)
-	}
-
-	return min(delta+pixelsSent, 0)
 }
 
 // wlrootsScrollNotch returns one notch's pixel step and discrete count, in

@@ -3,6 +3,7 @@
 package inject
 
 import (
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -97,30 +98,64 @@ func TestScrollNotches_Rounding(t *testing.T) {
 	}
 }
 
-// TestUinputScrollRemainder_WholeSend is a Hyprland regression test.
-func TestUinputScrollRemainder_WholeSend(t *testing.T) {
-	const scale = 30
-
+func TestWheelEvents(t *testing.T) {
 	tests := []struct {
-		name      string
-		delta     int
-		total     int
-		remaining int
-		want      int
+		name       string
+		delta      int
+		wantEvents int
+		wantTotal  int
 	}{
-		{name: "every notch sent, rounding left over", delta: -50, total: 2, remaining: 0, want: 0},
-		{name: "one of two sent hands on the rest", delta: 50, total: 2, remaining: 1, want: 20},
-		{name: "every notch sent, exact", delta: 60, total: 2, remaining: 0, want: 0},
-		{name: "nothing sent keeps the whole delta", delta: -50, total: 2, remaining: 2, want: -50},
-		{name: "half sent keeps the unsent half", delta: 120, total: 4, remaining: 2, want: 60},
+		{name: "one notch each", delta: -50, wantEvents: 2, wantTotal: -2},
+		{name: "under a notch", delta: 1, wantEvents: 1, wantTotal: 1},
+		{name: "at the cap", delta: 300, wantEvents: 10, wantTotal: 10},
+		{name: "over the cap", delta: 500, wantEvents: 10, wantTotal: 17},
+		{name: "go_bottom", delta: -1000000, wantEvents: 10, wantTotal: -33333},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			got := uinputScrollRemainder(testCase.delta, testCase.total, testCase.remaining, scale)
-			if got != testCase.want {
-				t.Fatalf("uinputScrollRemainder(%d, %d, %d) = %d, want %d",
-					testCase.delta, testCase.total, testCase.remaining, got, testCase.want)
+			events := wheelEvents(testCase.delta, wheelAtOnce)
+
+			total := 0
+			for _, notches := range events {
+				total += notches
+			}
+
+			if len(events) != testCase.wantEvents || total != testCase.wantTotal {
+				t.Fatalf("wheelEvents(%d) = %d events of %d notches, want %d of %d",
+					testCase.delta, len(events), total, testCase.wantEvents, testCase.wantTotal)
+			}
+		})
+	}
+}
+
+func TestWheelFrames(t *testing.T) {
+	tests := []struct {
+		name  string
+		delta int
+		want  int
+	}{
+		{name: "a page goes out at once", delta: -1500, want: 0},
+		{name: "over a page", delta: -1800, want: 12},
+		{name: "one event per notch", delta: 3000, want: 20},
+		{name: "go_bottom", delta: -1000000, want: 20},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			frames := wheelFrames(abs(testCase.delta))
+			if frames != testCase.want {
+				t.Fatalf("wheelFrames(%d) = %d, want %d", testCase.delta, frames, testCase.want)
+			}
+
+			var total float64
+			for frame := range frames {
+				total += pacedChunk(testCase.delta, frame, frames, scrollPixelsPerNotch)
+			}
+
+			want := math.Round(float64(testCase.delta)/scrollPixelsPerNotch) * scrollPixelsPerNotch
+			if frames > 0 && total != want {
+				t.Errorf("%d frames travel %v, want %v", frames, total, want)
 			}
 		})
 	}

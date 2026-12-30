@@ -179,9 +179,10 @@ alerts are `MessageBoxW` and need no tray.
 
 ⁸ **Hyprland scroll** uses the uinput wheel. Chromium and Electron there
 ignore a virtual-pointer scroll, and Hyprland drops one while a modifier is
-held. Other compositors do not use the uinput wheel for scroll. The compositor
-would apply the user's mouse settings to it, and natural scrolling would
-reverse it.
+held. A scroll over 1500 px goes out over several frames, because the kernel
+drops wheel events that Hyprland has not read in time. Other compositors do not
+use the uinput wheel for scroll. The compositor would apply the user's mouse
+settings to it, and natural scrolling would reverse it.
 
 ⁹ **windows/arm64 overlay** is GDI only, because the Direct2D binding is
 amd64-only.
