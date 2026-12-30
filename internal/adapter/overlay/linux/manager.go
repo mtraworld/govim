@@ -796,6 +796,7 @@ func (m *Manager) DrawMonitorSelect(
 
 	// X11 drops what is drawn into an unmapped window, so map first.
 	if m.x11 != nil {
+		m.x11.Resize()
 		m.x11.Show()
 		m.x11.DrawMonitorSelect(targets, style)
 

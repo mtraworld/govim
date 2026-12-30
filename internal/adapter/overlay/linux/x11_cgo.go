@@ -156,6 +156,7 @@ func (o *x11Overlay) surfaceHide() {
 }
 
 func (o *x11Overlay) showIndicator() {
+	o.Resize()
 	C.neru_x11_overlay_show(o.raw)
 }
 
