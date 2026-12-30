@@ -10,6 +10,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
 	platformlinux "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 )
@@ -20,9 +21,16 @@ const (
 )
 
 // paintRect draws one filled rectangle on the overlay and waits for the
-// compositor to show it. The real surface records the draw, so the hider can
-// take it off.
+// compositor to show it.
 func paintRect(t *testing.T, mgr *Manager, rect image.Rectangle) {
+	t.Helper()
+
+	paint(t, mgr, func(srf overlaySurface) { srf.rectPrim(rect, magenta, magenta, 0) })
+}
+
+// paint is paintRect for any drawing. The real surface records the draw, so
+// the hider can take it off.
+func paint(t *testing.T, mgr *Manager, draw func(srf overlaySurface)) {
 	t.Helper()
 
 	var srf overlaySurface
@@ -44,11 +52,11 @@ func paintRect(t *testing.T, mgr *Manager, rect image.Rectangle) {
 
 	if !srf.beginFrame() {
 		mgr.renderMu.Unlock()
-		t.Fatal("no buffer to draw the rectangle into")
+		t.Fatal("no buffer to draw into")
 	}
 
 	srf.clearFrame()
-	srf.rectPrim(rect, magenta, magenta, 0)
+	draw(srf)
 	srf.surfaceFlush()
 	mgr.renderMu.Unlock()
 
@@ -140,10 +148,16 @@ func TestManagerHideForCapture(t *testing.T) {
 	// well inside it at any scale up to 2.
 	painted := image.Rect(0, 0, 400, 400)
 	region := image.Rect(100, 100, 200, 200)
+	beside := image.Rect(500, 100, 600, 200)
 
 	background := rawCapture(t, mgr, backend, region)
+	besideBackground := rawCapture(t, mgr, backend, beside)
 
 	paintRect(t, mgr, painted)
+
+	if share := sameShare(rawCapture(t, mgr, backend, beside), besideBackground); share < 0.9 {
+		t.Fatalf("only %.2f of the screen beside the drawing still shows", share)
+	}
 
 	if share := magentaShare(rawCapture(t, mgr, backend, region)); share < 0.9 {
 		t.Fatalf(
@@ -215,27 +229,19 @@ func TestManagerIndicatorBadge(t *testing.T) {
 
 	paintRect(t, mgr, painted)
 
-	// Without a compositor the X server keeps no window pixels, so the overlay
-	// under a moved badge shows its background until redrawn. It isn't see-through
-	// there anyway.
-	if mgr.x11 == nil || mgr.x11.composited() {
-		drawTestBadge(mgr, underBadge.Min.Add(image.Pt(50, 50)))
-		time.Sleep(600 * time.Millisecond)
+	drawTestBadge(mgr, underBadge.Min.Add(image.Pt(50, 50)))
+	time.Sleep(600 * time.Millisecond)
 
-		if share := colorShare(rawCapture(t, mgr, backend, underBadge), cyan); share < 0.9 {
-			t.Fatalf("only %.2f of the raw copy shows the badge over the overlay, "+
-				"so the check below means nothing", share)
-		}
+	if share := colorShare(rawCapture(t, mgr, backend, underBadge), cyan); share < 0.9 {
+		t.Fatalf("only %.2f of the raw copy shows the badge over the overlay, "+
+			"so the check below means nothing", share)
+	}
 
-		drawTestBadge(mgr, badgeOnly.Min.Add(image.Pt(50, 50)))
-		time.Sleep(600 * time.Millisecond)
+	drawTestBadge(mgr, badgeOnly.Min.Add(image.Pt(50, 50)))
+	time.Sleep(600 * time.Millisecond)
 
-		if share := magentaShare(rawCapture(t, mgr, backend, underBadge)); share < 0.9 {
-			t.Fatalf("only %.2f of the overlay is left where the badge moved off it", share)
-		}
-	} else {
-		drawTestBadge(mgr, badgeOnly.Min.Add(image.Pt(50, 50)))
-		time.Sleep(600 * time.Millisecond)
+	if share := magentaShare(rawCapture(t, mgr, backend, underBadge)); share < 0.9 {
+		t.Fatalf("only %.2f of the overlay is left where the badge moved off it", share)
 	}
 
 	if share := colorShare(rawCapture(t, mgr, backend, badgeOnly), cyan); share < 0.9 {
@@ -258,5 +264,26 @@ func TestManagerIndicatorBadge(t *testing.T) {
 
 	if share := colorShare(rawCapture(t, mgr, backend, badgeOnly), cyan); share < 0.9 {
 		t.Fatalf("only %.2f of the raw copy shows the badge after the capture", share)
+	}
+}
+
+// hints.ui.border_width can be 0.
+func TestManagerHintBadge_NoBorder(t *testing.T) {
+	mgr := NewOverlayManager(zap.NewNop())
+	if mgr == nil {
+		t.Skip("skipping: no display")
+	}
+
+	t.Cleanup(mgr.Destroy)
+
+	badgeRect := image.Rect(700, 300, 900, 400)
+
+	paint(t, mgr, func(srf overlaySurface) {
+		srf.hintBadgePrim(badgeRect, 0, 0, badge.HintArrow{}, magenta, magenta, 0)
+	})
+
+	img := rawCapture(t, mgr, platform.DetectLinuxBackend().String(), badgeRect.Inset(10))
+	if share := magentaShare(img); share < 0.9 {
+		t.Fatalf("only %.2f of a badge without a border shows", share)
 	}
 }
