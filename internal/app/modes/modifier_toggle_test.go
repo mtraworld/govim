@@ -323,6 +323,57 @@ func TestHandleModifierToggle_SuppressedActivationModifierDoesNotToggleUntilRepr
 	}
 }
 
+// Ctrl+Shift+S enters a mode, and its releases never arrive. Shift is then
+// pressed again, but not as a tap.
+func TestHandleModifierToggle_PressAfterActivation(t *testing.T) {
+	chord := func(h *Handler) {
+		h.markHeldModifiersUsedInChord()
+		h.cancelPendingModifierToggle()
+	}
+
+	tests := []struct {
+		name string
+		// What happens while Shift is down.
+		during func(*Handler)
+	}{
+		{"chord", chord},
+		{"passed through chord", func(h *Handler) { h.cancelPendingModifierToggle() }},
+		{"chord, then another modifier", func(h *Handler) {
+			chord(h)
+			h.handleModifierToggle("__modifier_alt_down")
+			chord(h)
+			h.handleModifierToggle("__modifier_alt_up")
+		}},
+		{"mode switch", func(h *Handler) {
+			h.clearStickyModifiers()
+			h.cancelPendingModifierToggle()
+		}},
+		{"held too long", func(h *Handler) {
+			h.config.StickyModifiers.TapMaxDuration = 1
+
+			time.Sleep(5 * time.Millisecond)
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			testHandler := newTestHandler()
+			testHandler.SuppressModifiersForHotkey(action.ModCtrl | action.ModShift)
+
+			testHandler.mu.Lock()
+			testHandler.handleModifierToggle("__modifier_shift_down")
+			test.during(testHandler)
+			testHandler.handleModifierToggle("__modifier_shift_up")
+			timers := len(testHandler.pendingModifierTimers)
+			testHandler.mu.Unlock()
+
+			if timers != 0 {
+				t.Errorf("Shift left %d toggle timer(s), want none", timers)
+			}
+		})
+	}
+}
+
 func TestHandleModifierToggle_SuppressExpiry(t *testing.T) {
 	testHandler := newTestHandler()
 
