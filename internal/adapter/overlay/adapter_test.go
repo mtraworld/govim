@@ -102,6 +102,8 @@ type screenManager struct {
 	resizes int
 	drawn   []*renderhints.Hint
 	cleared int
+	// uncommitted is set from a clear until the next flush.
+	uncommitted bool
 
 	searchQuery   string
 	searchResults int
@@ -154,7 +156,12 @@ func (m *screenManager) Show() { m.visible = true }
 
 func (m *screenManager) Hide() { m.visible = false }
 
-func (m *screenManager) Clear() { m.cleared++ }
+func (m *screenManager) Clear() {
+	m.cleared++
+	m.uncommitted = true
+}
+
+func (m *screenManager) Flush() { m.uncommitted = false }
 
 func (m *screenManager) ResizeToActiveScreen() { m.resizes++ }
 
@@ -1272,6 +1279,10 @@ func TestAdapterShowFrame_NoDraw(t *testing.T) {
 
 			if manager.cleared != 1 {
 				t.Errorf("surface cleared %d times, want 1", manager.cleared)
+			}
+
+			if manager.uncommitted {
+				t.Error("the clear was not flushed, so the previous mode still shows")
 			}
 
 			if !manager.visible {
