@@ -12,11 +12,14 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
-// newLinuxSystemAdapter builds the adapter for backend and tells it whether
-// this session scrolls through the uinput wheel.
+// newLinuxSystemAdapter builds the adapter for backend, with the pointer query
+// and scrolling that Hyprland needs.
 func newLinuxSystemAdapter(backend LinuxBackend) *linux.SystemAdapter {
+	hyprland := IsHyprlandSession()
+	linux.SetSkipCursorQuery(hyprland)
+
 	adapter := linux.NewSystemAdapter(backend.String())
-	adapter.SetUinputScroll(IsHyprlandSession())
+	adapter.SetUinputScroll(hyprland)
 
 	return adapter
 }

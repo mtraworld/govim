@@ -138,7 +138,12 @@ func ensureWlrootsState() error {
 		)
 	}
 
-	client := C.neru_wlr_connect()
+	queryCursor := C.int(1)
+	if skipCursorQuery.Load() {
+		queryCursor = 0
+	}
+
+	client := C.neru_wlr_connect(queryCursor)
 	if client == nil {
 		return derrors.New(
 			derrors.CodeActionFailed,

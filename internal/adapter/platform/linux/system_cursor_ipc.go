@@ -6,6 +6,7 @@ import (
 	"context"
 	"image"
 	"os"
+	"sync/atomic"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 )
@@ -23,6 +24,15 @@ func waylandCompositorCursorPosition(ctx context.Context) (image.Point, bool) {
 	}
 
 	return hyprlandCursorPosition(ctx)
+}
+
+var skipCursorQuery atomic.Bool
+
+// SetSkipCursorQuery turns off the Wayland cursor position query. Hyprland
+// answers it in logical pixels, not the buffer pixels the protocol asks for, so
+// its CLI is asked instead. Set it before anything connects.
+func SetSkipCursorQuery(skip bool) {
+	skipCursorQuery.Store(skip)
 }
 
 // hyprlandCursorPosition reads `hyprctl -j cursorpos`. x/y are logical pixels,
