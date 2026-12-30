@@ -151,6 +151,9 @@ type Animator struct {
 	mu     sync.Mutex
 	reqCh  chan scrollRequest
 	stopCh chan struct{}
+	// pending counts the requests that are queued or running. modified counts
+	// the ones with a modifier.
+	pending, modified int
 
 	// injectSem is a size-1 semaphore held across each session open, chunk
 	// and close. Once Stop holds it, no chunk is in flight or will start. It
@@ -178,6 +181,14 @@ func NewWholePixels(begin func(action.Modifiers) (Session, error)) *Animator {
 // Stop cancels any animation in flight and waits for its current chunk.
 func (a *Animator) Stop() {
 	a.mu.Lock()
+
+	// The worker may exit without taking the queued request.
+	select {
+	case queued := <-a.reqCh:
+		a.countLocked(queued, -1)
+	default:
+	}
+
 	stopCh := a.stopCh
 	a.reqCh = nil
 	a.stopCh = nil
@@ -193,6 +204,22 @@ func (a *Animator) Stop() {
 	a.injectSem <- struct{}{}
 
 	<-a.injectSem
+}
+
+// Busy reports whether a scroll is queued or running.
+func (a *Animator) Busy() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.pending > 0
+}
+
+// HoldsModifier reports whether a scroll with a modifier is queued or running.
+func (a *Animator) HoldsModifier() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.modified > 0
 }
 
 // Animate hands a request to the worker, replacing any request already queued.
@@ -225,10 +252,22 @@ func (a *Animator) Animate(
 	a.enqueueLocked(req)
 }
 
+// countLocked adds change to the counts that req belongs to. Caller must hold
+// a.mu.
+func (a *Animator) countLocked(req scrollRequest, change int) {
+	a.pending += change
+
+	if req.modifiers != 0 {
+		a.modified += change
+	}
+}
+
 // enqueueLocked queues req, folding in any request the worker hasn't taken.
 // Caller must hold a.mu, which makes this the only producer, so the send
 // after draining can't block.
 func (a *Animator) enqueueLocked(req scrollRequest) {
+	a.countLocked(req, 1)
+
 	select {
 	case a.reqCh <- req:
 		return
@@ -237,6 +276,8 @@ func (a *Animator) enqueueLocked(req scrollRequest) {
 
 	select {
 	case queued := <-a.reqCh:
+		a.countLocked(queued, -1)
+
 		req = composeUndelivered(req, queued, queued.deltaX, queued.deltaY)
 	default:
 	}
@@ -292,6 +333,11 @@ func (a *Animator) runRequest(
 ) {
 	for {
 		next, restart := a.runOnce(req, reqCh, stopCh, timer)
+
+		a.mu.Lock()
+		a.countLocked(req, -1)
+		a.mu.Unlock()
+
 		if !restart {
 			return
 		}
