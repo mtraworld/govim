@@ -1,0 +1,14 @@
+#!/bin/bash
+# The hotkey shows the hints, and typing a label clicks what it is on.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_neru; open_page
+label=$(label) || fail "the button has no hint"
+niwa key "$m" ctrl+shift+space
+sees $yellow > /dev/null || fail "the hotkey shows no hints"
+sees $magenta > /dev/null || fail "the hints hide the page"
+niwa type "$m" "$label"; sleep 0.5
+niwa key "$m" shift+l
+sees $green > /dev/null || fail "typed $label and Shift+L, but the button was not clicked"
+niwa key "$m" escape
+gone $yellow || fail "the hints stay after Escape"

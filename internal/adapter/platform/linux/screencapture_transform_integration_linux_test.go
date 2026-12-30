@@ -27,8 +27,8 @@ var quadrantColors = [4]color.RGBA{
 }
 
 // TestCaptureScreenRegion_Transformed changes the output and
-// its background. It runs only with desktop tests enabled, on a headless sway
-// output.
+// its background. It runs only with desktop tests enabled, on an output of
+// headless sway or of a virtual machine.
 func TestCaptureScreenRegion_Transformed(t *testing.T) {
 	if testing.Short() || os.Getenv("NERU_DESKTOP_TESTS") == "" {
 		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")
@@ -44,8 +44,9 @@ func TestCaptureScreenRegion_Transformed(t *testing.T) {
 	}
 
 	original := swayOutput(t, swaymsg)
-	if !strings.HasPrefix(original.name, "HEADLESS-") {
-		t.Skipf("output %s is a real monitor; this test only rotates a headless one", original.name)
+	if !strings.HasPrefix(original.name, "HEADLESS-") &&
+		!strings.HasPrefix(original.name, "Virtual-") {
+		t.Skipf("output %s is a real monitor; this test only rotates a virtual one", original.name)
 	}
 
 	background := writeQuadrantBackground(t)

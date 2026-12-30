@@ -1,0 +1,37 @@
+# Shared by prepare and the checks. Sourced with $m set to the machine.
+kind=${NIWA_RECIPE:-$m} # a copy of a machine has another name
+magenta=ff00ff green=00ff00 blue=0000ff cyan=00ffff # page.html
+yellow=ffff00 orange=ff8000                         # config.toml
+
+fail() { echo "$1"; exit 1; }
+
+start_neru() {
+  niwa app "$m" neru launch --config /opt/neru/config.toml
+  niwa run --wait 10 "$m" neru status > /dev/null 2>&1 || { niwa log "$m" | head -c 600; fail "neru did not start"; }
+}
+
+open_page() {
+  niwa open "$m" page.html
+  sees $magenta 1 60 > /dev/null || fail "the page did not open" # a busy machine starts Firefox slowly
+}
+
+# Waits until a colour is on the screen and stands still, and prints its box.
+sees() { niwa find "$m" "$1" --monitor "${2:-1}" --wait "${3:-10}" 2> /dev/null; } # COLOUR [MONITOR] [SECONDS]
+
+gone() { # COLOUR [MONITOR]
+  for _ in $(seq 25); do niwa find "$m" "$1" --monitor "${2:-1}" > /dev/null 2>&1 || return 0; sleep 0.2; done
+  return 1
+}
+
+# The label that Neru gives to the button. Browsers keep adding elements after a page
+# loads, which changes the labels, so three answers in a row must agree.
+label() { # [QUERY-FLAG...]
+  local now last= same=0
+  for _ in $(seq 25); do
+    now=$(niwa run "$m" neru query hints "$@" --json 2> /dev/null | jq -r '[.hints[]? | select(.title == "target")][0].label // empty | ascii_downcase' || true)
+    [ -n "$now" ] && [ "$now" = "$last" ] && same=$((same + 1)) || same=0
+    [ $same = 2 ] && echo "$now" && return
+    last=$now; sleep 0.5
+  done
+  return 1
+}

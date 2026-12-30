@@ -1,0 +1,16 @@
+#!/bin/bash
+# Scroll mode takes the keys, and gives them back when it ends.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_neru; open_page
+niwa click "$m" 960 700 # the page gets the keys and the pointer
+niwa key "$m" ctrl+shift+s; sleep 1
+for _ in 1 2; do niwa key "$m" j; sleep 0.2; done
+gone $magenta || fail "j did not scroll the page"
+! niwa find "$m" $cyan > /dev/null 2>&1 || fail "j also went to the page"
+! niwa find "$m" $blue > /dev/null 2>&1 || fail "the end of the page shows before Shift+G"
+niwa key "$m" shift+g
+sees $blue > /dev/null || fail "Shift+G did not scroll to the end of the page"
+niwa key "$m" escape; sleep 0.5
+niwa key "$m" j
+sees $cyan > /dev/null || fail "after Escape, the page did not get the key j"

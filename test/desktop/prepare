@@ -1,0 +1,37 @@
+#!/bin/bash
+# Gets a machine ready for Neru, once: GNOME's extension, the prompt that asks whether
+# Neru may control the pointer, and packages on X11.
+set -euo pipefail
+m=$1; . ./lib.sh
+if [ "$kind" = debian-x11 ]; then
+  # A compositor for the check that needs one, and setxkbmap for the Go tests.
+  niwa run "$m" sudo apt-get install -y -qq picom x11-xkb-utils > /dev/null
+fi
+if [ "$kind" = gnome ]; then
+  # GNOME loads the extension at login only, so install it and log in again.
+  id=neru@y3owk1n.github.io
+  start_neru; sleep 1
+  niwa quit "$m" neru
+  niwa run "$m" sh -c "gsettings set org.gnome.shell enabled-extensions \"['$id']\"; rm /tmp/session.env; sudo systemctl restart gdm"
+  for _ in $(seq 60); do
+    niwa run "$m" sh -c "test -s /tmp/session.env && gnome-extensions info $id | grep -q 'State: ACTIVE'" 2> /dev/null && break
+    sleep 0.5
+  done
+  sleep 1
+fi
+start_neru
+if [ "$kind" = gnome ] || [ "$kind" = kde ]; then
+  approved() { niwa run "$m" sh -c 'ls ~/.local/state/neru/remote-desktop.*' > /dev/null 2>&1; }
+  sleep 3
+  for _ in 1 2 3 4 5; do # the first click after a login can be lost
+    case $kind in
+      kde) niwa click "$m" --text Allow --wait 10 ;;
+      gnome) niwa click "$m" --text "Allow Remote Interaction" --wait 10; sleep 1; niwa click "$m" --text Share ;;
+    esac || true # the prompt may be gone already
+    sleep 1.5
+    approved && break
+  done
+  approved || { niwa shot "$m" "$PWD/build/prepare-$m.png"; fail "the prompt was not approved"; }
+fi
+# Saved while Neru is still exiting, it would block the next start.
+niwa quit "$m" neru

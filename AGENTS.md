@@ -45,6 +45,8 @@ Before pushing, run `just ci`. It runs the recipes CI gates on, on your host onl
 
 Single test: `go test -run TestScrollMode_HandleKey_DoesNothing ./internal/app/modes/`. Integration tests need `-tags=integration`.
 
+For a change to input, overlays or hints on Linux, run `cd test/desktop && niwa check`. It uses Neru on real desktops in virtual machines, and works on a Mac too.
+
 ## Architecture
 
 Hexagonal (ports and adapters). Domain and application logic are pure Go. Every OS capability is an interface in `internal/ports` implemented by an adapter in `internal/adapter`.

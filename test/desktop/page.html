@@ -1,0 +1,15 @@
+<!doctype html>
+<title>page</title>
+<!-- The checks look for these colours on the screen. A click turns the magenta button
+     green, the letter j turns the bar cyan, and only the end of the page is blue. One
+     j can scroll 650 px, and one Shift+G has to reach the end. -->
+<style>
+  body { margin: 0; height: 5000px; background: #fff }
+  button { position: absolute; left: 60px; top: 150px; width: 200px; height: 40px; border: 0; background: #f0f; color: #f0f }
+  #bar { position: fixed; left: 400px; top: 60px; width: 200px; height: 40px; background: #ccc }
+  #end { position: absolute; left: 60px; top: 4900px; width: 400px; height: 100px; background: #00f }
+</style>
+<button onclick="this.style.background = this.style.color = '#0f0'">target</button>
+<div id="bar"></div>
+<div id="end"></div>
+<script>onkeydown = e => { if (e.key == 'j') bar.style.background = '#0ff' }</script>

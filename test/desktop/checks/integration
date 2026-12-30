@@ -1,0 +1,23 @@
+#!/bin/bash
+# The Go tests that need a display, in the packages that build-neru names. A test that
+# skips here runs nowhere, so only the other display server is a good reason.
+set -euo pipefail
+m=$1; . ./lib.sh
+case $kind in
+  sway) other='X11' ;;
+  debian-x11)
+    other='Wayland|wlroots|sway'
+    niwa run "$m" xsetroot -solid '#336699' ;; # on black, a black overlay would look clear
+  *) echo "Sway and X11 are enough"; exit 77 ;;
+esac
+root=$(git rev-parse --show-toplevel)
+for test in build/tests/*; do
+  name=$(basename "$test")
+  # The other tests of a package read the source code, and run without a display.
+  tests=$(sed -nE 's/^func (Test[A-Za-z0-9_]+)\(.*/\1/p' "$root/internal/${name//-//}"/*_integration*_test.go | paste -sd '|' -)
+  log=$(niwa run "$m" env NERU_DESKTOP_TESTS=1 "/opt/neru/tests/$name" -test.v -test.run "^($tests)\$" 2>&1 < /dev/null) || { tail -n 60 <<< "$log"; fail "$name failed"; }
+  skipped=$(grep -B1 -E '^ *--- SKIP' <<< "$log" | grep '_test.go:' | grep -vE "$other" || true)
+  [ -z "$skipped" ] || fail "$name skipped a test: $skipped"
+  grep -q '^=== RUN' <<< "$log" || fail "$name ran no test"
+  echo "$name: $(grep -c '^--- PASS' <<< "$log") passed"
+done

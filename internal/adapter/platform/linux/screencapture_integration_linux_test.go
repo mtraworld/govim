@@ -11,8 +11,8 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
-// These need a live display server (Xvfb or headless wlroots) and are the only
-// tests that run the native capture bridges.
+// These need a live display server (test/desktop/checks/integration) and are the
+// only tests that run the native capture bridges.
 //
 // Run with: go test -tags=integration ./internal/adapter/platform/linux/
 

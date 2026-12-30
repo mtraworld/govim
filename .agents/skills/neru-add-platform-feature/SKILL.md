@@ -33,6 +33,8 @@ capability matrix lists it as unimplemented there.
   could read the stub's `nil` as success, so that a later "implementation"
   that silently does nothing fails a test.
   `internal/adapter/platform/AGENTS.md` names the ones that exist.
+- On Linux, `cd test/desktop && niwa check <machine>` uses Neru on a real
+  desktop. Run it for each desktop you touched.
 
 ## Docs (same change, not a follow-up)
 
