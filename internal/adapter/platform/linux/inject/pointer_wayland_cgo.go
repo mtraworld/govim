@@ -345,17 +345,23 @@ func wlrootsScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error
 	// The exact distance, as smooth scroll sends it.
 	if deltaY != 0 {
 		// Wayland's positive axis is down, the caller's is up.
-		err := linux.WaylandScrollContinuous(0, -float64(deltaY))
+		err := linux.WaylandScrollContinuous(0, -float64(deltaY), scrollsInSteps())
 		if err != nil {
 			return err
 		}
 	}
 
 	if deltaX != 0 {
-		return linux.WaylandScrollContinuous(1, float64(deltaX))
+		return linux.WaylandScrollContinuous(1, float64(deltaX), scrollsInSteps())
 	}
 
 	return nil
+}
+
+// scrollsInSteps reports whether libei scrolls go out as wheel steps, see
+// linux.WaylandScrollContinuous.
+func scrollsInSteps() bool {
+	return platform.DetectLinuxBackend() == platform.BackendWaylandCOSMIC
 }
 
 // waylandScrollSession injects an animated Wayland scroll as continuous axis
@@ -406,14 +412,14 @@ func (s *waylandScrollSession) Granularity() float64 { return 0 }
 func (s *waylandScrollSession) Inject(deltaX, deltaY float64) error {
 	if deltaY != 0 {
 		// Wayland's positive axis is down, the caller's is up.
-		err := linux.WaylandScrollFrame(0, -deltaY)
+		err := linux.WaylandScrollFrame(0, -deltaY, scrollsInSteps())
 		if err != nil {
 			return err
 		}
 	}
 
 	if deltaX != 0 {
-		return linux.WaylandScrollFrame(1, deltaX)
+		return linux.WaylandScrollFrame(1, deltaX, scrollsInSteps())
 	}
 
 	return nil

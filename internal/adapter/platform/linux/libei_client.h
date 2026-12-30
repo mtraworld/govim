@@ -44,6 +44,10 @@ int neru_ei_button(NeruEiClient *c, int button, int pressed);
 // Returns 1 on success.
 int neru_ei_scroll(NeruEiClient *c, int axis, double delta);
 
+// Emits a scroll as wheel steps, value120 to one step. Otherwise as
+// neru_ei_scroll.
+int neru_ei_scroll_steps(NeruEiClient *c, int axis, int value120);
+
 // Presses or releases an evdev keycode. Returns 1 on success, 0 when the
 // session has no keyboard.
 int neru_ei_key(NeruEiClient *c, int keycode, int pressed);
