@@ -98,8 +98,11 @@ Hints read window positions from the compositor.
   misaligned. Floating and fullscreen windows are fine. Releases after 26.04
   report tiled windows too
   ([niri#4711](https://github.com/niri-wm/niri/pull/4711)), and hints line up.
-- **River, Wayfire, labwc, mango, Budgie:** Neru cannot read positions, so it
-  places hints in native apps relative to the window, not the screen.
+- **River, Wayfire, labwc, mango, Budgie:** Neru can read which monitor a
+  window is on, but not where on it. Hints in native apps line up when the
+  window starts at the monitor's top left corner, and are offset otherwise. On
+  Wayfire, add `foreign-toplevel` to `plugins` in `wayfire.ini`. Without it Neru
+  finds no hints on a second monitor.
 
 On River, Wayfire, labwc, mango and Budgie, `--capture-scope window` falls back
 to the full screen. This applies to grid modes, `vision`, `contour` and

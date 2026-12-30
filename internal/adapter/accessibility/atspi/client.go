@@ -124,6 +124,7 @@ type Client struct {
 	logger         *zap.Logger
 	settingsSource ax.SettingsSource
 	windowOrigin   windowOriginSource
+	focusedMonitor func() (image.Rectangle, bool) // see monitorOrigin
 
 	// x11 turns off the page correction in page_scale.go. X11 windows are
 	// measured in device pixels, as a page is.
@@ -186,6 +187,7 @@ func New(logger *zap.Logger, settingsSource ax.SettingsSource) *Client {
 		logger:         logger.Named("accessibility.atspi"),
 		settingsSource: settingsSource,
 		windowOrigin:   newWindowOriginSource(backend, logger),
+		focusedMonitor: focusedMonitorSource(backend),
 		x11:            backend == platform.BackendX11,
 	}
 	client.uiWatch = newUIWatcher(client.logger, client.dialA11yBus)
@@ -528,15 +530,16 @@ func (c *Client) placementFor(
 
 	if originErr != nil {
 		// No origin is routine. A source that fails to respond leaves every hint
-		// misplaced, so report it.
+		// misplaced, so report it. The monitor's corner still puts them on the
+		// right monitor.
 		c.reportOriginFailure(originErr)
 
-		return screen, false
+		origin, originKnown = c.monitorOrigin(frameRect)
+	} else {
+		// The source replied, even if with no position, so warn on the next
+		// failure.
+		c.clearOriginFailure()
 	}
-
-	// The source replied, even if with no position, so warn on the next
-	// failure.
-	c.clearOriginFailure()
 
 	if !originKnown {
 		return screen, false

@@ -751,6 +751,25 @@ const (
 	WlrBtnMiddle = 0x112
 )
 
+// WaylandFocusedWindowScreen returns the bounds of the monitor the focused
+// window is on, false when the compositor does not say.
+func WaylandFocusedWindowScreen() (image.Rectangle, bool) {
+	err := ensureWlrootsState()
+	if err != nil {
+		return image.Rectangle{}, false
+	}
+
+	globalWlrootsState.mu.RLock()
+	defer globalWlrootsState.mu.RUnlock()
+
+	var x, y, w, h C.int32_t
+	if C.neru_wlr_focused_toplevel_output(globalWlrootsState.client, &x, &y, &w, &h) == 0 {
+		return image.Rectangle{}, false
+	}
+
+	return image.Rect(int(x), int(y), int(x)+int(w), int(y)+int(h)), true
+}
+
 // wlrootsFocusedWindowGeometry returns the activated toplevel's global bounds.
 // Only cosmic-comp's zcosmic_toplevel_info_v1 has geometry, elsewhere it's
 // CodeNotSupported. found=false with nil error means nothing activated or

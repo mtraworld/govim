@@ -189,6 +189,11 @@ const (
 	WlrBtnMiddle = 0x112
 )
 
+// WaylandFocusedWindowScreen needs CGO.
+func WaylandFocusedWindowScreen() (image.Rectangle, bool) {
+	return image.Rectangle{}, false
+}
+
 // wlrootsFocusedWindowGeometry needs CGO.
 func wlrootsFocusedWindowGeometry() (image.Rectangle, bool, error) {
 	return image.Rectangle{}, false, derrors.New(

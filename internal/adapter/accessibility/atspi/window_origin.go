@@ -38,9 +38,21 @@ func (c *Client) reportOriginFailure(err error) {
 	c.originFailure.Store(&reason)
 
 	c.logger.Warn(
-		"Could not read the focused window's position; hints stay window-relative",
+		"Could not read the focused window's position; hints may be offset",
 		zap.Error(err),
 	)
+}
+
+// monitorOrigin returns the corner of the monitor the focused window is on, for
+// a window whose place on it is unknown. ok is false when frame is on that
+// monitor already, because XWayland apps report screen coordinates.
+func (c *Client) monitorOrigin(frame image.Rectangle) (image.Point, bool) {
+	monitor, ok := c.focusedMonitor()
+	if !ok || frame.Min.Add(frame.Size().Div(2)).In(monitor) { //nolint:mnd // the center
+		return image.Point{}, false
+	}
+
+	return monitor.Min, true
 }
 
 // clearOriginFailure forgets the last reason, so a later failure warns again.
@@ -153,6 +165,16 @@ func (s noWindowOrigin) originFor(frame windowFrame) (image.Point, bool, error) 
 		"no window-origin source on linux backend "+s.backend.String()+
 			": this compositor exposes no way to ask where the focused window is",
 	)
+}
+
+// focusedMonitorSource returns what tells the focused window's monitor. Only
+// zwlr_foreign_toplevel_manager_v1 does.
+func focusedMonitorSource(backend platform.LinuxBackend) func() (image.Rectangle, bool) {
+	if backend == platform.BackendWaylandWlroots || backend == platform.BackendWaylandKDE {
+		return linux.WaylandFocusedWindowScreen
+	}
+
+	return func() (image.Rectangle, bool) { return image.Rectangle{}, false }
 }
 
 // newWindowOriginSource picks the geometry source for backend. The backend

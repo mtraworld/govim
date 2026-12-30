@@ -588,3 +588,57 @@ func TestSwayComputeOrigin(t *testing.T) {
 		t.Fatal("expected a tree with no focused node to have no origin")
 	}
 }
+
+func TestClient_MonitorOrigin(t *testing.T) {
+	second := image.Rect(1920, 0, 4480, 1440)
+
+	tests := []struct {
+		name    string
+		frame   image.Rectangle
+		monitor image.Rectangle
+		want    image.Point
+		wantOK  bool
+	}{
+		{
+			"window coordinates on the second monitor",
+			image.Rect(0, 0, 2560, 1400),
+			second,
+			second.Min,
+			true,
+		},
+		{
+			"screen coordinates on the second monitor",
+			image.Rect(2000, 100, 2800, 700),
+			second,
+			image.Point{},
+			false,
+		},
+		{
+			"the first monitor",
+			image.Rect(0, 0, 900, 700),
+			image.Rect(0, 0, 1920, 1200),
+			image.Point{},
+			false,
+		},
+		{"an unknown monitor", image.Rect(0, 0, 900, 700), image.Rectangle{}, image.Point{}, false},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := &Client{focusedMonitor: func() (image.Rectangle, bool) {
+				return testCase.monitor, !testCase.monitor.Empty()
+			}}
+
+			got, ok := client.monitorOrigin(testCase.frame)
+			if got != testCase.want || ok != testCase.wantOK {
+				t.Errorf(
+					"monitorOrigin() = %v, %v, want %v, %v",
+					got,
+					ok,
+					testCase.want,
+					testCase.wantOK,
+				)
+			}
+		})
+	}
+}
