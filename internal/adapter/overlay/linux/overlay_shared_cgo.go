@@ -35,8 +35,7 @@ type overlaySurface interface {
 	surfaceScale() float64
 
 	// ensureBuffers prepares the drawing target without selecting it
-	// (Wayland's setup_buffers, a no-op on X11). Some paths call it without
-	// selecting a frame after.
+	// (Wayland's setup_buffers, a no-op on X11).
 	ensureBuffers()
 
 	// beginFrame makes a target current. False means skip the frame. Wayland
@@ -899,16 +898,15 @@ func (o *sharedOverlay) repaintHints(
 	o.srf.surfaceFlush()
 }
 
-// drawHintSearchInput paints the search badge over the hints with no buffer
-// selection or clear, and flushes immediately to avoid lag. It relies on a
-// clearing hints draw before each badge draw (`applyHintSearchFilter`).
+// drawHintSearchInput paints the search badge over the hints. It skips
+// ensureBuffers, beginFrame and the clear, since each can lose the hints. It
+// relies on a clearing hints draw before each badge draw
+// (`applyHintSearchFilter`).
 func (o *sharedOverlay) drawHintSearchInput(
 	label string,
 	frame hintscomponent.SearchInputFrame,
 	style hintscomponent.SearchInputStyle,
 ) image.Rectangle {
-	o.srf.ensureBuffers()
-
 	box, text, radius := style.Layout(label, frame, o.srf.surfaceScale())
 	bounds := o.offset(box)
 
