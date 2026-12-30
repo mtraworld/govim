@@ -248,17 +248,17 @@ func scrollNotches(delta int) int {
 	return max((abs(delta)+scrollPixelsPerNotch/2)/scrollPixelsPerNotch, 1)
 }
 
-// The kernel holds 64 input events for a reader, three for each wheel event, and
-// drops them all when more come. These keep room for a compositor that is a few
-// frames late.
+// The kernel holds 256 input events for a reader, three for each wheel event,
+// and drops them all when more come.
 const (
 	// wheelAtOnce caps the wheel events of a scroll that goes out in one write.
 	wheelAtOnce = 10
 	// wheelPerFrame caps the wheel events of one frame of a longer scroll.
 	wheelPerFrame = 5
-	// maxWheelEvents caps the events of one whole scroll. Past it each event
-	// carries more notches, so go_bottom doesn't leave an app seconds behind.
-	maxWheelEvents = 100
+	// maxWheelEvents caps the events of one whole scroll, so all of them fit
+	// even when the compositor reads none meanwhile. Past it each event carries
+	// more notches.
+	maxWheelEvents = 80
 	// maxNotchesAtOnce is the longest scroll that goes out in one write, up to
 	// five notches an event. Browsers scroll at most one page per event.
 	maxNotchesAtOnce = 50
