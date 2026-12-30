@@ -10,6 +10,7 @@
 #include <X11/extensions/shape.h>
 #include <cairo/cairo-xlib.h>
 #include <cairo/cairo.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -432,20 +433,37 @@ static void neru_x11_overlay_color(cairo_t *cr, unsigned int color) {
 	cairo_set_source_rgba(cr, r, g, b, a);
 }
 
+// Marks a rectangle, or only its outline and corners when it has no fill, so
+// the screen inside it keeps updating.
+static void neru_x11_overlay_mark_shape(
+    NeruX11Overlay *overlay, double x, double y, double width, double height, double radius, unsigned int fill,
+    double stroke_width) {
+	double left = x - stroke_width / 2.0;
+	double top = y - stroke_width / 2.0;
+	double outer_width = width + stroke_width;
+	double outer_height = height + stroke_width;
+	if ((fill >> 24) != 0) {
+		neru_x11_overlay_mark(overlay, left, top, outer_width, outer_height);
+		return;
+	}
+	neru_x11_overlay_mark(overlay, left, top, outer_width, stroke_width);
+	neru_x11_overlay_mark(overlay, left, top + height, outer_width, stroke_width);
+	neru_x11_overlay_mark(overlay, left, top, stroke_width, outer_height);
+	neru_x11_overlay_mark(overlay, left + width, top, stroke_width, outer_height);
+	if (radius <= 0)
+		return;
+	double corner = fmin(radius, fmin(width, height) / 2.0) + stroke_width;
+	neru_x11_overlay_mark(overlay, left, top, corner, corner);
+	neru_x11_overlay_mark(overlay, left + outer_width - corner, top, corner, corner);
+	neru_x11_overlay_mark(overlay, left, top + outer_height - corner, corner, corner);
+	neru_x11_overlay_mark(overlay, left + outer_width - corner, top + outer_height - corner, corner, corner);
+}
+
 void neru_x11_overlay_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, unsigned int fill, unsigned int stroke,
     double stroke_width) {
 	cairo_t *cr = overlay->cr;
-	double half = stroke_width / 2.0;
-	if ((fill >> 24) != 0) {
-		neru_x11_overlay_mark(overlay, x - half, y - half, width + stroke_width, height + stroke_width);
-	} else {
-		// Only the outline, so the screen inside it keeps updating.
-		neru_x11_overlay_mark(overlay, x - half, y - half, width + stroke_width, stroke_width);
-		neru_x11_overlay_mark(overlay, x - half, y + height - half, width + stroke_width, stroke_width);
-		neru_x11_overlay_mark(overlay, x - half, y - half, stroke_width, height + stroke_width);
-		neru_x11_overlay_mark(overlay, x + width - half, y - half, stroke_width, height + stroke_width);
-	}
+	neru_x11_overlay_mark_shape(overlay, x, y, width, height, 0, fill, stroke_width);
 	cairo_save(cr);
 	cairo_rectangle(cr, x, y, width, height);
 	neru_x11_overlay_color(cr, fill);
@@ -478,8 +496,7 @@ void neru_x11_overlay_rounded_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, double radius, unsigned int fill,
     unsigned int stroke, double stroke_width, double opacity) {
 	cairo_t *cr = overlay->cr;
-	double half = stroke_width / 2.0;
-	neru_x11_overlay_mark(overlay, x - half, y - half, width + stroke_width, height + stroke_width);
+	neru_x11_overlay_mark_shape(overlay, x, y, width, height, radius, fill, stroke_width);
 	cairo_save(cr);
 	// Below full opacity fill and stroke fade as one layer, so the fill does
 	// not show through the stroke. The clip keeps the group to the shape.
