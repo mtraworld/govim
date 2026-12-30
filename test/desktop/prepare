@@ -27,9 +27,9 @@ if [ "$kind" = gnome ] || [ "$kind" = kde ]; then
   sleep 3
   for _ in 1 2 3 4 5; do # the first click after a login can be lost
     case $kind in
-      kde) niwa click "$m" 1190 703 ;;
-      gnome) niwa click "$m" 885 323; sleep 1; niwa click "$m" 926 189 ;;
-    esac
+      kde) niwa click "$m" --text Allow --wait 10 ;;
+      gnome) niwa click "$m" --text "Allow Remote Interaction" --wait 10; sleep 1; niwa click "$m" --text Share ;;
+    esac || true # the prompt may be gone already
     sleep 1.5
     approved && break
   done
