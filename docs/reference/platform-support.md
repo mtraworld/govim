@@ -219,11 +219,8 @@ Linux and Windows have no exclusives.
 A gap is anything you can write that means less on a platform than on macOS.
 A boundary is a requirement the platform imposes, not something Neru lacks.
 
-**Linux**: two gaps.
+**Linux**: one gap.
 
-- **A Wayland monitor's resolution or scale change** needs a
-  [daemon restart](../guide/troubleshooting.md#restart-the-daemon) before
-  overlays fit it again. Plugging in or removing a monitor is tracked live.
 - **X11 scrolls in whole 30 px wheel notches**, at most 50 per scroll, so
   `scroll_step` is rounded and `go_bottom` stops after 1500 px.
 

@@ -81,7 +81,8 @@ func (o *wlrootsOverlay) Show() {
 	}
 }
 
-// Resize is a no-op. Wayland layer shells auto-resize with their output.
+// Resize is a no-op. The compositor resizes layer surfaces with their output,
+// and the next draw makes new buffers.
 func (o *wlrootsOverlay) Resize() {}
 
 func (o *wlrootsOverlay) Destroy() {
