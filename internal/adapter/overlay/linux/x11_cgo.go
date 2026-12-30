@@ -248,15 +248,11 @@ func (o *x11Overlay) hideBadgePrim(slot int) {
 	C.neru_x11_overlay_hide_badge(o.raw, C.int(slot))
 }
 
-// composited reports whether a compositing manager is running on the screen.
-func (o *x11Overlay) composited() bool {
-	return o != nil && o.raw != nil && C.neru_x11_overlay_composited(o.raw) != 0
-}
-
-// x11CompositorSettle is how long a capture waits after the clear for the
-// compositor to repaint, since X11 doesn't say. 40 ms was too short for picom's
+// x11RepaintSettle is how long a capture waits after the clear for what is
+// behind the overlay, since X11 doesn't say when the compositor, or without one
+// the uncovered windows, have repainted. 40 ms was too short for picom's
 // xrender backend.
-const x11CompositorSettle = 120 * time.Millisecond
+const x11RepaintSettle = 120 * time.Millisecond
 
 // withBlanked runs capture with the window cleared inside region (all of it
 // when empty), then repaints what it showed. Skipped when the window isn't on
@@ -266,12 +262,12 @@ func (o *x11Overlay) withBlanked(region image.Rectangle, capture func() error) e
 		return capture()
 	}
 
-	var composited, failed C.int
+	var failed C.int
 
 	saved := C.neru_x11_overlay_blank(
 		o.raw,
 		C.int(region.Min.X), C.int(region.Min.Y), C.int(region.Dx()), C.int(region.Dy()),
-		&composited, &failed,
+		&failed,
 	)
 	if failed != 0 {
 		return derrors.New(
@@ -286,9 +282,7 @@ func (o *x11Overlay) withBlanked(region image.Rectangle, capture func() error) e
 
 	defer C.neru_x11_overlay_unblank(o.raw, saved)
 
-	if composited != 0 {
-		time.Sleep(x11CompositorSettle)
-	}
+	time.Sleep(x11RepaintSettle)
 
 	return capture()
 }

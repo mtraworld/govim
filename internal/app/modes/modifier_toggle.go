@@ -66,24 +66,11 @@ func (h *handlerState) handleModifierToggle(key string) bool {
 
 	if isDown {
 		if h.suppressedModifiers.Has(mod) {
-			// Lets the up handler tell a chord release from a fresh tap.
-			if h.modifierFreshPress == nil {
-				h.modifierFreshPress = make(map[action.Modifiers]bool)
-			}
-
-			h.modifierFreshPress[mod] = true
+			// The release of the activation chord never came.
 			h.suppressedModifiers &^= mod
-			h.usedInChordModifiers &^= mod
-			h.heldModifiers |= mod
-			delete(h.pendingModifierKeys, mod)
-			h.stopPendingModifierTimer(mod)
-
-			return true
-		}
-
-		// Another modifier pressed while a chord's modifiers are suppressed
-		// isn't a chord. Make the suppressed ones pending so their ups toggle.
-		if h.suppressedModifiers != 0 {
+		} else if h.suppressedModifiers != 0 {
+			// Another modifier pressed while a chord's modifiers are suppressed
+			// isn't a chord. Make the suppressed ones pending so their ups toggle.
 			now := time.Now()
 
 			for _, suppressedMod := range allStickyModifiers {
@@ -130,25 +117,6 @@ func (h *handlerState) handleModifierToggle(key string) bool {
 
 	downTime, pending := h.pendingModifierKeys[mod]
 	if !pending {
-		// A fresh press while suppressed releases as a tap, or stale
-		// suppression would drop it.
-		if h.modifierFreshPress[mod] {
-			delete(h.modifierFreshPress, mod)
-
-			now := time.Now()
-
-			if h.pendingModifierKeys == nil {
-				h.pendingModifierKeys = make(map[action.Modifiers]time.Time)
-			}
-
-			h.pendingModifierKeys[mod] = now
-			h.scheduleModifierToggle(mod, now)
-			h.logger.Debug("Modifier key up (fresh press while suppressed, treating as tap)",
-				zap.String("modifier", mod.String()))
-
-			return true
-		}
-
 		h.logger.Debug("Modifier key up ignored (no matching pending down)",
 			zap.String("modifier", mod.String()),
 			zap.Int("pending_count", len(h.pendingModifierKeys)))
@@ -391,8 +359,6 @@ func (h *Handler) SuppressModifiersForHotkey(mods action.Modifiers) {
 
 	for _, mod := range allStickyModifiers {
 		if mods.Has(mod) {
-			// A stale fresh press flag would toggle on the next cycle.
-			delete(h.modifierFreshPress, mod)
 			delete(h.pendingModifierKeys, mod)
 			h.stopPendingModifierTimer(mod)
 
@@ -414,7 +380,6 @@ func (h *handlerState) expireSuppressedModifiersIfNeeded() {
 	h.suppressedModifiers = 0
 	h.suppressedUntil = time.Time{}
 	h.usedInChordModifiers = 0
-	h.modifierFreshPress = nil
 }
 
 func (h *handlerState) stickyModifiersEnabled() bool {

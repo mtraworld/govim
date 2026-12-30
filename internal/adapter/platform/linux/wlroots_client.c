@@ -1503,8 +1503,8 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 }
 
 // Bounds the wait for the compositor to remove the discovery surfaces, one
-// round trip in practice.
-#define NERU_WLR_DISCOVERY_TEARDOWN_TIMEOUT_MS 50
+// round trip in practice. A busy KWin took 98 ms, and giving up loses the click.
+#define NERU_WLR_DISCOVERY_TEARDOWN_TIMEOUT_MS 500
 
 // Discovery polls between nudges, about 20 ms. Most compositors send the enter
 // event before the first nudge.

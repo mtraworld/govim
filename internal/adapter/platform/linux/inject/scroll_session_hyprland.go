@@ -9,10 +9,10 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// hyprlandScrollSession injects an animated modified scroll on Hyprland as
-// uinput notches, with the modifier held on the virtual keyboard. Hyprland
-// drops virtual pointer scrolls while a virtual keyboard modifier is down
-// (#1474). Granularity is one notch.
+// hyprlandScrollSession injects an animated modified scroll, or a long
+// unanimated one, on Hyprland as uinput notches, with any modifier held on the
+// virtual keyboard. Hyprland drops virtual pointer scrolls while a virtual
+// keyboard modifier is down (#1474). Granularity is one notch.
 type hyprlandScrollSession struct {
 	pressed action.Modifiers
 	restore func()
@@ -67,20 +67,9 @@ func (s *hyprlandScrollSession) Close() {
 // notchAxis emits one chunk as wheel notches. Chunks are whole notches, so
 // rounding only absorbs float error.
 func (s *hyprlandScrollSession) notchAxis(axis int, delta float64) error {
-	notches := int(math.Round(math.Abs(delta) / scrollPixelsPerNotch))
-	if notches == 0 {
+	if math.Abs(delta) < scrollPixelsPerNotch/2 {
 		return nil
 	}
 
-	value := 1
-	if delta < 0 {
-		value = -1
-	}
-
-	batch := make([]int, notches)
-	for i := range batch {
-		batch[i] = value
-	}
-
-	return uinputScrollBatch(axis, batch)
+	return uinputScrollBatch(axis, wheelEvents(int(math.Round(delta)), wheelPerFrame))
 }

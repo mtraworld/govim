@@ -215,7 +215,6 @@ type handlerState struct {
 	usedInChordModifiers  action.Modifiers
 	suppressedModifiers   action.Modifiers
 	suppressedUntil       time.Time
-	modifierFreshPress    map[action.Modifiers]bool
 	debounceNotify        chan struct{} // test-only: signaled when a debounce callback completes
 
 	// Indicator polling (shared by all modes)

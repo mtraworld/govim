@@ -18,15 +18,16 @@ import (
 const keyboardHookStopJoinTimeout = 250 * time.Millisecond
 
 const (
-	whKeyboardLL = 13
-	wmKeyDown    = 0x0100
-	wmKeyUp      = 0x0101
-	wmSysKeyDown = 0x0104
-	wmSysKeyUp   = 0x0105
-	wmQuit       = 0x0012
-	llkhfUp      = 0x0080
-	pmRemove     = 0x0001
-	pmNoRemove   = 0x0000
+	whKeyboardLL  = 13
+	wmKeyDown     = 0x0100
+	wmKeyUp       = 0x0101
+	wmSysKeyDown  = 0x0104
+	wmSysKeyUp    = 0x0105
+	wmQuit        = 0x0012
+	llkhfInjected = 0x0010
+	llkhfUp       = 0x0080
+	pmRemove      = 0x0001
+	pmNoRemove    = 0x0000
 )
 
 type kbdLLHookStruct struct {
@@ -196,16 +197,26 @@ func keyboardHookProc(code int, wParam uintptr, lParam unsafe.Pointer) uintptr {
 
 	kbd := (*kbdLLHookStruct)(lParam)
 
+	isUp := wParam == wmKeyUp || wParam == wmSysKeyUp || kbd.flags&llkhfUp != 0
+
 	// Skip keys Neru injected (neruInjectedTag). The modifier down and up a
 	// modified scroll sends would otherwise latch a sticky modifier. Other
 	// tools' synthetic input still passes.
-	if kbd.dwExtraInfo == neruInjectedTag {
+	injected := kbd.dwExtraInfo == neruInjectedTag
+
+	// A remapper such as TouchCursor takes a key Neru fed and sends its own
+	// copy. The copy goes to the app, because the remapper would take it again
+	// if Neru fed it.
+	remapped := !isUp && kbd.flags&llkhfInjected != 0 && takenKey.Load() == kbd.vkCode
+
+	if injected || remapped {
 		ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
+		if ret == 0 {
+			noteFedKeyArrived(kbd.vkCode, isUp)
+		}
 
 		return ret
 	}
-
-	isUp := wParam == wmKeyUp || wParam == wmSysKeyUp || kbd.flags&llkhfUp != 0
 
 	// Input sent from the hook lands before the event it handles, so the mask
 	// goes in ahead of the release.
@@ -268,6 +279,8 @@ func (h *KeyboardHook) run() {
 	h.hook = handle
 	threadID, _, _ := procGetCurrentThreadID.Call()
 	h.threadID = uint32(threadID)
+
+	takenKey.Store(0)
 	activeKeyboardHook.Store(h)
 	h.mu.Unlock()
 
