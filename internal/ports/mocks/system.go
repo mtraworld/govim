@@ -31,7 +31,6 @@ type MockSystemPort struct {
 	ShowConfigErrorFunc                func(ctx context.Context, errorMessage, configPath string) error
 	ShowNotificationFunc               func(ctx context.Context, title, message string) error
 	CapabilitiesFunc                   func() ports.PlatformCapabilities
-	PlatformLabelFunc                  func() string
 	HealthFunc                         func(ctx context.Context) error
 }
 
@@ -243,15 +242,6 @@ func (m *MockSystemPort) Capabilities() ports.PlatformCapabilities {
 	}
 
 	return ports.PlatformCapabilities{}
-}
-
-// PlatformLabel is a mock implementation.
-func (m *MockSystemPort) PlatformLabel() string {
-	if m.PlatformLabelFunc != nil {
-		return m.PlatformLabelFunc()
-	}
-
-	return ""
 }
 
 // Health is a mock implementation.
