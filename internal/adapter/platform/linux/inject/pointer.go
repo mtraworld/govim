@@ -60,13 +60,18 @@ func noMouseBackend(what string) error {
 	return derrors.Newf(derrors.CodeNotSupported, "%s requires an X11 or Wayland backend", what)
 }
 
+// clickMu keeps a scroll from starting while a click waits for scrolls or holds
+// its modifiers.
+var clickMu sync.Mutex
+
 // scrollWaitTimeout caps how long a click waits for scrolls, about ten long
 // ones.
 const scrollWaitTimeout = 2 * time.Second
 
 // waitForScrolls waits for the scrolls that would share modifiers with a click.
 // A scroll holds its modifier until its last frame, so a click would carry it
-// too. A plain scroll would carry the modifiers of a click.
+// too. A plain scroll would carry the modifiers of a click. Caller must hold
+// clickMu.
 func waitForScrolls(modifiers action.Modifiers) error {
 	timeout := scrollWaitTimeout
 	if anim, ok := linuxplatform.CurrentAnimation(); ok && anim.Scroll.Enabled {
@@ -108,6 +113,9 @@ func waitForScrollers(
 
 // ClickAtPoint clicks button at the point.
 func ClickAtPoint(point image.Point, button action.MouseButton, modifiers action.Modifiers) error {
+	clickMu.Lock()
+	defer clickMu.Unlock()
+
 	err := waitForScrolls(modifiers)
 	if err != nil {
 		return err
@@ -130,6 +138,9 @@ func MouseDownAtPoint(
 	button action.MouseButton,
 	modifiers action.Modifiers,
 ) error {
+	clickMu.Lock()
+	defer clickMu.Unlock()
+
 	err := waitForScrolls(modifiers)
 	if err != nil {
 		return err
@@ -164,6 +175,9 @@ func MouseUpAtPoint(
 	button action.MouseButton,
 	modifiers action.Modifiers,
 ) error {
+	clickMu.Lock()
+	defer clickMu.Unlock()
+
 	// Release the button even after a timeout, or it stays down.
 	_ = waitForScrolls(modifiers)
 
@@ -195,6 +209,9 @@ func MouseUpAtPoint(
 // MouseUp releases the given mouse button at the cursor along with the
 // modifiers its press holds. Used by idle cleanup.
 func MouseUp(button action.MouseButton) error {
+	clickMu.Lock()
+	defer clickMu.Unlock()
+
 	// Release the button even after a timeout, or it stays down.
 	_ = waitForScrolls(0)
 
@@ -279,6 +296,9 @@ func wheelEvents(delta, maxEvents int) []int {
 // With smooth scroll on, the backend is checked before handing off, since an
 // error on the animation goroutine can't be returned.
 func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
+	clickMu.Lock()
+	defer clickMu.Unlock()
+
 	deltaX = -deltaX
 
 	// A scroll sent while a long paced scroll goes out waits its turn, even
