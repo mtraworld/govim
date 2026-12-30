@@ -17,7 +17,8 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
-	_ "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
@@ -28,8 +29,9 @@ type x11Overlay struct {
 	sharedOverlay
 
 	raw *C.NeruX11Overlay
-	// scale is the desktop HiDPI factor from Xft.dpi (>= 1.0). Positions stay
-	// in device pixels. Only sizes (fonts, strokes, badges) are scaled.
+	// scale is the desktop HiDPI factor from Xft.dpi (>= 1.0), without the part
+	// matchDesktop applies. Only sizes (fonts, strokes, badges) are scaled, not
+	// positions.
 	scale  float64
 	logger *zap.Logger
 }
@@ -45,8 +47,10 @@ func newX11Overlay(logger *zap.Logger) *x11Overlay {
 		scale = 1
 	}
 
-	overlay := &x11Overlay{raw: raw, logger: logger, scale: scale}
+	overlay := &x11Overlay{raw: raw, logger: logger}
 	overlay.srf = &changeTrackedSurface{overlaySurface: overlay}
+	overlay.matchDesktop()
+	overlay.scale = max(scale/float64(raw.pixels), 1)
 
 	return overlay
 }
@@ -78,6 +82,7 @@ func (o *x11Overlay) Show() {
 func (o *x11Overlay) Resize() {
 	if o != nil && o.raw != nil {
 		C.neru_x11_overlay_resize(o.raw)
+		o.matchDesktop()
 	}
 }
 
@@ -86,6 +91,14 @@ func (o *x11Overlay) Destroy() {
 		o.cancelAnimation()
 		C.neru_x11_overlay_destroy(o.raw)
 		o.raw = nil
+	}
+}
+
+// matchDesktop makes the overlay draw in logical pixels on GNOME. A scaled
+// display makes the X root larger than the desktop there.
+func (o *x11Overlay) matchDesktop() {
+	if platform.DetectLinuxBackend() == platform.BackendWaylandGNOME {
+		C.neru_x11_overlay_set_pixels(o.raw, C.int(linux.XwaylandPixels(int(o.raw.width))))
 	}
 }
 
@@ -143,6 +156,7 @@ func (o *x11Overlay) surfaceHide() {
 }
 
 func (o *x11Overlay) showIndicator() {
+	o.Resize()
 	C.neru_x11_overlay_show(o.raw)
 }
 

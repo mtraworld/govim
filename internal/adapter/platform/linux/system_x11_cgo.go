@@ -350,7 +350,7 @@ const xwaylandDiscoveryTimeout = 120 * time.Millisecond
 // xwaylandRefreshCursorPosition relearns the cursor position on GNOME and
 // copies it into the wlroots cursor cache. XQueryPointer only knows where the
 // pointer last left an X window, so it maps an override-redirect input window.
-// Mutter's X root matches the logical layout (docs/guide/linux-desktops.md).
+// A scaled display makes Mutter's X root larger than the logical layout.
 // Finding nothing is an error.
 func xwaylandRefreshCursorPosition(ctx context.Context) error {
 	timeout := xwaylandDiscoveryTimeout
@@ -376,7 +376,29 @@ func xwaylandRefreshCursorPosition(ctx context.Context) error {
 		)
 	}
 
-	return wlrootsSetCursor(image.Pt(int(posX), int(posY)))
+	pixels := XwaylandPixels(int(C.XDisplayWidth(display, C.XDefaultScreen(display))))
+
+	return wlrootsSetCursor(image.Pt(int(posX), int(posY)).Div(pixels))
+}
+
+// XwaylandPixels returns how many X pixels Mutter gives a logical pixel, always
+// a whole number. rootWidth is the width of the X root.
+func XwaylandPixels(rootWidth int) int {
+	screens, err := wlrootsScreens()
+	if err != nil {
+		return 1
+	}
+
+	var desktop image.Rectangle
+	for _, screen := range screens {
+		desktop = desktop.Union(screen.Bounds)
+	}
+
+	if desktop.Empty() {
+		return 1
+	}
+
+	return max((rootWidth+desktop.Dx()/2)/desktop.Dx(), 1)
 }
 
 // x11DisplayScale is the desktop-wide Xft.dpi factor, 1 when unset.

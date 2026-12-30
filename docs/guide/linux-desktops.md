@@ -145,11 +145,6 @@ nor stores anything. Neru installs it in
 it only when a release changes it. If you disable it, Neru does not re-enable
 it.
 
-### The overlay is offset on a scaled monitor
-
-Mutter's experimental `xwayland-native-scaling` feature moves the overlay on
-scaled monitors. Turn it off. The daemon warns at startup when it sees this.
-
 ## Global hotkeys on Wayland
 
 Bind modes in one of two ways:

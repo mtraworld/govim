@@ -127,7 +127,6 @@ func NewOverlayManager(logger *zap.Logger) *Manager {
 		instance.x11 = newX11Overlay(logger)
 		if instance.x11 != nil {
 			instance.x11.setRenderMu(&instance.renderMu)
-			warnXwaylandScaleMismatch(logger, instance.x11.Scale())
 		}
 	case linuxOverlayBackendWaylandWlroots:
 		instance.wlroots = newWlrootsOverlay(logger)
@@ -763,22 +762,6 @@ func (m *Manager) Flush() {
 	}
 }
 
-// warnXwaylandScaleMismatch warns when GNOME's X root isn't in logical
-// pixels. Mutter's experimental xwayland-native-scaling puts it in physical
-// pixels (Xft.dpi gives the factor), which misplaces the overlay and cursor
-// on scaled monitors. The daemon still starts.
-func warnXwaylandScaleMismatch(logger *zap.Logger, scale float64) {
-	if logger == nil || scale == 1 ||
-		platform.DetectLinuxBackend() != platform.BackendWaylandGNOME {
-		return
-	}
-
-	logger.Warn(
-		"Xwayland reports a HiDPI scale on GNOME; overlay geometry and cursor sync will be misaligned on scaled monitors (disable Mutter's xwayland-native-scaling)",
-		zap.Float64("xft_scale", scale),
-	)
-}
-
 // detectLinuxOverlayBackend maps platform.DetectLinuxBackend to an overlay
 // backend.
 func detectLinuxOverlayBackend() linuxOverlayBackend {
@@ -813,6 +796,7 @@ func (m *Manager) DrawMonitorSelect(
 
 	// X11 drops what is drawn into an unmapped window, so map first.
 	if m.x11 != nil {
+		m.x11.Resize()
 		m.x11.Show()
 		m.x11.DrawMonitorSelect(targets, style)
 

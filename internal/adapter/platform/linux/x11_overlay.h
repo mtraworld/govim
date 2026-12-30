@@ -16,7 +16,7 @@ typedef struct {
 	cairo_surface_t *surface;
 	NeruBadgeLook look;   // what the window holds, family resolved
 	NeruBadgeLook asked;  // what the caller asked for
-	int x, y;             // window position, device pixels
+	int x, y;             // window position, as the caller gave it
 	int painted;
 	int visible;
 	int blanked;  // taken off for a capture, to restore after
@@ -33,6 +33,7 @@ typedef struct {
 	cairo_t *cr;
 	int width;
 	int height;
+	int pixels;                 // see neru_x11_overlay_set_pixels
 	int mapped;                 // overlay window shown, so badges may be too
 	NeruX11Uncomposited *view;  // NULL while a compositing manager runs, then surface is the window
 	cairo_region_t *blanked;    // what view showed before a capture, to restore after
@@ -57,6 +58,9 @@ void neru_x11_overlay_unblank(NeruX11Overlay *overlay, cairo_surface_t *saved);
 void neru_x11_overlay_clear_buffered(NeruX11Overlay *overlay);
 void neru_x11_overlay_clear_rect(NeruX11Overlay *overlay, int x, int y, int width, int height);
 void neru_x11_overlay_resize(NeruX11Overlay *overlay);
+// Multiplies every coordinate a caller gives by pixels. For GNOME, where a
+// scaled display makes Xwayland's root larger than the desktop.
+void neru_x11_overlay_set_pixels(NeruX11Overlay *overlay, int pixels);
 void neru_x11_overlay_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, unsigned int fill, unsigned int stroke,
     double stroke_width);
@@ -72,9 +76,9 @@ void neru_x11_overlay_text(
     NeruX11Overlay *overlay, const char *text, const char *matched, const char *font_family, double x, double y,
     double font_size, unsigned int color, unsigned int matched_color, int bold);
 void neru_x11_overlay_flush(NeruX11Overlay *overlay);
-// Shows look in badge slot with its top left at (x, y) in device pixels, and
-// reports whether it's on screen. Paints only when look changed. Shows nothing
-// while the overlay window is hidden.
+// Shows look in badge slot with its top left at (x, y), and reports whether
+// it's on screen. Paints only when look changed. Shows nothing while the
+// overlay window is hidden.
 int neru_x11_overlay_badge(NeruX11Overlay *overlay, int slot, int x, int y, const NeruBadgeLook *look);
 // Takes badge slot off the screen.
 void neru_x11_overlay_hide_badge(NeruX11Overlay *overlay, int slot);

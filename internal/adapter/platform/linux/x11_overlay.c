@@ -88,6 +88,8 @@ static void neru_x11_overlay_choose_surface(NeruX11Overlay *overlay) {
 	    overlay->view != NULL
 	        ? cairo_surface_reference(overlay->view->drawn)
 	        : cairo_xlib_surface_create(overlay->display, overlay->window, overlay->visual, overlay->width, height);
+	if (overlay->view == NULL)
+		cairo_surface_set_device_scale(overlay->surface, overlay->pixels, overlay->pixels);
 	overlay->cr = cairo_create(overlay->surface);
 
 	if (overlay->view == NULL) {
@@ -156,6 +158,7 @@ NeruX11Overlay *neru_x11_overlay_new(void) {
 	overlay->visual = neru_x11_argb_visual(display, overlay->screen);
 	overlay->width = DisplayWidth(display, overlay->screen);
 	overlay->height = DisplayHeight(display, overlay->screen);
+	overlay->pixels = 1;
 	overlay->colormap = XCreateColormap(display, overlay->root, overlay->visual, AllocNone);
 
 	XSetWindowAttributes attrs;
@@ -277,8 +280,8 @@ cairo_surface_t *neru_x11_overlay_blank(NeruX11Overlay *overlay, int x, int y, i
 	// the connection.
 	cairo_surface_flush(overlay->surface);
 	cairo_surface_t *saved = cairo_surface_create_similar(
-	    overlay->surface, CAIRO_CONTENT_COLOR_ALPHA, overlay->width,
-	    (int)neru_x11_overlay_window_height(overlay->height));
+	    overlay->surface, CAIRO_CONTENT_COLOR_ALPHA, overlay->width / overlay->pixels,
+	    (int)neru_x11_overlay_window_height(overlay->height) / overlay->pixels + 1);
 	cairo_t *cr = cairo_create(saved);
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	cairo_set_source_surface(cr, overlay->surface, 0, 0);
@@ -336,8 +339,6 @@ void neru_x11_overlay_unblank(NeruX11Overlay *overlay, cairo_surface_t *saved) {
 		return;
 	}
 
-	// Separate context, since overlay->cr has the HiDPI scale and the copy is
-	// in device pixels.
 	cairo_t *cr = cairo_create(overlay->surface);
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	cairo_set_source_surface(cr, saved, 0, 0);
@@ -395,7 +396,9 @@ void neru_x11_overlay_clear_rect(NeruX11Overlay *overlay, int x, int y, int widt
 	neru_x11_overlay_unmark(overlay, &box);
 	if (overlay->view == NULL) {
 		cairo_surface_flush(overlay->surface);
-		XClearArea(overlay->display, overlay->window, x, y, (unsigned int)width, (unsigned int)height, False);
+		XClearArea(
+		    overlay->display, overlay->window, x * overlay->pixels, y * overlay->pixels,
+		    (unsigned int)(width * overlay->pixels), (unsigned int)(height * overlay->pixels), False);
 		XFlush(overlay->display);
 	}
 }
@@ -423,6 +426,17 @@ void neru_x11_overlay_resize(NeruX11Overlay *overlay) {
 	else
 		cairo_xlib_surface_set_size(overlay->surface, width, neru_x11_overlay_window_height(height));
 	XFlush(overlay->display);
+}
+
+void neru_x11_overlay_set_pixels(NeruX11Overlay *overlay, int pixels) {
+	if (pixels == overlay->pixels)
+		return;
+	overlay->pixels = pixels;
+	neru_x11_overlay_choose_surface(overlay);
+	for (int b = 0; b < NERU_BADGE_SLOTS; b++) {
+		if (overlay->badges[b].surface != NULL)
+			cairo_surface_set_device_scale(overlay->badges[b].surface, pixels, pixels);
+	}
 }
 
 static void neru_x11_overlay_color(cairo_t *cr, unsigned int color) {
@@ -629,8 +643,8 @@ void neru_x11_overlay_text(
 
 void neru_x11_overlay_flush(NeruX11Overlay *overlay) { neru_x11_overlay_present(overlay); }
 
-// neru_x11_display_scale for the overlay's display. Positions are already
-// device pixels. Callers scale font sizes and stroke widths by it for HiDPI.
+// neru_x11_display_scale for the overlay's display. Callers scale font sizes
+// and stroke widths by it for HiDPI.
 double neru_x11_overlay_scale(NeruX11Overlay *overlay) {
 	if (overlay == NULL) {
 		return 1.0;
@@ -647,7 +661,8 @@ static int neru_x11_badge_create(NeruX11Overlay *overlay, NeruX11Badge *badge, i
 	attrs.border_pixel = 0;
 	attrs.event_mask = NoEventMask;
 	badge->window = XCreateWindow(
-	    overlay->display, overlay->root, x, y, (unsigned int)width, (unsigned int)height, 0, 32, InputOutput,
+	    overlay->display, overlay->root, x * overlay->pixels, y * overlay->pixels,
+	    (unsigned int)(width * overlay->pixels), (unsigned int)(height * overlay->pixels), 0, 32, InputOutput,
 	    overlay->visual, CWOverrideRedirect | CWColormap | CWBackPixel | CWBorderPixel | CWEventMask, &attrs);
 	if (badge->window == 0)
 		return 0;
@@ -669,7 +684,9 @@ static int neru_x11_badge_create(NeruX11Overlay *overlay, NeruX11Badge *badge, i
 	XFixesSetWindowShapeRegion(overlay->display, badge->window, ShapeInput, 0, 0, region);
 	XFixesDestroyRegion(overlay->display, region);
 
-	badge->surface = cairo_xlib_surface_create(overlay->display, badge->window, overlay->visual, width, height);
+	badge->surface = cairo_xlib_surface_create(
+	    overlay->display, badge->window, overlay->visual, width * overlay->pixels, height * overlay->pixels);
+	cairo_surface_set_device_scale(badge->surface, overlay->pixels, overlay->pixels);
 	badge->x = x;
 	badge->y = y;
 	return 1;
@@ -704,10 +721,12 @@ int neru_x11_overlay_badge(NeruX11Overlay *overlay, int slot, int x, int y, cons
 	}
 
 	if (resized) {
-		XMoveResizeWindow(overlay->display, badge->window, x, y, (unsigned int)width, (unsigned int)height);
-		cairo_xlib_surface_set_size(badge->surface, width, height);
+		XMoveResizeWindow(
+		    overlay->display, badge->window, x * overlay->pixels, y * overlay->pixels,
+		    (unsigned int)(width * overlay->pixels), (unsigned int)(height * overlay->pixels));
+		cairo_xlib_surface_set_size(badge->surface, width * overlay->pixels, height * overlay->pixels);
 	} else if (moved) {
-		XMoveWindow(overlay->display, badge->window, x, y);
+		XMoveWindow(overlay->display, badge->window, x * overlay->pixels, y * overlay->pixels);
 	}
 	badge->x = x;
 	badge->y = y;
