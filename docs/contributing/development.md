@@ -188,7 +188,7 @@ run time is in the [Linux setup guide](../guide/linux.md).
 | Unit | shared Go logic, using mocks from `internal/ports/mocks` | `*_test.go`, none | `just test-unit` |
 | Contract | ports and adapters agree on error semantics such as `CodeNotSupported` | `*_test.go`, an OS tag where needed | `just test-unit` |
 | Integration | real OS behavior | `*_integration_<os>_test.go`, `integration && <os>` | `just test-integration` |
-| Desktop | Neru on five Linux desktops, by what is on the screen | `test/desktop/checks/*`, none | `cd test/desktop && niwa check` |
+| Desktop | Neru on five Linux desktops and Windows, by what is on the screen | `test/desktop/checks/*`, none | `cd test/desktop && niwa check` |
 | Architecture | the guardrails in `internal/architecture/`, from package boundaries to generated docs, indexed in [doc.go](../../internal/architecture/doc.go) | `*_test.go`, none | `just test-unit` |
 
 When you stub a platform feature, update the subsystem's contract test, or
@@ -253,7 +253,17 @@ all five. The first run builds the machines, which takes minutes:
 cd test/desktop && niwa check sway gnome
 ```
 
-They do not cover macOS and Windows, or the integration tests of the packages
+`hints`, `grid`, `scroll` and `second-monitor` also run on Windows 11, with Edge
+and the x86-64 build. CI cannot do that, since the machine needs an ARM computer
+such as a Mac. Give niwa the
+[installer](https://github.com/y3owk1n/niwa/blob/main/docs/windows.md) once, and
+name the machine:
+
+```bash
+niwa check windows
+```
+
+The desktop checks do not cover macOS, or the integration tests of the packages
 that `build-neru` does not list. The `test` jobs run those with no display
 server.
 
