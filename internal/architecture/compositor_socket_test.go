@@ -32,9 +32,8 @@ var compositorSocketReaders = map[string]string{
 		"scrollmsg, reached only after one of the two readers above chose Sway",
 	"internal/adapter/platform/linux/system_cursor_ipc.go": "picks the " +
 		"compositor CLI to query for the physical cursor position, reached only " +
-		"from SystemAdapter.SyncCursorPosition behind waylandUsesWlrClientStack; " +
-		"an unset or stale socket answers not-found and the sync falls back to " +
-		"layer-shell discovery",
+		"behind waylandUsesWlrClientStack; an unset or stale socket answers " +
+		"not-found and the sync asks the compositor over Wayland",
 }
 
 // Picking by socket alone once started the KWin bridge on plain X11 (#1430).

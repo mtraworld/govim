@@ -128,8 +128,8 @@ func waylandCursorPosition() (image.Point, error) {
 }
 
 // waylandRefreshCursorPosition relearns the cursor position after unseen mouse
-// movement. It asks compositor IPC (Hyprland) first, then falls back to
-// layer-shell discovery (#1279).
+// movement. It asks compositor IPC (Hyprland) first (#1279), then the compositor
+// over Wayland.
 func waylandRefreshCursorPosition(ctx context.Context) error {
 	if point, ok := waylandCompositorCursorPosition(ctx); ok {
 		return wlrootsSetCursor(point)

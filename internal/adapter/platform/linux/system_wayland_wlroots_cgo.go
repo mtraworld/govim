@@ -138,7 +138,12 @@ func ensureWlrootsState() error {
 		)
 	}
 
-	client := C.neru_wlr_connect()
+	queryCursor := C.int(1)
+	if skipCursorQuery.Load() {
+		queryCursor = 0
+	}
+
+	client := C.neru_wlr_connect(queryCursor)
 	if client == nil {
 		return derrors.New(
 			derrors.CodeActionFailed,
@@ -149,8 +154,7 @@ func ensureWlrootsState() error {
 	// No zwlr_virtual_pointer_v1 (KWin) is fine. Pointer input uses libei.
 	hasVirtualPointer := C.neru_wlr_has_virtual_pointer(client) != 0
 
-	// Wayland can't query the pointer, so track it from move_absolute,
-	// starting at screen center.
+	// After this, each move updates the position.
 	C.neru_wlr_init_cursor(client)
 
 	// Start dispatch after init_cursor so its roundtrips don't race

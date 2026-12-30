@@ -68,7 +68,7 @@ The line is **one-shot versus keystroke**. A one-shot the user is waiting on (an
 - The app watcher publishes the focused app into a lock-free cell, and the keymap settles from it (`keymap.go`). `resolveFocusedApp` asks only while nothing has been published, and only when settling for a mode being entered or a configuration being replaced. An unbounded call on the keystroke path is a violation whether or not it carries a deadline.
 - **The pre-activation cursor sync** (`syncCursorPosition`, `validation.go`) is the one exec under the lock.
   - On Hyprland it shells out, bounded by `cursorSyncTimeout` and killed on expiry, with a `WaitDelay` pipe guard (`compositorcli.QueryContext`).
-  - On sway and niri it runs a layer-shell discovery bounded by its own poll count.
+  - On the other wlroots desktops, KDE and COSMIC it asks over Wayland, bounded by `NERU_WLR_QUERY_TIMEOUT_MS` and `NERU_WLR_DISCOVERY_TIMEOUT_MS` (`wlroots_client.c`).
   - Under GNOME it runs an XWayland query bounded by `xwaylandDiscoveryTimeout`.
   - A new exec under the lock needs a bound the callee enforces and a kill on expiry. A timeout alone is not enough.
 
