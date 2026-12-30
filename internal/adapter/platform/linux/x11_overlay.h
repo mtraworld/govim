@@ -2,6 +2,7 @@
 #define X11_OVERLAY_H
 
 #include "badge_paint.h"
+#include "x11_uncomposited.h"
 
 #include <X11/Xlib.h>
 #include <cairo/cairo.h>
@@ -32,7 +33,9 @@ typedef struct {
 	cairo_t *cr;
 	int width;
 	int height;
-	int mapped;  // overlay window shown, so badges may be too
+	int mapped;                 // overlay window shown, so badges may be too
+	NeruX11Uncomposited *view;  // NULL while a compositing manager runs, then surface is the window
+	cairo_region_t *blanked;    // what view showed before a capture, to restore after
 
 	NeruX11Badge badges[NERU_BADGE_SLOTS];
 } NeruX11Overlay;
@@ -41,20 +44,16 @@ NeruX11Overlay *neru_x11_overlay_new(void);
 void neru_x11_overlay_destroy(NeruX11Overlay *overlay);
 void neru_x11_overlay_show(NeruX11Overlay *overlay);
 void neru_x11_overlay_hide(NeruX11Overlay *overlay);
+// Without a compositing manager, the clears show with the next flush.
 void neru_x11_overlay_clear(NeruX11Overlay *overlay);
 // Copies the overlay window into a pixmap, clears the window and syncs, so the
-// server has the clear before a capture on another connection. Sets
-// *composited when a compositing manager runs, whose repaint the capture must
-// wait for. Returns the copy for neru_x11_overlay_unblank, or NULL when the
-// window is off screen. Also NULL with *failed set and the window untouched
-// when the copy fails. A positive width and height clear only that rectangle.
-cairo_surface_t *neru_x11_overlay_blank(
-    NeruX11Overlay *overlay, int x, int y, int width, int height, int *composited, int *failed);
+// server has the clear before a capture on another connection. The compositing
+// manager, or without one the windows behind, still have to repaint. Returns
+// the copy for neru_x11_overlay_unblank, or NULL when the window is off screen.
+// Also NULL with *failed set and the window untouched when the copy fails. A
+// positive width and height clear only that rectangle.
+cairo_surface_t *neru_x11_overlay_blank(NeruX11Overlay *overlay, int x, int y, int width, int height, int *failed);
 void neru_x11_overlay_unblank(NeruX11Overlay *overlay, cairo_surface_t *saved);
-// Reports whether a compositing manager is running. Without one the
-// server keeps no window pixels, so a badge moving off the overlay exposes the
-// overlay's background.
-int neru_x11_overlay_composited(NeruX11Overlay *overlay);
 void neru_x11_overlay_clear_buffered(NeruX11Overlay *overlay);
 void neru_x11_overlay_clear_rect(NeruX11Overlay *overlay, int x, int y, int width, int height);
 void neru_x11_overlay_resize(NeruX11Overlay *overlay);

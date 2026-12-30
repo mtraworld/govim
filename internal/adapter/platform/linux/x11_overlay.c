@@ -10,12 +10,48 @@
 #include <X11/extensions/shape.h>
 #include <cairo/cairo-xlib.h>
 #include <cairo/cairo.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+// Reports whether a compositing manager owns _NET_WM_CM_S<n>.
+static int neru_x11_overlay_composited(NeruX11Overlay *overlay) {
+	char name[32];
+	snprintf(name, sizeof(name), "_NET_WM_CM_S%d", overlay->screen);
+	Atom selection = XInternAtom(overlay->display, name, False);
+
+	return XGetSelectionOwner(overlay->display, selection) != None;
+}
+
+// Cuts the badge window down to the badge's solid pixels. Without a compositing
+// manager the clear ones around its corners would be black.
+static void neru_x11_badge_shape(NeruX11Overlay *overlay, NeruX11Badge *badge) {
+	// The mask keeps pixels that are at least half opaque.
+	NeruBadgeLook solid = badge->look;
+	solid.fill |= 0xFF000000;
+	solid.stroke |= 0xFF000000;
+	int width = badge->look.width + 2 * badge->look.pad;
+	int height = badge->look.height + 2 * badge->look.pad;
+	Pixmap mask = XCreatePixmap(overlay->display, badge->window, (unsigned int)width, (unsigned int)height, 1);
+	cairo_surface_t *surface = cairo_xlib_surface_create_for_bitmap(
+	    overlay->display, mask, ScreenOfDisplay(overlay->display, overlay->screen), width, height);
+	cairo_t *cr = cairo_create(surface);
+	neru_badge_paint(cr, &solid);
+	cairo_destroy(cr);
+	cairo_surface_flush(surface);
+
+	XserverRegion shape = XFixesCreateRegionFromBitmap(overlay->display, mask);
+	XFixesSetWindowShapeRegion(overlay->display, badge->window, ShapeBounding, 0, 0, shape);
+	XFixesDestroyRegion(overlay->display, shape);
+	cairo_surface_destroy(surface);
+	XFreePixmap(overlay->display, mask);
+}
+
 // Paints the badge's look into its window.
-static void neru_x11_badge_paint(NeruX11Badge *badge) {
+static void neru_x11_badge_paint(NeruX11Overlay *overlay, NeruX11Badge *badge) {
+	if (overlay->view != NULL)
+		neru_x11_badge_shape(overlay, badge);
 	cairo_t *cr = cairo_create(badge->surface);
 	neru_badge_paint(cr, &badge->look);
 	cairo_destroy(cr);
@@ -32,6 +68,76 @@ static Visual *neru_x11_argb_visual(Display *display, int screen) {
 
 // X window height for a screen height. One row more, see XCreateWindow below.
 static unsigned int neru_x11_overlay_window_height(int height) { return (unsigned int)height + 1u; }
+
+// Draws into the window while a compositing manager runs, and into a view of
+// the screen without one. Either starts empty.
+static void neru_x11_overlay_choose_surface(NeruX11Overlay *overlay) {
+	int height = (int)neru_x11_overlay_window_height(overlay->height);
+
+	if (overlay->cr != NULL)
+		cairo_destroy(overlay->cr);
+	if (overlay->surface != NULL)
+		cairo_surface_destroy(overlay->surface);
+	NeruX11Uncomposited *old = overlay->view;
+	overlay->view = NULL;
+
+	if (!neru_x11_overlay_composited(overlay))
+		overlay->view = neru_x11_uncomposited_new(
+		    overlay->display, overlay->screen, overlay->window, overlay->visual, overlay->width, height);
+	overlay->surface =
+	    overlay->view != NULL
+	        ? cairo_surface_reference(overlay->view->drawn)
+	        : cairo_xlib_surface_create(overlay->display, overlay->window, overlay->visual, overlay->width, height);
+	overlay->cr = cairo_create(overlay->surface);
+
+	if (overlay->view == NULL) {
+		XSetWindowBackground(overlay->display, overlay->window, 0);
+		XFixesSetWindowShapeRegion(overlay->display, overlay->window, ShapeBounding, 0, 0, None);
+	}
+	neru_x11_uncomposited_free(old);
+
+	for (int b = 0; b < NERU_BADGE_SLOTS; b++) {
+		NeruX11Badge *badge = &overlay->badges[b];
+		badge->painted = 0;
+		if (badge->window != 0 && overlay->view == NULL)
+			XFixesSetWindowShapeRegion(overlay->display, badge->window, ShapeBounding, 0, 0, None);
+	}
+}
+
+static void neru_x11_overlay_present(NeruX11Overlay *overlay) {
+	cairo_surface_flush(overlay->surface);
+	if (overlay->view != NULL && overlay->mapped) {
+		cairo_region_t *badges = cairo_region_create();
+		for (int b = 0; b < NERU_BADGE_SLOTS; b++) {
+			NeruX11Badge *badge = &overlay->badges[b];
+			if (!badge->visible)
+				continue;
+			cairo_rectangle_int_t box = {
+			    badge->x, badge->y, badge->look.width + 2 * badge->look.pad, badge->look.height + 2 * badge->look.pad};
+			cairo_region_union_rectangle(badges, &box);
+		}
+		neru_x11_uncomposited_present(overlay->view, badges);
+		cairo_region_destroy(badges);
+	}
+	XFlush(overlay->display);
+}
+
+static void neru_x11_overlay_mark(NeruX11Overlay *overlay, double x, double y, double width, double height) {
+	if (overlay->view != NULL)
+		neru_x11_uncomposited_mark(overlay->view, x, y, width, height);
+}
+
+// Forgets what was painted, all of it when box is NULL.
+static void neru_x11_overlay_unmark(NeruX11Overlay *overlay, const cairo_rectangle_int_t *box) {
+	if (overlay->view == NULL)
+		return;
+	if (box != NULL) {
+		cairo_region_subtract_rectangle(overlay->view->painted, box);
+		return;
+	}
+	cairo_region_destroy(overlay->view->painted);
+	overlay->view->painted = cairo_region_create();
+}
 
 NeruX11Overlay *neru_x11_overlay_new(void) {
 	Display *display = XOpenDisplay(NULL);
@@ -88,9 +194,7 @@ NeruX11Overlay *neru_x11_overlay_new(void) {
 	XFixesSetWindowShapeRegion(display, overlay->window, ShapeInput, 0, 0, region);
 	XFixesDestroyRegion(display, region);
 
-	overlay->surface = cairo_xlib_surface_create(
-	    display, overlay->window, overlay->visual, overlay->width, neru_x11_overlay_window_height(overlay->height));
-	overlay->cr = cairo_create(overlay->surface);
+	neru_x11_overlay_choose_surface(overlay);
 	XFlush(display);
 
 	return overlay;
@@ -113,6 +217,7 @@ void neru_x11_overlay_destroy(NeruX11Overlay *overlay) {
 	if (overlay->surface != NULL) {
 		cairo_surface_destroy(overlay->surface);
 	}
+	neru_x11_uncomposited_free(overlay->view);
 	if (overlay->window != 0) {
 		XDestroyWindow(overlay->display, overlay->window);
 	}
@@ -126,6 +231,9 @@ void neru_x11_overlay_destroy(NeruX11Overlay *overlay) {
 }
 
 void neru_x11_overlay_show(NeruX11Overlay *overlay) {
+	// A compositing manager can start or stop between two modes.
+	if (!overlay->mapped && neru_x11_overlay_composited(overlay) != (overlay->view == NULL))
+		neru_x11_overlay_choose_surface(overlay);
 	XMapRaised(overlay->display, overlay->window);
 	overlay->mapped = 1;
 	// Raising the overlay covered the badges, so raise them back above it.
@@ -139,6 +247,8 @@ void neru_x11_overlay_show(NeruX11Overlay *overlay) {
 // Synced, since a capture reads the root window on another connection and
 // only a round trip makes the server unmap first.
 void neru_x11_overlay_hide(NeruX11Overlay *overlay) {
+	if (overlay->view != NULL)
+		neru_x11_uncomposited_hide(overlay->view);
 	XUnmapWindow(overlay->display, overlay->window);
 	overlay->mapped = 0;
 	// Badges are separate windows, so hide them too.
@@ -152,19 +262,7 @@ void neru_x11_overlay_hide(NeruX11Overlay *overlay) {
 	XSync(overlay->display, False);
 }
 
-// Reports whether a compositing manager owns _NET_WM_CM_S<n>. Captures then
-// read its painted output, which lags the server by a repaint.
-int neru_x11_overlay_composited(NeruX11Overlay *overlay) {
-	char name[32];
-	snprintf(name, sizeof(name), "_NET_WM_CM_S%d", overlay->screen);
-	Atom selection = XInternAtom(overlay->display, name, False);
-
-	return XGetSelectionOwner(overlay->display, selection) != None;
-}
-
-cairo_surface_t *neru_x11_overlay_blank(
-    NeruX11Overlay *overlay, int x, int y, int width, int height, int *composited, int *failed) {
-	*composited = 0;
+cairo_surface_t *neru_x11_overlay_blank(NeruX11Overlay *overlay, int x, int y, int width, int height, int *failed) {
 	*failed = 0;
 	if (overlay == NULL) {
 		return NULL;
@@ -198,10 +296,13 @@ cairo_surface_t *neru_x11_overlay_blank(
 		return NULL;
 	}
 
+	if (overlay->view != NULL)
+		overlay->blanked = cairo_region_copy(overlay->view->painted);
 	if (width > 0 && height > 0)
 		neru_x11_overlay_clear_rect(overlay, x, y, width, height);
 	else
 		neru_x11_overlay_clear(overlay);
+	neru_x11_overlay_present(overlay);
 	// Badges are separate windows, so clear each one too. Clear them since a
 	// compositor may fade an unmap across the capture.
 	for (int b = 0; b < NERU_BADGE_SLOTS; b++) {
@@ -218,10 +319,14 @@ cairo_surface_t *neru_x11_overlay_blank(
 		cairo_paint(cr);
 		cairo_destroy(cr);
 		cairo_surface_flush(badge->surface);
+		if (overlay->view != NULL) {
+			XserverRegion nothing = XFixesCreateRegion(overlay->display, NULL, 0);
+			XFixesSetWindowShapeRegion(overlay->display, badge->window, ShapeBounding, 0, 0, nothing);
+			XFixesDestroyRegion(overlay->display, nothing);
+		}
 		badge->blanked = 1;
 	}
 	XSync(overlay->display, False);
-	*composited = neru_x11_overlay_composited(overlay);
 
 	return saved;
 }
@@ -238,12 +343,17 @@ void neru_x11_overlay_unblank(NeruX11Overlay *overlay, cairo_surface_t *saved) {
 	cairo_set_source_surface(cr, saved, 0, 0);
 	cairo_paint(cr);
 	cairo_destroy(cr);
-	cairo_surface_flush(overlay->surface);
+	if (overlay->view != NULL) {
+		cairo_region_destroy(overlay->view->painted);
+		overlay->view->painted = overlay->blanked;
+		overlay->blanked = NULL;
+	}
+	neru_x11_overlay_present(overlay);
 	for (int b = 0; b < NERU_BADGE_SLOTS; b++) {
 		NeruX11Badge *badge = &overlay->badges[b];
 		if (!badge->blanked)
 			continue;
-		neru_x11_badge_paint(badge);
+		neru_x11_badge_paint(overlay, badge);
 		badge->blanked = 0;
 	}
 	XFlush(overlay->display);
@@ -255,9 +365,12 @@ void neru_x11_overlay_clear(NeruX11Overlay *overlay) {
 	cairo_set_operator(overlay->cr, CAIRO_OPERATOR_CLEAR);
 	cairo_paint(overlay->cr);
 	cairo_restore(overlay->cr);
-	cairo_surface_flush(overlay->surface);
-	XClearWindow(overlay->display, overlay->window);
-	XFlush(overlay->display);
+	neru_x11_overlay_unmark(overlay, NULL);
+	if (overlay->view == NULL) {
+		cairo_surface_flush(overlay->surface);
+		XClearWindow(overlay->display, overlay->window);
+		XFlush(overlay->display);
+	}
 }
 
 void neru_x11_overlay_clear_buffered(NeruX11Overlay *overlay) {
@@ -265,6 +378,7 @@ void neru_x11_overlay_clear_buffered(NeruX11Overlay *overlay) {
 	cairo_set_operator(overlay->cr, CAIRO_OPERATOR_CLEAR);
 	cairo_paint(overlay->cr);
 	cairo_restore(overlay->cr);
+	neru_x11_overlay_unmark(overlay, NULL);
 }
 
 void neru_x11_overlay_clear_rect(NeruX11Overlay *overlay, int x, int y, int width, int height) {
@@ -277,9 +391,13 @@ void neru_x11_overlay_clear_rect(NeruX11Overlay *overlay, int x, int y, int widt
 	cairo_rectangle(overlay->cr, x, y, width, height);
 	cairo_fill(overlay->cr);
 	cairo_restore(overlay->cr);
-	cairo_surface_flush(overlay->surface);
-	XClearArea(overlay->display, overlay->window, x, y, (unsigned int)width, (unsigned int)height, False);
-	XFlush(overlay->display);
+	cairo_rectangle_int_t box = {x, y, width, height};
+	neru_x11_overlay_unmark(overlay, &box);
+	if (overlay->view == NULL) {
+		cairo_surface_flush(overlay->surface);
+		XClearArea(overlay->display, overlay->window, x, y, (unsigned int)width, (unsigned int)height, False);
+		XFlush(overlay->display);
+	}
 }
 
 void neru_x11_overlay_resize(NeruX11Overlay *overlay) {
@@ -300,7 +418,10 @@ void neru_x11_overlay_resize(NeruX11Overlay *overlay) {
 	overlay->width = width;
 	overlay->height = height;
 	XResizeWindow(overlay->display, overlay->window, width, neru_x11_overlay_window_height(height));
-	cairo_xlib_surface_set_size(overlay->surface, width, neru_x11_overlay_window_height(height));
+	if (overlay->view != NULL)
+		neru_x11_overlay_choose_surface(overlay);
+	else
+		cairo_xlib_surface_set_size(overlay->surface, width, neru_x11_overlay_window_height(height));
 	XFlush(overlay->display);
 }
 
@@ -312,10 +433,37 @@ static void neru_x11_overlay_color(cairo_t *cr, unsigned int color) {
 	cairo_set_source_rgba(cr, r, g, b, a);
 }
 
+// Marks a rectangle, or only its outline and corners when it has no fill, so
+// the screen inside it keeps updating.
+static void neru_x11_overlay_mark_shape(
+    NeruX11Overlay *overlay, double x, double y, double width, double height, double radius, unsigned int fill,
+    double stroke_width) {
+	double left = x - stroke_width / 2.0;
+	double top = y - stroke_width / 2.0;
+	double outer_width = width + stroke_width;
+	double outer_height = height + stroke_width;
+	if ((fill >> 24) != 0) {
+		neru_x11_overlay_mark(overlay, left, top, outer_width, outer_height);
+		return;
+	}
+	neru_x11_overlay_mark(overlay, left, top, outer_width, stroke_width);
+	neru_x11_overlay_mark(overlay, left, top + height, outer_width, stroke_width);
+	neru_x11_overlay_mark(overlay, left, top, stroke_width, outer_height);
+	neru_x11_overlay_mark(overlay, left + width, top, stroke_width, outer_height);
+	if (radius <= 0)
+		return;
+	double corner = fmin(radius, fmin(width, height) / 2.0) + stroke_width;
+	neru_x11_overlay_mark(overlay, left, top, corner, corner);
+	neru_x11_overlay_mark(overlay, left + outer_width - corner, top, corner, corner);
+	neru_x11_overlay_mark(overlay, left, top + outer_height - corner, corner, corner);
+	neru_x11_overlay_mark(overlay, left + outer_width - corner, top + outer_height - corner, corner, corner);
+}
+
 void neru_x11_overlay_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, unsigned int fill, unsigned int stroke,
     double stroke_width) {
 	cairo_t *cr = overlay->cr;
+	neru_x11_overlay_mark_shape(overlay, x, y, width, height, 0, fill, stroke_width);
 	cairo_save(cr);
 	cairo_rectangle(cr, x, y, width, height);
 	neru_x11_overlay_color(cr, fill);
@@ -348,6 +496,7 @@ void neru_x11_overlay_rounded_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, double radius, unsigned int fill,
     unsigned int stroke, double stroke_width, double opacity) {
 	cairo_t *cr = overlay->cr;
+	neru_x11_overlay_mark_shape(overlay, x, y, width, height, radius, fill, stroke_width);
 	cairo_save(cr);
 	// Below full opacity fill and stroke fade as one layer, so the fill does
 	// not show through the stroke. The clip keeps the group to the shape.
@@ -433,6 +582,14 @@ void neru_x11_overlay_hint_badge(
 	cairo_t *cr = overlay->cr;
 	cairo_save(cr);
 	neru_x11_hint_badge_path(cr, x, y, width, height, radius, edge, a_left, a_right, tip_x, tip_y);
+	if (overlay->view != NULL) {
+		double left, top, right, bottom;
+		cairo_fill_extents(cr, &left, &top, &right, &bottom);
+		neru_x11_overlay_mark(overlay, left, top, right - left, bottom - top);
+		cairo_set_line_width(cr, stroke_width);
+		cairo_stroke_extents(cr, &left, &top, &right, &bottom);
+		neru_x11_overlay_mark(overlay, left, top, right - left, bottom - top);
+	}
 	neru_x11_overlay_color(cr, fill);
 	cairo_fill_preserve(cr);
 	neru_x11_overlay_color(cr, stroke);
@@ -452,6 +609,13 @@ void neru_x11_overlay_text(
 	    cr, family, CAIRO_FONT_SLANT_NORMAL, bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
 	cairo_set_font_size(cr, font_size);
 	neru_font_move_centered(cr, text, x, y);
+	if (overlay->view != NULL) {
+		cairo_text_extents_t ink;
+		double text_x, text_y;
+		cairo_text_extents(cr, text, &ink);
+		cairo_get_current_point(cr, &text_x, &text_y);
+		neru_x11_overlay_mark(overlay, text_x + ink.x_bearing, text_y + ink.y_bearing, ink.width, ink.height);
+	}
 	// cairo_show_text advances the current point, so the rest follows the prefix.
 	size_t matched_len = strlen(matched);
 	if (matched_len > 0) {
@@ -463,10 +627,7 @@ void neru_x11_overlay_text(
 	cairo_restore(cr);
 }
 
-void neru_x11_overlay_flush(NeruX11Overlay *overlay) {
-	cairo_surface_flush(overlay->surface);
-	XFlush(overlay->display);
-}
+void neru_x11_overlay_flush(NeruX11Overlay *overlay) { neru_x11_overlay_present(overlay); }
 
 // neru_x11_display_scale for the overlay's display. Positions are already
 // device pixels. Callers scale font sizes and stroke widths by it for HiDPI.
@@ -559,7 +720,7 @@ int neru_x11_overlay_badge(NeruX11Overlay *overlay, int slot, int x, int y, cons
 
 	// A window loses its pixels on unmap or resize, so repaint for those.
 	if (repaint || resized || !was_visible) {
-		neru_x11_badge_paint(badge);
+		neru_x11_badge_paint(overlay, badge);
 		badge->painted = 1;
 	}
 	XFlush(overlay->display);

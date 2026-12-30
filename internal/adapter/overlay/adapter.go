@@ -858,11 +858,12 @@ func (a *Adapter) hideMonitorSelect() {
 
 // drawEmpty is for the scroll and declared modes, which draw nothing. On
 // transition it clears the shared surface so the previous mode's content
-// doesn't linger.
+// doesn't linger. It also flushes, because no draw follows.
 func (a *Adapter) drawEmpty(kind drawKind) error {
 	if kind == transitionDraw {
 		a.manager.Clear()
 		a.manager.ClearCache()
+		a.manager.Flush()
 	}
 
 	return nil

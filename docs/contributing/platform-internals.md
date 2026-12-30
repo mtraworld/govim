@@ -131,9 +131,9 @@ How each platform handles Neru's own windows in a capture:
   lock it clears what it shows without unmapping, so the overlay keeps the
   keyboard. Wayland commits a cleared spare buffer and waits for the
   compositor's frame callback. X11 copies the window into a server-side
-  pixmap, clears it, syncs, and waits 120 ms when a compositing manager owns
-  `_NET_WM_CM_S<n>`. After the capture the drawn buffer or the copy is put
-  back unchanged.
+  pixmap, clears it, syncs, and waits 120 ms for the compositing manager or
+  the uncovered windows to repaint. After the capture the drawn buffer or the
+  copy is put back unchanged.
 
   The mode and sticky-modifier badges are separate surfaces. On Wayland each is
   a sub-surface of the overlay, and on X11 a window beside it. The hider hides

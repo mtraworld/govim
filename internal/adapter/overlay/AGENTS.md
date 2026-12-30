@@ -64,7 +64,8 @@ These rules fail silently at runtime, not at compile time. Read them before edit
 - **On macOS each indicator has its own window. On Windows the manager owns the indicator windows** and the render components are stubs, so `windows/manager.go` overrides `HideIndicator` to hide the window.
 - **On Linux an indicator is a badge in a separate surface** (`badgePrim`), so it never erases what the mode drew under it. `linux/manager.go` overrides `HideIndicator` to take the badge down.
   - On Wayland the badge is a `wl_subsurface` of the overlay surface. Two layer surfaces on one layer stack in whatever order the compositor picks.
-  - On X11 it is a sibling override-redirect window, raised after the overlay's `XMapRaised` and hidden with it. A child window's pixels would replace the overlay's instead of blending over them. Without a compositing manager, a badge moving off the overlay exposes the overlay's background.
+  - On X11 it is a sibling override-redirect window, raised after the overlay's `XMapRaised` and hidden with it. A child window's pixels would replace the overlay's instead of blending over them.
+  - Without a compositing manager, X11 shows clear pixels as black. The overlay then draws through `x11_uncomposited.c`, which cuts the window down to what was painted and blends that over a copy of the screen. So every draw primitive in `x11_overlay.c` must mark the box it paints, or its drawing never shows. `TestManagerHideForCapture` checks that the rest of the screen still shows.
 
 ## Hints
 
