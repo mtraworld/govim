@@ -186,7 +186,7 @@ jobs:
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v7
-            - uses: y3owk1n/niwa@v1
+            - uses: y3owk1n/niwa@v0.1.0
               with:
                   path: test/desktop
                   args: ${{ matrix.machine }}
