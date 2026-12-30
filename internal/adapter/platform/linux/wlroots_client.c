@@ -1168,6 +1168,9 @@ static void neru_wlr_registry_global(
     void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
 	NeruWlrootsClient *c = (NeruWlrootsClient *)data;
 
+	if (strncmp(interface, "hyprland_", strlen("hyprland_")) == 0)
+		c->hyprland = 1;
+
 	if (strcmp(interface, "zwlr_virtual_pointer_manager_v1") == 0) {
 		c->vptr_mgr = wl_registry_bind(registry, name, &zwlr_virtual_pointer_manager_v1_interface, 1);
 	} else if (strcmp(interface, "zwp_virtual_keyboard_manager_v1") == 0) {
@@ -1178,10 +1181,10 @@ static void neru_wlr_registry_global(
 		c->layer_shell = wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, 1);
 	} else if (strcmp(interface, "wl_shm") == 0) {
 		c->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
-	} else if (c->query_cursor && strcmp(interface, "ext_output_image_capture_source_manager_v1") == 0) {
+	} else if (strcmp(interface, "ext_output_image_capture_source_manager_v1") == 0) {
 		c->capture_source_mgr =
 		    wl_registry_bind(registry, name, &ext_output_image_capture_source_manager_v1_interface, 1);
-	} else if (c->query_cursor && strcmp(interface, "ext_image_copy_capture_manager_v1") == 0) {
+	} else if (strcmp(interface, "ext_image_copy_capture_manager_v1") == 0) {
 		c->copy_capture_mgr = wl_registry_bind(registry, name, &ext_image_copy_capture_manager_v1_interface, 1);
 	} else if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0) {
 		c->rel_ptr_mgr = wl_registry_bind(registry, name, &zwp_relative_pointer_manager_v1_interface, 1);
@@ -1346,11 +1349,10 @@ int neru_wlr_start_dispatch(NeruWlrootsClient *c) {
 
 // Connect & initialize
 
-NeruWlrootsClient *neru_wlr_connect(int query_cursor) {
+NeruWlrootsClient *neru_wlr_connect(void) {
 	NeruWlrootsClient *c = calloc(1, sizeof(NeruWlrootsClient));
 	if (!c)
 		return NULL;
-	c->query_cursor = query_cursor;
 
 	c->display = wl_display_connect(NULL);
 	if (!c->display) {
@@ -1631,7 +1633,9 @@ static const struct ext_image_copy_capture_cursor_session_v1_listener neru_wlr_q
 
 // Asks the compositor where the pointer is. Returns 0 when it cannot tell.
 static int neru_wlr_query_cursor(NeruWlrootsClient *c) {
-	if (!c->capture_source_mgr || !c->copy_capture_mgr)
+	// Hyprland answers in logical pixels, not the buffer pixels the protocol
+	// asks for. Go asks its CLI instead.
+	if (!c->capture_source_mgr || !c->copy_capture_mgr || c->hyprland)
 		return 0;
 
 	NeruCursorQuery queries[NERU_MAX_OUTPUTS] = {0};

@@ -138,14 +138,7 @@ func ensureWlrootsState() error {
 		)
 	}
 
-	// Hyprland answers the position query in logical pixels, not the buffer
-	// pixels the protocol asks for. Neru asks its CLI instead.
-	queryCursor := C.int(1)
-	if hyprlandSession() {
-		queryCursor = 0
-	}
-
-	client := C.neru_wlr_connect(queryCursor)
+	client := C.neru_wlr_connect()
 	if client == nil {
 		return derrors.New(
 			derrors.CodeActionFailed,

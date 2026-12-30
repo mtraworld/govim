@@ -18,15 +18,11 @@ import (
 // IPC, if any. ok=false means ask over Wayland. The socket variable
 // picks the CLI, never the backend (internal/adapter/platform/AGENTS.md).
 func waylandCompositorCursorPosition(ctx context.Context) (image.Point, bool) {
-	if !hyprlandSession() {
+	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") == "" {
 		return image.Point{}, false
 	}
 
 	return hyprlandCursorPosition(ctx)
-}
-
-func hyprlandSession() bool {
-	return os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != ""
 }
 
 // hyprlandCursorPosition reads `hyprctl -j cursorpos`. x/y are logical pixels,

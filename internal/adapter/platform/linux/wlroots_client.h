@@ -69,8 +69,7 @@ typedef struct NeruWlrootsClient {
 	// maybe long after connect (a mouse plugged in later).
 	_Atomic(struct wl_pointer *) pointer;
 
-	// The pointer position query. Bound only when query_cursor is set.
-	int query_cursor;
+	int hyprland;  // the compositor offers hyprland_* interfaces
 	struct ext_output_image_capture_source_manager_v1 *capture_source_mgr;
 	struct ext_image_copy_capture_manager_v1 *copy_capture_mgr;
 
@@ -156,7 +155,7 @@ typedef struct NeruWlrootsClient {
 	int connected;
 } NeruWlrootsClient;
 
-NeruWlrootsClient *neru_wlr_connect(int query_cursor);
+NeruWlrootsClient *neru_wlr_connect(void);
 void neru_wlr_disconnect(NeruWlrootsClient *c);
 int neru_wlr_start_dispatch(NeruWlrootsClient *c);
 void neru_wlr_init_cursor(NeruWlrootsClient *c);
