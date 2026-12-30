@@ -1634,13 +1634,16 @@ static int neru_wlr_query_cursor(NeruWlrootsClient *c) {
 	if (!c->capture_source_mgr || !c->copy_capture_mgr)
 		return 0;
 
-	struct wl_pointer *pointer = atomic_load(&c->pointer);
-	if (!pointer)
-		return 0;
-
 	NeruCursorQuery queries[NERU_MAX_OUTPUTS] = {0};
 
 	pthread_mutex_lock(&c->display_mutex);
+	// The dispatch thread releases the pointer when the last mouse goes.
+	struct wl_pointer *pointer = c->pointer;
+	if (!pointer) {
+		pthread_mutex_unlock(&c->display_mutex);
+		return 0;
+	}
+
 	int count = c->nr_screens;
 	for (int i = 0; i < count; i++) {
 		queries[i].screen = c->screens[i];
