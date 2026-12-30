@@ -4,7 +4,11 @@ package windows
 
 import (
 	"errors"
+	"os"
 	"runtime"
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -127,6 +131,161 @@ func TestFeedKey_HeldModifier(t *testing.T) {
 			t.Errorf("%s: held key came up after the feed", test.name)
 		}
 	}
+}
+
+const (
+	// remapperTag marks the keys remapperHook sends.
+	remapperTag = 0x54455354
+	// remapperSettle is how long a fed key and its copies have to arrive.
+	remapperSettle = 300 * time.Millisecond
+)
+
+var (
+	// remapperHeld makes remapperHook drop the next Space and let its release
+	// through, as TouchCursor does while the user holds Space.
+	remapperHeld atomic.Bool
+	// remapperSent counts the copies remapperHook sent.
+	remapperSent atomic.Int32
+)
+
+// remapperHook holds Space back until it comes up and then sends its own, as
+// TouchCursor does.
+var remapperHook = sync.OnceValue(func() uintptr {
+	return syscall.NewCallback(func(code int, wParam uintptr, lParam unsafe.Pointer) uintptr {
+		kbd := (*kbdLLHookStruct)(lParam)
+		isUp := kbd.flags&llkhfUp != 0
+
+		if code < 0 || kbd.vkCode != vkSpace || kbd.dwExtraInfo == remapperTag ||
+			(isUp && remapperHeld.CompareAndSwap(true, false)) {
+			ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
+
+			return ret
+		}
+
+		if isUp {
+			for _, copyUp := range []bool{false, true} {
+				event := keyInput{inputType: inputKeyboard}
+				event.ki.wVk = vkSpace
+				event.ki.dwFlags = keyUpFlag(copyUp)
+				event.ki.dwExtraInfo = remapperTag
+
+				discardCall(procSendInput.Call(
+					1, uintptr(unsafe.Pointer(&event)), unsafe.Sizeof(event)))
+			}
+
+			remapperSent.Add(1)
+		}
+
+		return 1
+	})
+})
+
+// A fed key that a remapper takes reaches the app, whichever hook comes first.
+// The mode must not read the remapper's copy as a new key press (#2312).
+func TestFeedKey_Remapper(t *testing.T) {
+	if os.Getenv("NERU_DESKTOP_TESTS") == "" {
+		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")
+	}
+
+	runtime.LockOSThread()
+
+	defer runtime.UnlockOSThread()
+
+	hwnd := newForegroundTestWindow(t)
+
+	tests := []struct {
+		name          string
+		remapperFirst bool
+		held          bool
+	}{
+		{name: "neru first"},
+		{name: "remapper first", remapperFirst: true},
+		{name: "remapper first and holding a space", remapperFirst: true, held: true},
+	}
+
+	for _, test := range tests {
+		feedThroughRemapper(t, hwnd, test.name, test.remapperFirst, test.held)
+	}
+}
+
+func feedThroughRemapper(t *testing.T, hwnd uintptr, name string, remapperFirst, held bool) {
+	t.Helper()
+
+	var consumed atomic.Int32
+
+	startNeru := func() *KeyboardHook {
+		hook, err := StartKeyboardHook(func(_, _ string, isUp bool) bool {
+			if !isUp {
+				consumed.Add(1)
+			}
+
+			return !isUp
+		})
+		if err != nil {
+			t.Fatalf("%s: StartKeyboardHook: %v", name, err)
+		}
+
+		return hook
+	}
+
+	// The hook installed last runs first.
+	if remapperFirst {
+		defer startNeru().Stop()
+	}
+
+	remapper, _, err := procSetWindowsHookExW.Call(whKeyboardLL, remapperHook(), moduleHandle(), 0)
+	if remapper == 0 {
+		t.Fatalf("%s: SetWindowsHookExW: %v", name, err)
+	}
+
+	defer func() { discardCall(procUnhookWindowsHookEx.Call(remapper)) }()
+
+	if !remapperFirst {
+		defer startNeru().Stop()
+	}
+
+	remapperSent.Store(0)
+	remapperHeld.Store(held)
+
+	err = FeedKey("Space")
+	if err != nil {
+		t.Fatalf("%s: FeedKey: %v", name, err)
+	}
+
+	if presses := countPresses(hwnd, vkSpace); presses != 1 {
+		t.Errorf("%s: the app got %d presses, want 1", name, presses)
+	}
+
+	if sent := remapperSent.Load(); sent != 1 {
+		t.Errorf("%s: the remapper sent %d copies, want 1", name, sent)
+	}
+
+	if got := consumed.Load(); got != 0 {
+		t.Errorf("%s: the mode got %d fed keys", name, got)
+	}
+}
+
+// countPresses pumps the window's queue for remapperSettle and counts the
+// WM_KEYDOWN messages for virtualKey.
+func countPresses(hwnd, virtualKey uintptr) int {
+	presses := 0
+
+	for deadline := time.Now().Add(remapperSettle); time.Now().Before(deadline); {
+		var message msg
+
+		ret, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&message)), hwnd, 0, 0, pmRemove)
+		if ret == 0 {
+			time.Sleep(5 * time.Millisecond)
+
+			continue
+		}
+
+		if message.message == wmKeyDown && message.wParam == virtualKey {
+			presses++
+		}
+	}
+
+	return presses
 }
 
 // pressAsKeyboard presses or releases a key with the scan code and extended
