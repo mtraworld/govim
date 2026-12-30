@@ -517,6 +517,9 @@ The focused app and window geometry come from `ext_foreign_toplevel_list_v1`
 and `zcosmic_toplevel_info_v1`. Pointer input and screen capture use the
 portals, as on KDE.
 
+Neru sends scrolls to libei as wheel steps. cosmic-comp reports every libei
+scroll as a wheel scroll, and Firefox ignores a wheel scroll without steps.
+
 | Protocol                           | Purpose                   | cosmic-comp |
 | ---------------------------------- | ------------------------- | ----------- |
 | `zwlr_layer_shell_v1`              | Overlay surfaces          | yes (v5)    |

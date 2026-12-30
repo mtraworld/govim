@@ -57,3 +57,22 @@ func TestScrollChunks(t *testing.T) {
 		})
 	}
 }
+
+// A smooth scroll split into frames smaller than libei's smallest step still
+// covers its distance.
+func TestLibeiSteps(t *testing.T) {
+	t.Parallel()
+
+	const frames = 24
+
+	for axis, pixels := range []float64{1, -45} {
+		sent := 0
+		for range frames {
+			sent += libeiSteps(axis, pixels/frames)
+		}
+
+		if want := int(pixels * libeiStep / waylandScrollChunk); sent != want {
+			t.Errorf("axis %d sent %d for %v pixels, want %d", axis, sent, pixels, want)
+		}
+	}
+}
