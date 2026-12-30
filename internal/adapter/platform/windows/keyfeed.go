@@ -5,6 +5,7 @@ package windows
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 
@@ -59,8 +60,41 @@ func FeedKey(key string) error {
 	return wrapSendInput(err)
 }
 
-// tapKey presses and releases one key with its layout scan code.
+// takenKey is the key Neru fed last. The hook clears it when the press gets
+// through. While it is set, a remapper may have taken the key.
+var takenKey atomic.Uint32
+
+// lostKey replaces the key in takenKey when its release got through and its
+// press did not. The remapper dropped it and sends no copy.
+const lostKey = 1 << 16
+
+// noteFedKeyArrived records that a fed key, or a remapper's copy of it, reached
+// the app.
+func noteFedKeyArrived(virtualKey uint32, isUp bool) {
+	if isUp {
+		takenKey.CompareAndSwap(virtualKey, lostKey)
+
+		return
+	}
+
+	takenKey.CompareAndSwap(virtualKey, 0)
+}
+
+// tapKey types one key. TouchCursor drops a Space that Neru types while the
+// user still holds theirs, so tapKey types a lost key once more.
 func tapKey(virtualKey uint16) error {
+	err := tapKeyOnce(virtualKey)
+	if err != nil || takenKey.Load() != lostKey {
+		return err
+	}
+
+	return tapKeyOnce(virtualKey)
+}
+
+// tapKeyOnce presses and releases one key with its layout scan code.
+func tapKeyOnce(virtualKey uint16) error {
+	takenKey.Store(uint32(virtualKey))
+
 	scan, _, _ := procMapVirtualKeyW.Call(uintptr(virtualKey), mapvkVkToVsc)
 
 	var flags uint32
