@@ -579,8 +579,9 @@ linux-deps:
 #
 # Needs niwa. The machine stays on, and `niwa down neru-build` stops it.
 [doc('Run the Linux test suite in a virtual machine, with niwa.')]
+[positional-arguments]
 test-linux *ARGS:
-    test/desktop/on-linux go test -count=1 -timeout 900s {{ ARGS }} ./...
+    test/desktop/on-linux go test -count=1 -timeout 900s "$@" ./...
     @echo "✓ Linux test suite passed"
 
 # Run the tests with CGO off on a Linux host. The no-cgo backends and their
