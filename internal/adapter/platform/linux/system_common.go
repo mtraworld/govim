@@ -71,16 +71,6 @@ func (s *SystemAdapter) SetUinputScroll(enabled bool) {
 	s.uinputScroll = enabled
 }
 
-// PlatformLabel returns "linux/<backend>" from the backend cached at
-// construction, with no I/O or live probes.
-func (s *SystemAdapter) PlatformLabel() string {
-	if s.backend != "" {
-		return "linux/" + s.backend
-	}
-
-	return "linux"
-}
-
 // Health checks the health of the Linux system adapter.
 func (s *SystemAdapter) Health(ctx context.Context) error {
 	return nil

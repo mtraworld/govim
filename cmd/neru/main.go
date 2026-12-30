@@ -41,16 +41,10 @@ func (p *alertProvider) ShowConfigError(
 // Neru has to start again, since only a new process has a permission the user
 // just granted.
 func LaunchDaemon(configPath string) bool {
-	// Needed early for the startup notice and alerts.
+	// Needed early for alerts.
 	systemPort, sysPortErr := platform.NewSystemPort()
-
-	// Off macOS, point the user at 'neru doctor'.
-	if !platform.IsDarwin() {
-		if sysPortErr != nil {
-			fmt.Fprintf(os.Stderr, "%s\n\n", sysPortErr.Error())
-		} else {
-			printPlatformStartupNotice(systemPort.PlatformLabel())
-		}
+	if sysPortErr != nil {
+		fmt.Fprintf(os.Stderr, "%s\n\n", sysPortErr.Error())
 	}
 
 	service := loader.NewService(
@@ -103,20 +97,6 @@ func exitOnStartupFailure(prefix string, err error) {
 	fmt.Fprintf(os.Stderr, "%s: %v\n", prefix, err)
 	platform.ShowStartupFailureAlert(err.Error())
 	os.Exit(1)
-}
-
-// printPlatformStartupNotice prints the beta notice off macOS. An empty label
-// falls back to CurrentOS().
-func printPlatformStartupNotice(platformLabel string) {
-	if platformLabel == "" {
-		platformLabel = string(platform.CurrentOS())
-	}
-
-	fmt.Fprintf(
-		os.Stderr,
-		"Neru on %s is in beta. Run 'neru doctor' to see what is supported.\n\n",
-		platformLabel,
-	)
 }
 
 // handleConfigValidationError prints the error, shows an alert where

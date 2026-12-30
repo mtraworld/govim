@@ -127,11 +127,6 @@ type SystemPort interface {
 	// activation. No-op off macOS.
 	ShowSecureInputNotification()
 
-	// PlatformLabel returns a readable platform label for startup notices and
-	// diagnostics, cached at construction with no I/O or probes. Examples:
-	// "darwin", "windows", "linux/x11", "linux/wayland-kde".
-	PlatformLabel() string
-
 	// ShowConfigError tells the user a config reload failed, worded by
 	// configalert. It may block until dismissed.
 	ShowConfigError(ctx context.Context, errorMessage, configPath string) error

@@ -152,28 +152,6 @@ func TestSystemAdapter_CanceledContext(t *testing.T) {
 	}
 }
 
-func TestSystemAdapter_PlatformLabel(t *testing.T) {
-	tests := []struct {
-		backend string
-		want    string
-	}{
-		{unimplementedBackend, "linux/" + unimplementedBackend},
-		{x11Backend, "linux/" + x11Backend},
-		{wlrootsBackend, "linux/" + wlrootsBackend},
-		{"", "linux"},
-	}
-
-	for _, testCase := range tests {
-		t.Run(testCase.want, func(t *testing.T) {
-			got := linux.NewSystemAdapter(testCase.backend).PlatformLabel()
-			if got != testCase.want {
-				t.Errorf("PlatformLabel() with backend %q = %q, want %q",
-					testCase.backend, got, testCase.want)
-			}
-		})
-	}
-}
-
 func TestSystemAdapter_CapabilitySuffix(t *testing.T) {
 	capabilities := linux.NewSystemAdapter(unimplementedBackend).Capabilities()
 
