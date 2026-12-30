@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
@@ -227,19 +228,19 @@ const waylandScrollBatch = 50
 // libei without one. Both carry fractions and deliver each event at once, so
 // the distance arrives exact.
 //
-// libeiSteps sends wheel steps to libei. cosmic-comp reports every libei scroll
+// inSteps sends wheel steps to libei. cosmic-comp reports every libei scroll
 // as a wheel scroll, and Firefox ignores a wheel scroll without steps.
-func WaylandScrollContinuous(axis int, delta float64, libeiSteps bool) error {
-	return waylandScroll(axis, delta, waylandScrollMaxEvents, libeiSteps)
+func WaylandScrollContinuous(axis int, delta float64, inSteps bool) error {
+	return waylandScroll(axis, delta, waylandScrollMaxEvents, inSteps)
 }
 
 // WaylandScrollFrame scrolls one animation frame, as WaylandScrollContinuous
 // does in fewer events.
-func WaylandScrollFrame(axis int, delta float64, libeiSteps bool) error {
-	return waylandScroll(axis, delta, waylandScrollBatch, libeiSteps)
+func WaylandScrollFrame(axis int, delta float64, inSteps bool) error {
+	return waylandScroll(axis, delta, waylandScrollBatch, inSteps)
 }
 
-func waylandScroll(axis int, delta float64, maxEvents int, libeiSteps bool) error {
+func waylandScroll(axis int, delta float64, maxEvents int, inSteps bool) error {
 	hasVirtualPointer, err := wlrootsHasVirtualPointer()
 	if err != nil {
 		return err
@@ -264,8 +265,13 @@ func waylandScroll(axis int, delta float64, maxEvents int, libeiSteps bool) erro
 	// Stop at the first failure. Without a session each event would wait out
 	// the connect timeout.
 	for _, chunk := range chunks {
-		if libeiSteps {
-			err = libeiScrollSteps(axis, int(math.Round(chunk*libeiStep/waylandScrollChunk)))
+		if inSteps {
+			steps := libeiSteps(axis, chunk)
+			if steps == 0 {
+				continue
+			}
+
+			err = libeiScrollSteps(axis, steps)
 		} else {
 			err = libeiScrollContinuous(axis, chunk)
 		}
@@ -276,6 +282,27 @@ func waylandScroll(axis int, delta float64, maxEvents int, libeiSteps bool) erro
 	}
 
 	return nil
+}
+
+// libeiStepsLeft is what rounding left unsent on each axis. Animation frames
+// can each be smaller than libei's smallest step.
+var libeiStepsLeft struct {
+	sync.Mutex
+
+	axis [2]float64
+}
+
+// libeiSteps turns pixels into whole 120ths of a wheel step. What rounding
+// drops goes into the next call.
+func libeiSteps(axis int, pixels float64) int {
+	libeiStepsLeft.Lock()
+	defer libeiStepsLeft.Unlock()
+
+	steps := pixels*libeiStep/waylandScrollChunk + libeiStepsLeft.axis[axis]
+	whole := math.Round(steps)
+	libeiStepsLeft.axis[axis] = steps - whole
+
+	return int(whole)
 }
 
 // LibeiScrollFrames is how many animation frames a scroll of delta pixels
