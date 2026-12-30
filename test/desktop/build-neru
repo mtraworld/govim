@@ -1,23 +1,15 @@
 #!/bin/bash
 # Builds Neru and the tests that need a display in a Debian machine. Its old libc lets
-# them run on the other machines. It keeps Go's cache while it runs, so a second build is
-# faster.
+# them run on the other machines.
 set -euo pipefail
-here=$PWD
 rm -rf build && mkdir build
-niwa start neru-build # its recipe is in this folder
-cd "$(git rev-parse --show-toplevel)"
-git ls-files -z --cached --others --exclude-standard |
-  while IFS= read -r -d '' f; do [ ! -f "$f" ] || printf '%s\0' "$f"; done |
-  COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf - |
-  niwa run neru-build sh -c 'rm -rf ~/neru && mkdir ~/neru && tar -xf - -C ~/neru'
-niwa run neru-build bash -s << 'EOF'
-set -euo pipefail
-export CGO_ENABLED=1 CGO_CFLAGS_ALLOW=-fno-strict-overflow
-rm -rf ~/out && mkdir -p ~/out/tests && cd ~/neru
-go build -buildvcs=false -o ~/out/neru ./cmd/neru
-for package in cli adapter/eventtap/linux adapter/hotkeys/linux adapter/overlay/linux adapter/platform/linux adapter/platform/linux/inject; do
-  go test -c -tags=integration -ldflags='-s -w' -o ~/out/tests/"${package//\//-}" "./internal/$package"
-done
-EOF
-niwa run neru-build tar -cf - -C /home/lab/out . < /dev/null | tar -xf - -C "$here/build"
+./on-linux bash -c '
+  set -euo pipefail
+  export CGO_ENABLED=1 CGO_CFLAGS_ALLOW=-fno-strict-overflow
+  rm -rf ~/out && mkdir -p ~/out/tests
+  go build -buildvcs=false -o ~/out/neru ./cmd/neru
+  for package in cli adapter/eventtap/linux adapter/hotkeys/linux adapter/overlay/linux adapter/platform/linux adapter/platform/linux/inject; do
+    go test -c -tags=integration -ldflags="-s -w" -o ~/out/tests/"${package//\//-}" "./internal/$package"
+  done
+'
+niwa run neru-build tar -cf - -C /home/lab/out . < /dev/null | tar -xf - -C build

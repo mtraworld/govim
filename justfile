@@ -58,8 +58,8 @@ build-linux ARCH="amd64":
         echo "       runtime is compiled too, against the host SDK, and fails." >&2
         echo "" >&2
         echo "Supported alternatives:" >&2
-        echo "  just lint-cross    compiles and lints the Linux build (amd64) with CGO on, in Docker" >&2
-        echo "  just check-cross   fast type-check of the Linux and Windows builds, CGO off, no Docker" >&2
+        echo "  just lint-cross    compiles and lints the Linux build with CGO on, in a virtual machine" >&2
+        echo "  just check-cross   fast type-check of the Linux and Windows builds, CGO off, no virtual machine" >&2
         echo "  CGO_ENABLED=0 GOOS=linux GOARCH={{ ARCH }} go build ./cmd/neru" >&2
         echo "                     pure-Go Linux binary; the CGO-only backends compile out, so it is" >&2
         echo "                     not the shipped product (docs/contributing/porting.md#cgo-guidance)" >&2
@@ -369,7 +369,7 @@ test-ci: test-foundation test-unit test-race-unit test-integration-ci
 # nowhere else here. It runs after build so compile errors come first. Its
 # limits are in docs/contributing/development.md.
 #
-# lint-cross and test-linux are left out because they need Docker (see
+# lint-cross and test-linux are left out because they need niwa (see
 # docs/adr/0012-the-first-hour-must-not-lie.md). Run them on demand.
 [doc('Run the checks CI gates a pull request on, on this host only.')]
 ci: fmt-check lint vet build check-cross test-ci vuln
@@ -571,48 +571,31 @@ linux-deps:
         exit 1
     fi
 
-# Run the Linux test suite locally in a container.
+# Run the Linux test suite in a virtual machine.
 #
-# Runs the linux-tagged tests instead of only type-checking them. The image
-# matches the Linux CI job (same dev packages, CGO on, no DISPLAY or
-# WAYLAND_DISPLAY). Docker caches it after the first run.
+# Runs the linux-tagged tests instead of only type-checking them. Like the
+# Linux CI job, it has CGO on and no DISPLAY or WAYLAND_DISPLAY. Pass
+# -tags=integration to add the integration tests.
 #
-# Needs a running Docker daemon.
-[doc('Run the Linux test suite in a CI-equivalent Docker container.')]
-test-linux:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    echo "Building the Linux CI-equivalent image (cached after first run)..."
-    docker build -q -t neru-linux-ci - >/dev/null <<'DOCKERFILE'
-    FROM golang:1.27
-    RUN apt-get update -qq && apt-get install -y -qq \
-        libcairo2-dev libwayland-dev libx11-dev libxtst-dev libxrandr-dev \
-        libxrender-dev libxext-dev libxfixes-dev libxkbcommon-dev \
-        libei-dev liboeffis-dev libfontconfig-dev \
-        libpipewire-0.3-dev \
-        pkg-config >/dev/null 2>&1
-    DOCKERFILE
-    echo "Running the Linux test suite (CGO on, headless)..."
-    docker run --rm -v "$PWD":/src -w /src \
-        -e CGO_ENABLED=1 -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod \
-        neru-linux-ci go test -count=1 -timeout 900s ./...
-    echo "✓ Linux test suite passed"
+# Needs niwa. The machine stays on, and `niwa down neru-build` stops it.
+[doc('Run the Linux test suite in a virtual machine, with niwa.')]
+[positional-arguments]
+test-linux *ARGS:
+    test/desktop/on-linux go test -count=1 -timeout 900s "$@" ./...
+    @echo "✓ Linux test suite passed"
 
 # Run the tests with CGO off on a Linux host. The no-cgo backends and their
 # *_nocgo_test.go files only build this way. CI's Linux leg runs it.
-# test-linux-nocgo does the same in Docker.
+# test-linux-nocgo does the same in a virtual machine.
 [linux]
 [doc('Run the test suite with CGO off, which builds the no-cgo Linux backends.')]
 test-nocgo:
     CGO_ENABLED=0 go test -count=1 ./...
 
 # Same as test-linux but with CGO off, exercising the no-cgo Linux backends.
-[doc('Run the Linux test suite in a Docker container with CGO off.')]
+[doc('Run the Linux test suite in a virtual machine with CGO off.')]
 test-linux-nocgo:
-    @echo "Running the Linux test suite in a container (CGO off)..."
-    docker run --rm -v "$PWD":/src -w /src \
-        -e CGO_ENABLED=0 -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod \
-        golang:1.27 go test -count=1 -timeout 600s ./...
+    test/desktop/on-linux env CGO_ENABLED=0 go test -count=1 -timeout 600s ./...
     @echo "✓ Linux no-cgo test suite passed"
 
 # Compile every package and its test binary for Windows.
@@ -637,43 +620,30 @@ test-windows-compile:
 
 # Lint the Linux and Windows builds.
 #
-# `just lint` only covers the host's build tags. This runs in the Linux CI
-# image (CGO on, native headers) with the golangci-lint version from oku.lock.
+# `just lint` only covers the host's build tags. The Linux build needs CGO and
+# its headers, so golangci-lint runs in a virtual machine for it, at the
+# version of this host.
 #
-# Needs a running Docker daemon.
-[doc('Lint the Linux and Windows builds in a Docker container.')]
+# Needs niwa, like test-linux.
+[doc('Lint the Linux build in a virtual machine and the Windows build here.')]
 lint-cross:
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "Building the Linux lint image (cached after first run)..."
-    docker build -q -t neru-linux-ci - >/dev/null <<'BASE'
-    FROM golang:1.27
-    RUN apt-get update -qq && apt-get install -y -qq \
-        libcairo2-dev libwayland-dev libx11-dev libxtst-dev libxrandr-dev \
-        libxrender-dev libxext-dev libxfixes-dev libxkbcommon-dev \
-        libei-dev liboeffis-dev libfontconfig-dev \
-        libpipewire-0.3-dev \
-        pkg-config >/dev/null 2>&1
-    BASE
-    docker build -q -t neru-linux-lint - >/dev/null <<'LINT'
-    FROM neru-linux-ci
-    RUN go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-    LINT
-    echo "Linting for linux/amd64 (CGO on)..."
-    docker run --rm -v "$PWD":/src -w /src \
-        -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod -e GOLANGCI_LINT_CACHE=/tmp/glcache \
-        neru-linux-lint golangci-lint run
-    echo "Linting for windows/amd64 (CGO off)..."
-    docker run --rm -v "$PWD":/src -w /src \
-        -e GOOS=windows -e GOARCH=amd64 -e CGO_ENABLED=0 \
-        -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod -e GOLANGCI_LINT_CACHE=/tmp/glcache \
-        neru-linux-lint golangci-lint run
+    version=v$(golangci-lint version --short)
+    echo "Linting for linux (CGO on)..."
+    test/desktop/on-linux bash -c '
+        bin=~/golangci-lint-$1
+        [ -x $bin/golangci-lint ] ||
+            curl -fsSL "https://raw.githubusercontent.com/golangci/golangci-lint/$1/install.sh" | sh -s -- -b $bin "$1"
+        $bin/golangci-lint run' lint "$version"
+    echo "Linting for windows (CGO off)..."
+    GOOS=windows GOARCH=amd64 CGO_ENABLED=0 golangci-lint run
     echo "✓ Cross-platform lint complete"
 
 # Every check for other platforms that runs without pushing.
 #
-# Leaves out lint-cross and test-linux, which need Docker.
-[doc('Type-check the Linux and Windows builds without Docker or a cross toolchain.')]
+# Leaves out lint-cross and test-linux, which need niwa.
+[doc('Type-check the Linux and Windows builds on this host, with CGO off.')]
 check-cross: vet-cross test-windows-compile
     @echo "✓ Cross-platform checks complete (run 'just lint-cross' and 'just test-linux' for real Linux runs)"
 

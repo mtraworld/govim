@@ -1,0 +1,12 @@
+#!/bin/bash
+# Runs a command on this repo in neru-build, a Debian machine with what Neru needs to
+# build. The machine stays on and keeps Go's cache, so a second run is faster.
+set -euo pipefail
+cd "$(dirname "$0")"
+niwa start neru-build < /dev/null
+cd "$(git rev-parse --show-toplevel)"
+git ls-files -z --cached --others --exclude-standard |
+  while IFS= read -r -d '' f; do [ ! -e "$f" ] || printf '%s\0' "$f"; done |
+  COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf - |
+  # One at a time, since they share the folder.
+  niwa run neru-build flock /tmp/on-linux.lock bash -c 'rm -rf ~/neru && mkdir ~/neru && cd ~/neru && tar -xf - && exec "$@"' on-linux "$@"

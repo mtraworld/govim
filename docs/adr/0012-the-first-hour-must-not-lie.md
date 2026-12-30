@@ -126,6 +126,8 @@ the other half of its value.
   `lint-cross` and `test-linux` are deliberately *not* added, because they
   need a running Docker daemon. Making the documented pre-push gate fail on
   missing infrastructure is the first-hour failure this ADR is about.
+  *(Amended: both now use niwa instead of Docker, and stay out of `just ci`
+  for the same reason.)*
 
   The prose in `AGENTS.md`, `CONTRIBUTING.md`, the PR template and the recipe
   comment already says "on your host only, where CI runs them on three". That
