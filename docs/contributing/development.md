@@ -121,46 +121,14 @@ covers one leg of three.
 
 The Linux test leg also runs `test-nocgo`. `coverage` runs on macOS for pushes
 to `main` only. The [desktop jobs](#what-the-desktop-jobs-cover-and-what-they-do-not)
-use Neru on five Linux desktops. CI does not run `check-cross`. For the deepest local check on a
-real desktop session, also run `just test-all`.
+use Neru on five Linux desktops. CI does not run `check-cross`. For the deepest
+local check on a real desktop session, also run `just test-all`.
 
 | Check | Covers | Misses |
 | ----- | ------ | ------ |
 | `just lint`, `just vet` | the host build | every other GOOS |
 | `just check-cross` (in `just ci`, no Docker) | plain `//go:build linux` and `//go:build windows` files, CGO off | cgo-tagged files |
-| `just lint-cross`, `just test-linux` (Docker) | the cgo Linux paths | left out of `just ci` so it runs without Docker ([ADR 0012](../adr/0012-the-first-hour-must-not-lie.md)). No workflow calls them. They are local stand-ins for CI's native Linux leg |
-
-### What the desktop jobs cover, and what they do not
-
-The checks in `test/desktop` use Neru the way a person does. They press a
-hotkey, type a label, and look for the result on the screen, not in what Neru
-reports. [niwa](https://github.com/y3owk1n/niwa) runs them in virtual machines,
-and resets the machine before each check.
-
-| Check | What it does |
-| ----- | ------------ |
-| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
-| `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
-| `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
-| `second-monitor` | Opens the page on the second monitor. The label must be drawn in the middle of the button there, and typing it must click the button. |
-| `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
-| `compositor` | Runs `integration` and `hints` again on X11 with picom. The other X11 checks have no compositor. |
-
-CI runs all of them on GNOME, KDE Plasma, Hyprland, Sway, and X11 with Openbox,
-in one job each. A failed job fails the run, but the ruleset does not require these
-jobs, so it does not block a merge. A failed job uploads `desktop-MACHINE`, with
-the steps of the check, a screenshot from before each one, and the log of Neru.
-
-To run them on your computer, install niwa and name the machines, or none for
-all five. The first run builds the machines, which takes minutes:
-
-```bash
-cd test/desktop && niwa check sway gnome
-```
-
-They do not cover macOS and Windows, or the integration tests of the packages
-that `build-neru` does not list. The `test` jobs run those with no display
-server.
+| `just lint-cross`, `just test-linux` (Docker) | the cgo Linux paths | left out of `just ci` so it runs without Docker ([ADR 0012](../adr/0012-the-first-hour-must-not-lie.md)). No workflow calls them. They are local stand-ins for CI's native Linux leg. On an ARM Mac they build for ARM, so a problem that only x86-64 has shows up first in CI |
 
 ## Building
 
@@ -220,6 +188,7 @@ run time is in the [Linux setup guide](../guide/linux.md).
 | Unit | shared Go logic, using mocks from `internal/ports/mocks` | `*_test.go`, none | `just test-unit` |
 | Contract | ports and adapters agree on error semantics such as `CodeNotSupported` | `*_test.go`, an OS tag where needed | `just test-unit` |
 | Integration | real OS behavior | `*_integration_<os>_test.go`, `integration && <os>` | `just test-integration` |
+| Desktop | Neru on five Linux desktops, by what is on the screen | `test/desktop/checks/*`, none | `cd test/desktop && niwa check` |
 | Architecture | the guardrails in `internal/architecture/`, from package boundaries to generated docs, indexed in [doc.go](../../internal/architecture/doc.go) | `*_test.go`, none | `just test-unit` |
 
 When you stub a platform feature, update the subsystem's contract test, or
@@ -239,7 +208,9 @@ docker run --rm -v "$PWD":/src -w /src -e CGO_ENABLED=1 neru-linux-ci \
   go test -tags=integration ./...
 ```
 
-CI runs them on `ubuntu-latest` through `just test-ci`, without a display server.
+The container and CI's `test` job have no display server, so the tests that need
+one skip there. The [desktop jobs](#what-the-desktop-jobs-cover-and-what-they-do-not)
+run those.
 
 ### Running integration tests
 
@@ -254,6 +225,38 @@ CI runs them on `ubuntu-latest` through `just test-ci`, without a display server
   daemon sockets and log files. They run with `-count=1` because Go's test
   cache cannot see whether Accessibility was granted or a daemon held the
   socket.
+
+### What the desktop jobs cover, and what they do not
+
+The checks in `test/desktop` use Neru the way a person does. They press a
+hotkey, type a label, and look for the result on the screen, not in what Neru
+reports. [niwa](https://github.com/y3owk1n/niwa) runs them in virtual machines,
+and resets the machine before each check.
+
+| Check | What it does |
+| ----- | ------------ |
+| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
+| `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
+| `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
+| `second-monitor` | Opens the page on the second monitor. The label must be drawn in the middle of the button there, and typing it must click the button. |
+| `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
+| `compositor` | Runs `integration` and `hints` again on X11 with picom. The other X11 checks have no compositor. |
+
+CI runs all of them on GNOME, KDE Plasma, Hyprland, Sway, and X11 with Openbox,
+in one job each. A failed job fails the run, but the ruleset does not require these
+jobs, so it does not block a merge. A failed job uploads `desktop-MACHINE`, with
+the steps of the check, a screenshot from before each one, and the log of Neru.
+
+To run them on your computer, install niwa and name the machines, or none for
+all five. The first run builds the machines, which takes minutes:
+
+```bash
+cd test/desktop && niwa check sway gnome
+```
+
+They do not cover macOS and Windows, or the integration tests of the packages
+that `build-neru` does not list. The `test` jobs run those with no display
+server.
 
 ## Debugging
 

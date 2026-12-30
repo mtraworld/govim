@@ -313,6 +313,9 @@ show that:
 - backend selection routes to the intended Linux slot
 - shared logic stays platform-neutral
 
+On Linux, also run the [desktop checks](development.md#what-the-desktop-jobs-cover-and-what-they-do-not)
+on each desktop you touched.
+
 ## Documentation checklist
 
 Update docs in the same PR. Each fact has one home. Update it there, and link

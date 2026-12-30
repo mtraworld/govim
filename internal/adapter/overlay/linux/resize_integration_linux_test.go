@@ -20,7 +20,6 @@ import (
 var xrandrCurrentSize = regexp.MustCompile(`current \d+ x \d+`)
 
 // setScreenSize asks the X server for a root window of size through xrandr.
-// Xvfb has one size. Xephyr -resizeable has several, including 800x600.
 func setScreenSize(ctx context.Context, size image.Point) error {
 	sizeArg := fmt.Sprintf("%dx%d", size.X, size.Y)
 
@@ -58,7 +57,7 @@ func currentScreenSize(t *testing.T) image.Point {
 }
 
 // NERU_DESKTOP_TESTS and single monitor only, since xrandr -s can't restore a
-// multi-monitor size. Run it in a nested Xephyr -resizeable.
+// multi-monitor size. The integration check in test/desktop runs it on X11.
 func TestManagerResizeToActiveScreen(t *testing.T) {
 	if os.Getenv("NERU_DESKTOP_TESTS") == "" {
 		t.Skip("skipping desktop-driving test; run `just test-desktop` to include it")
