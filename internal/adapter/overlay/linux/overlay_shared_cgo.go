@@ -90,7 +90,7 @@ type overlaySurface interface {
 }
 
 // badgeLook is everything an indicator badge's pixels depend on. Units are
-// logical pixels on Wayland and device pixels on X11.
+// logical pixels on Wayland and GNOME, and device pixels on X11.
 type badgeLook struct {
 	width, height int
 	// pad is the transparent margin that fits the badge's stroke.
@@ -273,14 +273,15 @@ type sharedOverlay struct {
 	// every repaint. The zero value is off screen.
 	gridPointer recursivegridcomponent.VirtualPointerState
 
-	// originOffset is the active screen's top left in global device pixels.
+	// originOffset is the active screen's top left in global coordinates.
 	// Screen local content (grid, recursive grid, hints, the search badge)
 	// gets it added. Absolute draws (indicator badges, monitor_select, click
 	// indicator) don't.
 	originOffset image.Point
 
 	// activeScreen is the active screen in the overlay's global coordinates
-	// (device pixels on X11, logical on Wayland). Indicator badges stay inside it.
+	// (device pixels on X11, logical on Wayland and GNOME). Indicator badges
+	// stay inside it.
 	activeScreen image.Rectangle
 
 	// lastHints is the last painted hint set. Badge and hints share one Cairo
