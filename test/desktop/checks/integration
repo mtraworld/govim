@@ -8,6 +8,7 @@ case $kind in
   debian-x11)
     other='Wayland|wlroots|sway'
     niwa run "$m" xsetroot -solid '#336699' ;; # on black, a black overlay would look clear
+  windows) echo "the Windows tests are not built here"; exit 77 ;;
   *) echo "Sway and X11 are enough"; exit 77 ;;
 esac
 root=$(git rev-parse --show-toplevel)

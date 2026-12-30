@@ -3,7 +3,7 @@
 name = "neru"
 build = "./build-neru"
 recipes = "machines" # neru-build, which build-neru uses
-files = ["build/neru", "build/tests", "page.html", "config.toml"]
+files = ["build/neru", "build/neru.exe", "build/tests", "page.html", "config.toml"]
 prepare = "prepare"
 checks = "checks"
 machines = ["gnome", "kde", "hyprland", "sway", "debian-x11"]

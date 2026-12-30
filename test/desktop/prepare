@@ -3,6 +3,11 @@
 # Neru may control the pointer, and packages on X11.
 set -euo pipefail
 m=$1; . ./lib.sh
+if [ "$kind" = windows ]; then
+  start_neru; open_page # the first start of Edge is slow
+  niwa quit "$m" msedge; niwa quit "$m" neru
+  exit
+fi
 if [ "$kind" = debian-x11 ]; then
   # A compositor for the check that needs one, and setxkbmap for the Go tests.
   niwa run "$m" sudo apt-get install -y -qq picom x11-xkb-utils > /dev/null

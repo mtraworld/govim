@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Neru and the tests that need a display in a Debian machine. Its old libc lets
-# them run on the other machines.
+# them run on the other machines. Windows gets only Neru, for x86-64 like most
+# computers. The ARM machine runs it too.
 set -euo pipefail
 rm -rf build && mkdir build
 ./on-linux bash -c '
@@ -11,5 +12,6 @@ rm -rf build && mkdir build
   for package in cli adapter/eventtap/linux adapter/hotkeys/linux adapter/overlay/linux adapter/platform/linux adapter/platform/linux/inject; do
     go test -c -tags=integration -ldflags="-s -w" -o ~/out/tests/"${package//\//-}" "./internal/$package"
   done
+  CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -o ~/out/neru.exe ./cmd/neru
 '
 niwa run neru-build tar -cf - -C /home/lab/out . < /dev/null | tar -xf - -C build
