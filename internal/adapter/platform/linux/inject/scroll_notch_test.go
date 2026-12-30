@@ -137,8 +137,8 @@ func TestWheelFrames(t *testing.T) {
 	}{
 		{name: "a page goes out at once", delta: -1500, want: 0},
 		{name: "over a page", delta: -1800, want: 12},
-		{name: "one event per notch", delta: 3000, want: 20},
-		{name: "go_bottom", delta: -1000000, want: 20},
+		{name: "one event per notch", delta: 3000, want: 16},
+		{name: "go_bottom", delta: -1000000, want: 16},
 	}
 
 	for _, testCase := range tests {

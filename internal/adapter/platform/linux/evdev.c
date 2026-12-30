@@ -136,21 +136,16 @@ int neru_uinput_create_scroll(int *out_fd) {
 		neru_uinput_fail(fd);
 		return 0;
 	}
-	if (ioctl(fd, UI_SET_RELBIT, REL_WHEEL) < 0) {
-		neru_uinput_fail(fd);
-		return 0;
-	}
-	if (ioctl(fd, UI_SET_RELBIT, REL_HWHEEL) < 0) {
-		neru_uinput_fail(fd);
-		return 0;
-	}
-	if (ioctl(fd, UI_SET_RELBIT, REL_WHEEL_HI_RES) < 0) {
-		neru_uinput_fail(fd);
-		return 0;
-	}
-	if (ioctl(fd, UI_SET_RELBIT, REL_HWHEEL_HI_RES) < 0) {
-		neru_uinput_fail(fd);
-		return 0;
+
+	/* Neru sends only the first four. The other six make the kernel hold 256
+	 * events for a reader instead of 128. */
+	static const int axes[] = {REL_WHEEL, REL_HWHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES, REL_Z,
+	                           REL_RX,    REL_RY,     REL_RZ,           REL_DIAL,          REL_MISC};
+	for (size_t i = 0; i < sizeof(axes) / sizeof(axes[0]); i++) {
+		if (ioctl(fd, UI_SET_RELBIT, axes[i]) < 0) {
+			neru_uinput_fail(fd);
+			return 0;
+		}
 	}
 
 	struct uinput_setup usetup;
