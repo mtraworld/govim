@@ -2028,7 +2028,7 @@ func TestSimulation_MonitorSelectUnsupported(t *testing.T) {
 
 func TestSimulation_StickyModifierClick(t *testing.T) {
 	cfg := simConfig()
-	cfg.Hotkeys.Bindings[hintsHotkey] = []string{"hints left_click"}
+	cfg.Hotkeys.Bindings[hintsHotkey] = []string{stepHintsClick}
 
 	save := simElement(t, "save", image.Rect(100, 100, 220, 140), "Save")
 	sim := newSimHarness(t, cfg, []*element.Element{save})
@@ -2057,6 +2057,31 @@ func TestSimulation_StickyModifierClick(t *testing.T) {
 
 	if click.point != save.Center() {
 		t.Fatalf("click at %v, expected %v", click.point, save.Center())
+	}
+}
+
+// The activation hotkey has Shift in it too, and its release never comes.
+func TestSimulation_ShiftChordThenClick(t *testing.T) {
+	cfg := simConfig()
+	cfg.Hotkeys.Bindings[hintsHotkey] = []string{stepHintsClick}
+
+	save := simElement(t, "save", image.Rect(100, 100, 220, 140), "Save")
+	sim := newSimHarness(t, cfg, []*element.Element{save})
+
+	sim.pressHotkey(hintsHotkey)
+	sim.waitMode(domain.ModeHints)
+	sim.waitFor("hints drawn", func() bool { return sim.overlay.hintDrawCount() > 0 })
+
+	sim.press("__modifier_shift_down", "Shift+Down", "__modifier_shift_up")
+
+	// A tap becomes sticky after a short delay.
+	time.Sleep(150 * time.Millisecond)
+
+	sim.typeLabel(sim.overlay.lastHintLabels()[0])
+	sim.waitFor("click recorded", func() bool { return len(sim.ax.recordedClicks()) > 0 })
+
+	if click := sim.ax.recordedClicks()[0]; click.modifiers != 0 {
+		t.Fatalf("click carries %v after a Shift combination, want no modifier", click.modifiers)
 	}
 }
 
