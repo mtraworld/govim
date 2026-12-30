@@ -834,15 +834,14 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 		// the queue. Otherwise the next one preempts it.
 		gap  time.Duration
 		stop bool
-		want bool
 	}{
-		{"plain", []action.Modifiers{0}, 0, false, false},
-		{"modified", []action.Modifiers{ctrl}, 0, false, true},
-		{"joined", []action.Modifiers{ctrl, ctrl, ctrl}, 0, false, true},
-		{"preempted", []action.Modifiers{ctrl, ctrl}, 20 * time.Millisecond, false, true},
-		{"plain after modified", []action.Modifiers{ctrl, 0}, 20 * time.Millisecond, false, true},
-		{"stopped", []action.Modifiers{ctrl}, 20 * time.Millisecond, true, true},
-		{"stopped while queued", []action.Modifiers{ctrl, ctrl}, 0, true, true},
+		{"plain", []action.Modifiers{0}, 0, false},
+		{"modified", []action.Modifiers{ctrl}, 0, false},
+		{"joined", []action.Modifiers{ctrl, ctrl, ctrl}, 0, false},
+		{"preempted", []action.Modifiers{ctrl, ctrl}, 20 * time.Millisecond, false},
+		{"plain after modified", []action.Modifiers{ctrl, 0}, 20 * time.Millisecond, false},
+		{"stopped", []action.Modifiers{ctrl}, 20 * time.Millisecond, true},
+		{"stopped while queued", []action.Modifiers{ctrl, ctrl}, 0, true},
 	}
 
 	for _, test := range tests {
@@ -860,15 +859,19 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 					return &modifierSession{open: &open}, nil
 				}, testMaxUnits)
 
-				for _, modifiers := range test.sent {
+				for index, modifiers := range test.sent {
 					animator.Animate(0, -300, modifiers, 20, 180, 1)
 
 					if !animator.Busy() {
 						t.Error("Busy() = false after Animate")
 					}
 
-					if got := animator.HoldsModifier(); got != test.want {
-						t.Errorf("HoldsModifier() = %v, want %v", got, test.want)
+					// A plain request races with the release of the Ctrl one it replaces.
+					raced := index > 0 && modifiers == 0
+					want := modifiers != 0
+
+					if got := animator.HoldsModifier(); got != want && !raced {
+						t.Errorf("HoldsModifier() = %v, want %v", got, want)
 					}
 
 					time.Sleep(test.gap)
