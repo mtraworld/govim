@@ -96,7 +96,8 @@ take more than 1000 events, or 50 in one animation frame, each event carries
 more. libei sends a scroll of more than 50 events 50 at a time, 9 ms apart.
 After a longer burst KDE delivered the next scrolls late or not at all.
 Scrolls sent meanwhile wait and run in order. One going the same way as the
-scroll waiting before it joins that one.
+scroll waiting before it joins that one. On Wayland a click waits for a long
+scroll that holds a modifier, because it would carry that modifier too.
 
 ⁴ **Screen capture.** X11, wlroots and Windows capture without a prompt. KWin
 supports neither protocol, so KDE uses the `org.freedesktop.portal.ScreenCast`
@@ -179,9 +180,10 @@ alerts are `MessageBoxW` and need no tray.
 
 ⁸ **Hyprland scroll** uses the uinput wheel. Chromium and Electron there
 ignore a virtual-pointer scroll, and Hyprland drops one while a modifier is
-held. Other compositors do not use the uinput wheel for scroll. The compositor
-would apply the user's mouse settings to it, and natural scrolling would
-reverse it.
+held. A scroll over 1500 px goes out over several frames, because the kernel
+drops wheel events that Hyprland has not read in time. Other compositors do not
+use the uinput wheel for scroll. The compositor would apply the user's mouse
+settings to it, and natural scrolling would reverse it.
 
 ⁹ **windows/arm64 overlay** is GDI only, because the Direct2D binding is
 amd64-only.

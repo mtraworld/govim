@@ -3,24 +3,35 @@
 package inject
 
 import (
+	"math"
+	"slices"
 	"sync"
 	"time"
 
+	"go.uber.org/zap"
+
+	eventtaplinux "github.com/y3owk1n/neru/v2/internal/adapter/eventtap/linux"
 	linuxplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
+	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// libeiFrameMs is the gap between the bursts of a long libei scroll, the
+// pacedFrameMs is the gap between the bursts of a long paced scroll, the
 // default smooth scroll frame (180 ms over 20 steps).
-const libeiFrameMs = 9
+const pacedFrameMs = 9
 
-// pacedScroll is one unanimated scroll in the libei queue.
+// modifiedScrollTimeout caps how long a click waits for scrolls with a
+// modifier, about ten long ones.
+const modifiedScrollTimeout = 2 * time.Second
+
+// pacedScroll is one unanimated scroll in the queue.
 type pacedScroll struct {
 	deltaX, deltaY int
 	modifiers      action.Modifiers
 }
 
-// pacedScroller runs unanimated libei scrolls one at a time, in order. A long
+// pacedScroller runs unanimated scrolls one at a time, in order. A long
 // one takes about 180 ms, and a scroll sent meanwhile waits its turn.
 type pacedScroller struct {
 	// run sends one scroll and returns when it has gone out.
@@ -29,6 +40,8 @@ type pacedScroller struct {
 	mu      sync.Mutex
 	queue   []pacedScroll
 	running bool
+	// holding is the modifiers of the scroll that is going out.
+	holding action.Modifiers
 }
 
 // busy reports whether a scroll is going out or waiting.
@@ -37,6 +50,31 @@ func (p *pacedScroller) busy() bool {
 	defer p.mu.Unlock()
 
 	return p.running
+}
+
+// waitForModified waits until no scroll with a modifier is going out or
+// waiting, or returns an error at the timeout. The virtual keyboard holds the
+// modifier for the whole scroll, so a click in that time would carry it too.
+func (p *pacedScroller) waitForModified() error {
+	deadline := time.Now().Add(modifiedScrollTimeout)
+	for p.modified() {
+		if time.Now().After(deadline) {
+			return derrors.New(derrors.CodeTimeout, "a scroll is still holding its modifier")
+		}
+
+		time.Sleep(pacedFrameMs * time.Millisecond)
+	}
+
+	return nil
+}
+
+func (p *pacedScroller) modified() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.holding != 0 || slices.ContainsFunc(p.queue, func(waiting pacedScroll) bool {
+		return waiting.modifiers != 0
+	})
 }
 
 // add queues scroll. One going the same way as the scroll waiting before it,
@@ -67,6 +105,7 @@ func (p *pacedScroller) drain() {
 
 		if len(p.queue) == 0 {
 			p.running = false
+			p.holding = 0
 			p.mu.Unlock()
 
 			return
@@ -74,6 +113,7 @@ func (p *pacedScroller) drain() {
 
 		next := p.queue[0]
 		p.queue = p.queue[1:]
+		p.holding = next.modifiers
 		p.mu.Unlock()
 
 		p.run(next)
@@ -97,46 +137,103 @@ func sign(value int) int {
 	}
 }
 
-// libeiScrolls runs every unanimated scroll while a long libei scroll is
+// pacedScrolls runs every unanimated scroll while a long one is
 // queued or going out.
-var libeiScrolls = &pacedScroller{run: sendPacedScroll}
+var pacedScrolls = &pacedScroller{run: sendPacedScroll}
 
-// sendPacedScroll sends a long libei scroll a burst per frame, at smooth
-// scroll's pace, so the compositor keeps up. A short one goes out at once.
-// Errors are dropped, since the caller checked the backend before queueing.
+// scrollsOnUinputWheel reports whether unanimated scrolls go to the uinput
+// wheel.
+func scrollsOnUinputWheel() bool {
+	return hyprlandKeepsUinputScroll() && eventtaplinux.IsUinputScrollAvailable()
+}
+
+// scrollFrames is how many frames a scroll goes out over, or 0 when it goes out
+// at once.
+func scrollFrames(deltaX, deltaY int) int {
+	distance := max(abs(deltaX), abs(deltaY))
+
+	if currentLinuxBackend() != linuxBackendWayland || distance == 0 {
+		return 0
+	}
+
+	if scrollsOnUinputWheel() {
+		return wheelFrames(distance)
+	}
+
+	return linuxplatform.LibeiScrollFrames(float64(distance))
+}
+
+// wheelFrames is scrollFrames for the uinput wheel.
+func wheelFrames(distance int) int {
+	notches := scrollNotches(distance)
+	if notches <= maxNotchesAtOnce {
+		return 0
+	}
+
+	return (min(notches, maxWheelEvents) + wheelPerFrame - 1) / wheelPerFrame
+}
+
+// pacedChunk is the part of delta that goes out in one frame. Rounding the
+// position and not the step keeps the total right on a granular backend.
+func pacedChunk(delta, frame, frames int, granularity float64) float64 {
+	position := func(done int) float64 {
+		pixels := float64(delta) * float64(done) / float64(frames)
+		if granularity == 0 {
+			return pixels
+		}
+
+		return math.Round(pixels/granularity) * granularity
+	}
+
+	return position(frame+1) - position(frame)
+}
+
+// sendPacedScroll sends a long scroll a burst per frame, at smooth scroll's
+// pace, so the compositor and the app keep up. A short one goes out at once.
+// Errors are logged here, since the caller has returned.
 func sendPacedScroll(scroll pacedScroll) {
-	frames := linuxplatform.LibeiScrollFrames(
-		float64(max(abs(scroll.deltaX), abs(scroll.deltaY))),
-	)
+	frames := scrollFrames(scroll.deltaX, scroll.deltaY)
 	if frames == 0 {
-		_ = scrollAtCursorNow(scroll.deltaX, scroll.deltaY, scroll.modifiers)
+		err := scrollAtCursorNow(scroll.deltaX, scroll.deltaY, scroll.modifiers)
+		if err != nil {
+			currentLogger().Warn("Failed to send a queued scroll", zap.Error(err))
+		}
 
 		return
 	}
 
-	session, err := newWaylandScrollSession(scroll.modifiers)
+	begin := newWaylandScrollSession
+	if scrollsOnUinputWheel() {
+		begin = newHyprlandScrollSession
+	}
+
+	session, err := begin(scroll.modifiers)
 	if err != nil {
+		currentLogger().Warn("Failed to start a long scroll", zap.Error(err))
+
 		return
 	}
 	defer session.Close()
 
-	stepX := float64(scroll.deltaX) / float64(frames)
-	stepY := float64(scroll.deltaY) / float64(frames)
+	scroll.sendTo(session, frames)
+}
 
+// sendTo sends the scroll over frames.
+func (s pacedScroll) sendTo(session scrollanim.Session, frames int) {
 	for frame := range frames {
-		// The last frame takes the remainder.
-		frameX, frameY := stepX, stepY
-		if frame == frames-1 {
-			frameX = float64(scroll.deltaX) - stepX*float64(frames-1)
-			frameY = float64(scroll.deltaY) - stepY*float64(frames-1)
-		}
+		err := session.Inject(
+			pacedChunk(s.deltaX, frame, frames, session.Granularity()),
+			pacedChunk(s.deltaY, frame, frames, session.Granularity()),
+		)
+		if err != nil {
+			currentLogger().Warn("Stopped a long scroll early",
+				zap.Int("frame", frame), zap.Int("frames", frames), zap.Error(err))
 
-		if session.Inject(frameX, frameY) != nil {
 			return
 		}
 
 		if frame < frames-1 {
-			time.Sleep(libeiFrameMs * time.Millisecond)
+			time.Sleep(pacedFrameMs * time.Millisecond)
 		}
 	}
 }

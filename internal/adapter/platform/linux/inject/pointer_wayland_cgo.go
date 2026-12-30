@@ -322,13 +322,6 @@ func wlrootsMouseUp(button action.MouseButton) error {
 	return nil
 }
 
-// wlrootsScrollStep matches the uinput notch size so both backends travel the
-// same distance.
-const (
-	wlrootsScrollMaxEvents = 50
-	wlrootsScrollStep      = scrollPixelsPerNotch // pixels per notch
-)
-
 // wlrootsScrollAtCursor scrolls on the wlroots virtual pointer, or libei where
 // there's none, with modifiers held. Every Wayland scroll but Hyprland's comes
 // here. Only what this call pressed is released.
@@ -452,33 +445,18 @@ func wlrootsScrollNotches(deltaX, deltaY int) error {
 	return nil
 }
 
-// wlrootsScrollAxis sends one axis as wheel notches (axis_discrete=+/-1,
-// axis_value120=+/-120), in batches of wlrootsScrollMaxEvents so the socket
-// isn't flooded.
+// wlrootsScrollAxis sends one axis as wheel notches.
 func wlrootsScrollAxis(axis int, delta int) error {
-	totalNotches := scrollNotches(delta)
+	step, disc := wlrootsScrollNotch(axis, delta, scrollPixelsPerNotch)
 
-	step, disc := wlrootsScrollNotch(axis, delta, wlrootsScrollStep)
+	events := wheelEvents(delta, maxWheelEvents)
+	deltas := make([]int, len(events))
+	discretes := make([]int, len(events))
 
-	deltas := make([]int, 0, wlrootsScrollMaxEvents)
-	discretes := make([]int, 0, wlrootsScrollMaxEvents)
-	remaining := totalNotches
-
-	for remaining > 0 {
-		deltas = append(deltas, step)
-		discretes = append(discretes, disc)
-		remaining--
-
-		if len(deltas) >= wlrootsScrollMaxEvents || remaining == 0 {
-			err := linux.WaylandScrollBatch(axis, deltas, discretes)
-			if err != nil {
-				return err
-			}
-
-			deltas = deltas[:0]
-			discretes = discretes[:0]
-		}
+	for index, notches := range events {
+		deltas[index] = abs(notches) * step
+		discretes[index] = abs(notches) * disc
 	}
 
-	return nil
+	return linux.WaylandScrollBatch(axis, deltas, discretes)
 }

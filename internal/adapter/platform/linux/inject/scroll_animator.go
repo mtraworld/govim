@@ -3,7 +3,6 @@
 package inject
 
 import (
-	eventtaplinux "github.com/y3owk1n/neru/v2/internal/adapter/eventtap/linux"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
@@ -42,9 +41,7 @@ func beginScrollSession(modifiers action.Modifiers) (scrollanim.Session, error) 
 	if currentLinuxBackend() == linuxBackendWayland {
 		// Hyprland's own session is only for modified scrolls with uinput.
 		// Otherwise the virtual pointer scrolls continuously.
-		if modifiers != 0 &&
-			hyprlandKeepsUinputScroll() &&
-			eventtaplinux.IsUinputScrollAvailable() {
+		if modifiers != 0 && scrollsOnUinputWheel() {
 			return newHyprlandScrollSession(modifiers)
 		}
 
