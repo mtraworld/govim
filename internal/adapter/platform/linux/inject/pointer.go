@@ -60,18 +60,64 @@ func noMouseBackend(what string) error {
 	return derrors.Newf(derrors.CodeNotSupported, "%s requires an X11 or Wayland backend", what)
 }
 
+// scrollWaitTimeout caps how long a click waits for scrolls, about ten long
+// ones.
+const scrollWaitTimeout = 2 * time.Second
+
+// waitForScrolls waits for the scrolls that would share modifiers with a click.
+// A scroll holds its modifier until its last frame, so a click would carry it
+// too. A plain scroll would carry the modifiers of a click.
+func waitForScrolls(modifiers action.Modifiers) error {
+	timeout := scrollWaitTimeout
+	if anim, ok := linuxplatform.CurrentAnimation(); ok && anim.Scroll.Enabled {
+		timeout += time.Duration(anim.Scroll.MaxDuration) * time.Millisecond
+	}
+
+	return waitForScrollers(modifiers, timeout, pacedScrolls, scrollAnim)
+}
+
+// scroller sends scrolls that go out over time.
+type scroller interface {
+	Busy() bool
+	HoldsModifier() bool
+}
+
+// waitForScrollers is waitForScrolls for the given scrollers. At the timeout it
+// returns an error only when the click would get a scroll's modifier.
+func waitForScrollers(
+	modifiers action.Modifiers,
+	timeout time.Duration,
+	scrollers ...scroller,
+) error {
+	blocks := scroller.HoldsModifier
+	if modifiers != 0 {
+		blocks = scroller.Busy
+	}
+
+	deadline := time.Now().Add(timeout)
+	for slices.ContainsFunc(scrollers, blocks) && time.Now().Before(deadline) {
+		time.Sleep(pacedFrameMs * time.Millisecond)
+	}
+
+	if slices.ContainsFunc(scrollers, scroller.HoldsModifier) {
+		return derrors.New(derrors.CodeTimeout, "a scroll is still holding its modifier")
+	}
+
+	return nil
+}
+
 // ClickAtPoint clicks button at the point.
 func ClickAtPoint(point image.Point, button action.MouseButton, modifiers action.Modifiers) error {
+	err := waitForScrolls(modifiers)
+	if err != nil {
+		return err
+	}
+
 	if currentLinuxBackend() == linuxBackendX11 {
 		return x11ClickAtPoint(point, button, modifiers)
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		err := pacedScrolls.waitForModified()
-		if err != nil {
-			return err
-		}
-
 		return wlrootsClickAtPoint(point, button, modifiers)
 	}
 
@@ -84,8 +130,13 @@ func MouseDownAtPoint(
 	button action.MouseButton,
 	modifiers action.Modifiers,
 ) error {
+	err := waitForScrolls(modifiers)
+	if err != nil {
+		return err
+	}
+
 	if currentLinuxBackend() == linuxBackendX11 {
-		err := x11MouseDownAtPoint(point, button, modifiers)
+		err = x11MouseDownAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.SetDown(button, point, modifiers)
 		}
@@ -94,11 +145,6 @@ func MouseDownAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		err := pacedScrolls.waitForModified()
-		if err != nil {
-			return err
-		}
-
 		err = wlrootsMouseDownAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.SetDown(button, point, modifiers)
@@ -118,6 +164,9 @@ func MouseUpAtPoint(
 	button action.MouseButton,
 	modifiers action.Modifiers,
 ) error {
+	// Release the button even after a timeout, or it stays down.
+	_ = waitForScrolls(modifiers)
+
 	if currentLinuxBackend() == linuxBackendX11 {
 		if heldModifiers, wasHeld := linuxHeldButtons.DownModifiers(button); wasHeld {
 			modifiers = heldModifiers
@@ -132,9 +181,6 @@ func MouseUpAtPoint(
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		// Release the button even after a timeout, or it stays down.
-		_ = pacedScrolls.waitForModified()
-
 		err := wlrootsMouseUpAtPoint(point, button, modifiers)
 		if err == nil {
 			linuxHeldButtons.Clear(button)
@@ -149,6 +195,9 @@ func MouseUpAtPoint(
 // MouseUp releases the given mouse button at the cursor along with the
 // modifiers its press holds. Used by idle cleanup.
 func MouseUp(button action.MouseButton) error {
+	// Release the button even after a timeout, or it stays down.
+	_ = waitForScrolls(0)
+
 	if currentLinuxBackend() == linuxBackendX11 {
 		heldModifiers, _ := linuxHeldButtons.DownModifiers(button)
 
@@ -161,9 +210,6 @@ func MouseUp(button action.MouseButton) error {
 	}
 
 	if currentLinuxBackend() == linuxBackendWayland {
-		// Release the button even after a timeout, or it stays down.
-		_ = pacedScrolls.waitForModified()
-
 		err := wlrootsMouseUp(button)
 		if err == nil {
 			linuxHeldButtons.Clear(button)
@@ -237,7 +283,7 @@ func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 	// A scroll sent while a long paced scroll goes out waits its turn, even
 	// when a reload turned smooth scroll on meanwhile.
-	if pacedScrolls.busy() {
+	if pacedScrolls.Busy() {
 		return queuePacedScroll(deltaX, deltaY, modifiers)
 	}
 

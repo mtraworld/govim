@@ -96,8 +96,10 @@ take more than 1000 events, or 50 in one animation frame, each event carries
 more. libei sends a scroll of more than 50 events 50 at a time, 9 ms apart.
 After a longer burst KDE delivered the next scrolls late or not at all.
 Scrolls sent meanwhile wait and run in order. One going the same way as the
-scroll waiting before it joins that one. On Wayland a click waits for a long
-scroll that holds a modifier, because it would carry that modifier too.
+scroll waiting before it joins that one. On Linux a click waits for a long or
+smooth scroll that holds a modifier, because it would carry that modifier too.
+A click with a modifier also waits for plain scrolls, because they would carry
+its modifier.
 
 ⁴ **Screen capture.** X11, wlroots and Windows capture without a prompt. KWin
 supports neither protocol, so KDE uses the `org.freedesktop.portal.ScreenCast`

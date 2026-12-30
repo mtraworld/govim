@@ -12,10 +12,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// A click waits for scrolls with a modifier, because it would carry the
-// modifier too. It does not wait for plain scrolls. It fails when a scroll
-// never ends.
-func TestPacedScroller_WaitForModified(t *testing.T) {
+func TestWaitForScrollers(t *testing.T) {
 	const long = 200 * time.Millisecond
 
 	plain := pacedScroll{deltaY: -1}
@@ -23,40 +20,43 @@ func TestPacedScroller_WaitForModified(t *testing.T) {
 	ctrlUp := pacedScroll{deltaY: 1, modifiers: action.ModCtrl}
 
 	tests := []struct {
-		name    string
-		sent    []pacedScroll
-		lasts   time.Duration
-		waits   bool
-		refused bool
+		name  string
+		click action.Modifiers
+		sent  []pacedScroll
+		lasts time.Duration
+		waits bool
+		fails bool
 	}{
-		{"plain", []pacedScroll{plain}, long, false, false},
-		{"modified", []pacedScroll{ctrlDown}, long, true, false},
-		{"modified behind a plain one", []pacedScroll{plain, ctrlDown}, long, true, false},
-		{"three modified", []pacedScroll{ctrlDown, ctrlUp, ctrlDown}, long, true, false},
-		{"stalled", []pacedScroll{ctrlDown}, time.Minute, true, true},
+		{"plain", 0, []pacedScroll{plain}, long, false, false},
+		{"modified", 0, []pacedScroll{ctrlDown}, long, true, false},
+		{"modified behind plain", 0, []pacedScroll{plain, ctrlDown}, long, true, false},
+		{"three modified", 0, []pacedScroll{ctrlDown, ctrlUp, ctrlDown}, long, true, false},
+		{"stalled", 0, []pacedScroll{ctrlDown}, time.Minute, true, true},
+		{"Ctrl+click", action.ModCtrl, []pacedScroll{plain}, long, true, false},
+		{"Ctrl+click, stalled", action.ModCtrl, []pacedScroll{plain}, time.Minute, true, false},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				scroller := &pacedScroller{run: func(pacedScroll) { time.Sleep(testCase.lasts) }}
+				paced := &pacedScroller{run: func(pacedScroll) { time.Sleep(testCase.lasts) }}
 
 				for _, scroll := range testCase.sent {
-					scroller.add(scroll)
+					paced.add(scroll)
 				}
 
 				start := time.Now()
-				err := scroller.waitForModified()
+				err := waitForScrollers(testCase.click, scrollWaitTimeout, paced)
 
 				if waited := time.Since(start) > 0; waited != testCase.waits {
 					t.Errorf("waited = %v, want %v", waited, testCase.waits)
 				}
 
-				if refused := err != nil; refused != testCase.refused {
-					t.Errorf("waitForModified() = %v, want refused %v", err, testCase.refused)
+				if failed := err != nil; failed != testCase.fails {
+					t.Errorf("waitForScrollers() = %v, want an error: %v", err, testCase.fails)
 				}
 
-				if err == nil && scroller.modified() {
+				if err == nil && paced.HoldsModifier() {
 					t.Error("the click goes out while a scroll holds Ctrl")
 				}
 
@@ -151,14 +151,14 @@ func TestPacedScroller_Order(t *testing.T) {
 	scroller.add(scrollDown)
 	scroller.add(scrollDown)
 
-	if !scroller.busy() {
-		t.Fatal("busy() = false with scrolls waiting, want true")
+	if !scroller.Busy() {
+		t.Fatal("Busy() = false with scrolls waiting, want true")
 	}
 
 	close(release)
 
 	deadline := time.Now().Add(2 * time.Second)
-	for scroller.busy() && time.Now().Before(deadline) {
+	for scroller.Busy() && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
 
