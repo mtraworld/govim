@@ -20,7 +20,7 @@ type testSeatKeyboard struct {
 // addTestSeatKeyboard returns nil when the compositor offers no virtual
 // keyboard.
 func addTestSeatKeyboard() *testSeatKeyboard {
-	client := C.neru_wlr_connect()
+	client := C.neru_wlr_connect(0)
 	if client == nil {
 		return nil
 	}

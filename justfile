@@ -850,6 +850,8 @@ fetch-protocols:
     curl -fsSL "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/master/staging/fractional-scale/fractional-scale-v1.xml" -o {{ PROTOCOL_DIR }}/fractional-scale-v1.xml
     curl -fsSL "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml" -o {{ PROTOCOL_DIR }}/ext-foreign-toplevel-list-v1.xml
     curl -fsSL "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/staging/ext-workspace/ext-workspace-v1.xml" -o {{ PROTOCOL_DIR }}/ext-workspace-v1.xml
+    curl -fsSL "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/staging/ext-image-capture-source/ext-image-capture-source-v1.xml" -o {{ PROTOCOL_DIR }}/ext-image-capture-source-v1.xml
+    curl -fsSL "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml" -o {{ PROTOCOL_DIR }}/ext-image-copy-capture-v1.xml
     curl -fsSL "https://raw.githubusercontent.com/pop-os/cosmic-protocols/main/unstable/cosmic-toplevel-info-unstable-v1.xml" -o {{ PROTOCOL_DIR }}/cosmic-toplevel-info-unstable-v1.xml
     curl -fsSL "https://raw.githubusercontent.com/pop-os/cosmic-protocols/main/unstable/cosmic-workspace-unstable-v1.xml" -o {{ PROTOCOL_DIR }}/cosmic-workspace-unstable-v1.xml
     @echo "✓ Protocol XMLs downloaded to {{ PROTOCOL_DIR }}/"
@@ -903,6 +905,12 @@ generate-protocols:
     # ext-foreign-toplevel-list (staging), for app_id/title on compositors without the wlr manager (cosmic-comp)
     wayland-scanner client-header < {{ PROTOCOL_DIR }}/ext-foreign-toplevel-list-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-foreign-toplevel-list-v1.h
     wayland-scanner private-code < {{ PROTOCOL_DIR }}/ext-foreign-toplevel-list-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-foreign-toplevel-list-v1.c
+
+    # ext-image-capture-source and ext-image-copy-capture (staging), for the pointer position
+    wayland-scanner client-header < {{ PROTOCOL_DIR }}/ext-image-capture-source-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-image-capture-source-v1.h
+    wayland-scanner private-code < {{ PROTOCOL_DIR }}/ext-image-capture-source-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-image-capture-source-v1.c
+    wayland-scanner client-header < {{ PROTOCOL_DIR }}/ext-image-copy-capture-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-image-copy-capture-v1.h
+    wayland-scanner private-code < {{ PROTOCOL_DIR }}/ext-image-copy-capture-v1.xml > {{ WLR_PROTOCOL_DIR }}/ext-image-copy-capture-v1.c
 
     # cosmic-toplevel-info (unstable), for the activated state and global geometry of every toplevel on cosmic-comp
     wayland-scanner client-header < {{ PROTOCOL_DIR }}/cosmic-toplevel-info-unstable-v1.xml > {{ WLR_PROTOCOL_DIR }}/cosmic-toplevel-info.h

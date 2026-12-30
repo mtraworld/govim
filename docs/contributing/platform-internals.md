@@ -42,7 +42,7 @@ the footnotes below give the mechanism behind its limits.
 | **Focused app identity**      | NSWorkspace + AX      | `_NET_ACTIVE_WINDOW` / `WM_CLASS` | app_id only (see below) | app_id only     | `GetForegroundWindow`     |
 | **App watcher (focus change)**| NSWorkspace observer  | event-driven        | event-driven              | event-driven         | `SetWinEventHook`         |
 | **Keymap learns the focused app** | published by the watcher | published by the watcher | published by the watcher | published by the watcher | published by the watcher |
-| **Cursor position**           | `CGEventGetLocation`  | `XQueryPointer`     | `hyprctl` on Hyprland, else sync-surface cache | sync-surface cache | `GetCursorPos` |
+| **Cursor position**           | `CGEventGetLocation`  | `XQueryPointer`     | `hyprctl` on Hyprland, else `ext-image-copy-capture` or a transparent surface | transparent surface | `GetCursorPos` |
 | **Cursor move**               | `CGEventPost` | XTest (`XTestFakeMotionEvent`) | `zwlr_virtual_pointer` | libei                | `SetCursorPos`, glided while a button is held |
 | **Mouse buttons / drag**      | `CGEventPost`         | XTest ⁶             | `zwlr_virtual_pointer` ⁶  | libei ⁶              | `SendInput` ⁶             |
 | **Scroll injection**          | both axes             | both axes ⁶         | both axes, virtual pointer (uinput on Hyprland ⁸) | both axes, libei scroll delta | both axes ⁶               |
@@ -530,9 +530,12 @@ portals, as on KDE.
 
 ### wlroots compositors
 
-Neru caches the pointer position and sets a known one at startup with a brief
-pointer wiggle. On Hyprland it reads `hyprctl` instead. Modified scroll on
-Hyprland goes out on the uinput wheel.
+Neru asks for the pointer position with an `ext-image-copy-capture` cursor
+session, on COSMIC too. niri and Wayfire don't offer one, so there Neru shows a
+transparent surface and reads where the pointer enters it. Neru does the same
+on a rotated display, because compositors disagree on its axes. On Hyprland
+Neru reads `hyprctl` instead. Modified scroll on Hyprland goes out on the
+uinput wheel.
 
 ### GNOME (Mutter 50.4)
 

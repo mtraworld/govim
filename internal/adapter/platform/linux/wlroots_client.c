@@ -15,6 +15,8 @@
 #include "shm_file.h"
 #include "wlr_protocol/cosmic-toplevel-info.h"
 #include "wlr_protocol/ext-foreign-toplevel-list-v1.h"
+#include "wlr_protocol/ext-image-capture-source-v1.h"
+#include "wlr_protocol/ext-image-copy-capture-v1.h"
 #include "wlr_protocol/foreign-toplevel.h"
 #include "wlr_protocol/layer-shell.h"
 #include "wlr_protocol/relative-pointer-unstable-v1.h"
@@ -256,6 +258,7 @@ typedef struct {
 	struct wl_buffer *buffer;
 	void *shm_data;
 	size_t shm_size;
+	struct wl_callback *frame;
 	int width;
 	int height;
 	int configured;
@@ -283,6 +286,24 @@ static void neru_wlr_discovery_closed(void *data, struct zwlr_layer_surface_v1 *
 static const struct zwlr_layer_surface_v1_listener neru_wlr_discovery_layer_listener = {
     .configure = neru_wlr_discovery_configure,
     .closed = neru_wlr_discovery_closed,
+};
+
+// The surface is on screen. Moves the pointer by zero, so the compositor checks
+// again what is under it. Umbriel and headless Sway skip that check for a new
+// surface. Runs on the dispatch thread, which flushes.
+static void neru_wlr_discovery_shown(void *data, struct wl_callback *frame, uint32_t time) {
+	NeruCursorDiscoverySurface *surface = (NeruCursorDiscoverySurface *)data;
+	NeruWlrootsClient *c = surface->client;
+	wl_callback_destroy(frame);
+	surface->frame = NULL;
+	if (!c->vptr || atomic_load(&c->cursor_initialized))
+		return;
+	zwlr_virtual_pointer_v1_motion(c->vptr, 0, 0, 0);
+	zwlr_virtual_pointer_v1_frame(c->vptr);
+}
+
+static const struct wl_callback_listener neru_wlr_discovery_frame_listener = {
+    .done = neru_wlr_discovery_shown,
 };
 
 static int neru_wlr_discovery_attach_buffer(NeruWlrootsClient *c, NeruCursorDiscoverySurface *surface) {
@@ -325,6 +346,8 @@ static int neru_wlr_discovery_attach_buffer(NeruWlrootsClient *c, NeruCursorDisc
 
 	wl_surface_attach(surface->surface, surface->buffer, 0, 0);
 	wl_surface_damage_buffer(surface->surface, 0, 0, INT32_MAX, INT32_MAX);
+	surface->frame = wl_surface_frame(surface->surface);
+	wl_callback_add_listener(surface->frame, &neru_wlr_discovery_frame_listener, surface);
 	wl_surface_commit(surface->surface);
 
 	return 1;
@@ -333,6 +356,10 @@ static int neru_wlr_discovery_attach_buffer(NeruWlrootsClient *c, NeruCursorDisc
 static void neru_wlr_discovery_destroy(NeruCursorDiscoverySurface *surface) {
 	if (!surface)
 		return;
+	if (surface->frame) {
+		wl_callback_destroy(surface->frame);
+		surface->frame = NULL;
+	}
 	if (surface->surface) {
 		wl_surface_attach(surface->surface, NULL, 0, 0);
 		wl_surface_commit(surface->surface);
@@ -1090,16 +1117,34 @@ static void neru_wlr_screen_signal(NeruWlrootsClient *c) {
 	}
 }
 
-// wl_output listener for the system client. Only `done` matters. Per
+static NeruWaylandScreen *neru_wlr_screen_of(NeruWlrootsClient *c, struct wl_output *output) {
+	for (int i = 0; i < c->nr_screens; i++) {
+		if (c->screens[i].wl_output == output)
+			return &c->screens[i];
+	}
+	return NULL;
+}
+
+// wl_output listener for the system client. Only `done` signals Go. Per
 // xdg-output v3 it follows the xdg_output geometry, so signalling here gives a
 // hotplugged output real bounds. Also fires on resolution and scale changes.
 // user_data is the client pointer, so array compaction can't invalidate it.
 static void neru_wlr_output_geometry(
     void *data, struct wl_output *output, int32_t x, int32_t y, int32_t phys_w, int32_t phys_h, int32_t subpixel,
-    const char *make, const char *model, int32_t transform) {}
+    const char *make, const char *model, int32_t transform) {
+	NeruWaylandScreen *scr = neru_wlr_screen_of((NeruWlrootsClient *)data, output);
+	if (scr)
+		scr->transform = transform;
+}
 
 static void neru_wlr_output_mode(
-    void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {}
+    void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
+	NeruWaylandScreen *scr = neru_wlr_screen_of((NeruWlrootsClient *)data, output);
+	if (scr && (flags & WL_OUTPUT_MODE_CURRENT)) {
+		scr->mode_w = width;
+		scr->mode_h = height;
+	}
+}
 
 static void neru_wlr_output_scale(void *data, struct wl_output *output, int32_t factor) {}
 
@@ -1133,6 +1178,11 @@ static void neru_wlr_registry_global(
 		c->layer_shell = wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, 1);
 	} else if (strcmp(interface, "wl_shm") == 0) {
 		c->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+	} else if (c->query_cursor && strcmp(interface, "ext_output_image_capture_source_manager_v1") == 0) {
+		c->capture_source_mgr =
+		    wl_registry_bind(registry, name, &ext_output_image_capture_source_manager_v1_interface, 1);
+	} else if (c->query_cursor && strcmp(interface, "ext_image_copy_capture_manager_v1") == 0) {
+		c->copy_capture_mgr = wl_registry_bind(registry, name, &ext_image_copy_capture_manager_v1_interface, 1);
 	} else if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0) {
 		c->rel_ptr_mgr = wl_registry_bind(registry, name, &zwp_relative_pointer_manager_v1_interface, 1);
 	} else if (strcmp(interface, "wl_seat") == 0) {
@@ -1231,6 +1281,7 @@ static void *neru_wlr_dispatch_loop(void *arg) {
 		pthread_mutex_lock(&c->display_mutex);
 		if (wl_display_prepare_read(c->display) < 0) {
 			wl_display_dispatch_pending(c->display);
+			pthread_cond_broadcast(&c->dispatched);
 			pthread_mutex_unlock(&c->display_mutex);
 			continue;
 		}
@@ -1259,6 +1310,7 @@ static void *neru_wlr_dispatch_loop(void *arg) {
 				break;
 			}
 			wl_display_dispatch_pending(c->display);
+			pthread_cond_broadcast(&c->dispatched);
 		} else {
 			wl_display_cancel_read(c->display);
 		}
@@ -1294,10 +1346,11 @@ int neru_wlr_start_dispatch(NeruWlrootsClient *c) {
 
 // Connect & initialize
 
-NeruWlrootsClient *neru_wlr_connect(void) {
+NeruWlrootsClient *neru_wlr_connect(int query_cursor) {
 	NeruWlrootsClient *c = calloc(1, sizeof(NeruWlrootsClient));
 	if (!c)
 		return NULL;
+	c->query_cursor = query_cursor;
 
 	c->display = wl_display_connect(NULL);
 	if (!c->display) {
@@ -1405,6 +1458,11 @@ NeruWlrootsClient *neru_wlr_connect(void) {
 	// The dispatch thread starts later in neru_wlr_start_dispatch, so it
 	// doesn't fight neru_wlr_init_cursor's roundtrips over reader_count.
 	pthread_mutex_init(&c->display_mutex, NULL);
+	pthread_condattr_t attr;
+	pthread_condattr_init(&attr);
+	pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+	pthread_cond_init(&c->dispatched, &attr);
+	pthread_condattr_destroy(&attr);
 
 	c->connected = 1;
 	return c;
@@ -1427,6 +1485,7 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 	pthread_mutex_unlock(&c->display_mutex);
 	if (had_dispatch)
 		pthread_join(c->dispatch_thread, NULL);
+	pthread_cond_destroy(&c->dispatched);
 	pthread_mutex_destroy(&c->display_mutex);
 
 	// The dispatch thread, the only writer, has joined. Closing the read end
@@ -1459,6 +1518,12 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 	}
 	if (c->rel_ptr) {
 		zwp_relative_pointer_v1_destroy(c->rel_ptr);
+	}
+	if (c->capture_source_mgr) {
+		ext_output_image_capture_source_manager_v1_destroy(c->capture_source_mgr);
+	}
+	if (c->copy_capture_mgr) {
+		ext_image_copy_capture_manager_v1_destroy(c->copy_capture_mgr);
 	}
 	// Dispatch thread has joined, so no callback races these destroys.
 	if (c->toplevel_mutex_ready) {
@@ -1506,23 +1571,120 @@ void neru_wlr_disconnect(NeruWlrootsClient *c) {
 // round trip in practice. A busy KWin took 98 ms, and giving up loses the click.
 #define NERU_WLR_DISCOVERY_TEARDOWN_TIMEOUT_MS 500
 
-// Discovery polls between nudges, about 20 ms. Most compositors send the enter
-// event before the first nudge.
-#define NERU_WLR_DISCOVERY_NUDGE_ATTEMPTS 10
+// Bounds the wait for a compositor that never says where the pointer is.
+#define NERU_WLR_DISCOVERY_TIMEOUT_MS 100
 
-// Moves the pointer by zero, so the compositor checks again which surface is
-// under it. Umbriel and headless Sway may skip that check for a new surface.
-static void neru_wlr_nudge_pointer(NeruWlrootsClient *c) {
-	if (!c->vptr)
-		return;
+static struct timespec neru_wlr_deadline(int timeout_ms) {
+	struct timespec at;
+	clock_gettime(CLOCK_MONOTONIC, &at);
+	at.tv_sec += timeout_ms / 1000;
+	at.tv_nsec += (timeout_ms % 1000) * 1000000L;
+	if (at.tv_nsec >= 1000000000L) {
+		at.tv_sec++;
+		at.tv_nsec -= 1000000000L;
+	}
+	return at;
+}
+
+// Sleeps until the dispatch thread has handled more events. Returns 0 at the
+// deadline. Caller holds display_mutex.
+static int neru_wlr_wait_events(NeruWlrootsClient *c, const struct timespec *deadline) {
+	return pthread_cond_timedwait(&c->dispatched, &c->display_mutex, deadline) == 0;
+}
+
+// The answer of one output. Destroyed before neru_wlr_query_cursor returns.
+typedef struct {
+	NeruWaylandScreen screen;  // a copy, since the output can go meanwhile
+	struct ext_image_copy_capture_cursor_session_v1 *session;
+	int entered;
+	int32_t x;
+	int32_t y;
+} NeruCursorQuery;
+
+static void neru_wlr_query_enter(void *data, struct ext_image_copy_capture_cursor_session_v1 *session) {
+	((NeruCursorQuery *)data)->entered = 1;
+}
+
+static void neru_wlr_query_leave(void *data, struct ext_image_copy_capture_cursor_session_v1 *session) {
+	((NeruCursorQuery *)data)->entered = 0;
+}
+
+static void neru_wlr_query_position(
+    void *data, struct ext_image_copy_capture_cursor_session_v1 *session, int32_t x, int32_t y) {
+	NeruCursorQuery *query = (NeruCursorQuery *)data;
+	query->x = x;
+	query->y = y;
+}
+
+static void neru_wlr_query_hotspot(
+    void *data, struct ext_image_copy_capture_cursor_session_v1 *session, int32_t x, int32_t y) {}
+
+static const struct ext_image_copy_capture_cursor_session_v1_listener neru_wlr_query_listener = {
+    .enter = neru_wlr_query_enter,
+    .leave = neru_wlr_query_leave,
+    .position = neru_wlr_query_position,
+    .hotspot = neru_wlr_query_hotspot,
+};
+
+// Gives up on a compositor that hangs. An answer takes one round trip.
+#define NERU_WLR_QUERY_TIMEOUT_MS 100
+
+// Asks the compositor where the pointer is. Returns 0 when it cannot tell.
+static int neru_wlr_query_cursor(NeruWlrootsClient *c) {
+	if (!c->capture_source_mgr || !c->copy_capture_mgr)
+		return 0;
+
+	struct wl_pointer *pointer = atomic_load(&c->pointer);
+	if (!pointer)
+		return 0;
+
+	NeruCursorQuery queries[NERU_MAX_OUTPUTS] = {0};
+
 	pthread_mutex_lock(&c->display_mutex);
-	zwlr_virtual_pointer_v1_motion(c->vptr, 0, 0, 0);
-	zwlr_virtual_pointer_v1_frame(c->vptr);
+	int count = c->nr_screens;
+	for (int i = 0; i < count; i++) {
+		queries[i].screen = c->screens[i];
+		struct ext_image_capture_source_v1 *source =
+		    ext_output_image_capture_source_manager_v1_create_source(c->capture_source_mgr, c->screens[i].wl_output);
+		queries[i].session =
+		    ext_image_copy_capture_manager_v1_create_pointer_cursor_session(c->copy_capture_mgr, source, pointer);
+		ext_image_copy_capture_cursor_session_v1_add_listener(
+		    queries[i].session, &neru_wlr_query_listener, &queries[i]);
+		ext_image_capture_source_v1_destroy(source);
+	}
+	pthread_mutex_unlock(&c->display_mutex);
+
+	int answered = neru_wlr_sync(c, NERU_WLR_QUERY_TIMEOUT_MS);
+	int found = 0, x = 0, y = 0;
+
+	pthread_mutex_lock(&c->display_mutex);
+	for (int i = 0; i < count; i++) {
+		ext_image_copy_capture_cursor_session_v1_destroy(queries[i].session);
+
+		// Sway also sends an old position for an output the pointer left, with
+		// no enter. Compositors disagree on the axes of a rotated output.
+		const NeruWaylandScreen *scr = &queries[i].screen;
+		if (!answered || !queries[i].entered || scr->transform != WL_OUTPUT_TRANSFORM_NORMAL || scr->mode_w <= 0 ||
+		    scr->mode_h <= 0)
+			continue;
+
+		found = 1;
+		x = scr->x + (int)((int64_t)queries[i].x * scr->w / scr->mode_w);
+		y = scr->y + (int)((int64_t)queries[i].y * scr->h / scr->mode_h);
+	}
 	wl_display_flush(c->display);
 	pthread_mutex_unlock(&c->display_mutex);
+
+	if (found)
+		neru_wlr_set_cursor(c, x, y);
+
+	return found;
 }
 
 int neru_wlr_refresh_cursor(NeruWlrootsClient *c) {
+	if (c && neru_wlr_query_cursor(c))
+		return 1;
+
 	if (!c || !c->layer_shell || !c->compositor || !c->shm || !c->pointer || c->nr_screens == 0)
 		return 0;
 
@@ -1583,11 +1745,11 @@ int neru_wlr_refresh_cursor(NeruWlrootsClient *c) {
 	}
 
 	if (atomic_load(&c->dispatch_running)) {
-		for (int attempt = 0; attempt < 50 && atomic_load(&c->cursor_initialized) == 0; attempt++) {
-			usleep(2000);
-			if ((attempt + 1) % NERU_WLR_DISCOVERY_NUDGE_ATTEMPTS == 0)
-				neru_wlr_nudge_pointer(c);
+		struct timespec deadline = neru_wlr_deadline(NERU_WLR_DISCOVERY_TIMEOUT_MS);
+		pthread_mutex_lock(&c->display_mutex);
+		while (!atomic_load(&c->cursor_initialized) && neru_wlr_wait_events(c, &deadline)) {
 		}
+		pthread_mutex_unlock(&c->display_mutex);
 	} else {
 		pthread_mutex_lock(&c->display_mutex);
 		for (int attempt = 0; attempt < 4 && atomic_load(&c->cursor_initialized) == 0; attempt++) {
@@ -1622,9 +1784,9 @@ int neru_wlr_refresh_cursor(NeruWlrootsClient *c) {
 	return discovered;
 }
 
-// Initializes the cursor position. Wayland has no global pointer query, so we
-// briefly map transparent layer shell surfaces and read wl_pointer.enter. If
-// the compositor refuses, startup uses the first screen's center and later
+// Initializes the cursor position. Without a pointer query we briefly map
+// transparent layer shell surfaces and read wl_pointer.enter. If the
+// compositor refuses, startup uses the first screen's center and later
 // activations can retry.
 void neru_wlr_init_cursor(NeruWlrootsClient *c) {
 	if (!c || atomic_load(&c->cursor_initialized))
@@ -1844,9 +2006,6 @@ static const struct wl_callback_listener neru_wlr_sync_listener = {
     .done = neru_wlr_sync_done,
 };
 
-// Waiter poll interval. Well under a round trip, coarse enough not to spin.
-#define NERU_WLR_SYNC_POLL_INTERVAL_US 200
-
 int neru_wlr_sync(NeruWlrootsClient *c, int timeout_ms) {
 	if (!c || !c->display || timeout_ms <= 0)
 		return 0;
@@ -1880,16 +2039,15 @@ int neru_wlr_sync(NeruWlrootsClient *c, int timeout_ms) {
 		pthread_mutex_unlock(&c->display_mutex);
 		return 0;
 	}
+
+	struct timespec deadline = neru_wlr_deadline(timeout_ms);
+	// Unsigned subtraction, so a wrapped counter still compares right.
+	int answered;
+	while (!(answered = (int)(atomic_load(&c->sync_completed) - want) >= 0) && neru_wlr_wait_events(c, &deadline)) {
+	}
 	pthread_mutex_unlock(&c->display_mutex);
 
-	for (int waited = 0; waited < timeout_ms * 1000; waited += NERU_WLR_SYNC_POLL_INTERVAL_US) {
-		// Unsigned subtraction, so a wrapped counter still compares right.
-		if ((int)(atomic_load(&c->sync_completed) - want) >= 0)
-			return 1;
-		usleep(NERU_WLR_SYNC_POLL_INTERVAL_US);
-	}
-
-	return (int)(atomic_load(&c->sync_completed) - want) >= 0;
+	return answered;
 }
 
 int neru_wlr_get_cursor(NeruWlrootsClient *c, int *x, int *y) {

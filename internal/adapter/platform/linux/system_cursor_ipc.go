@@ -12,17 +12,21 @@ import (
 
 // Cursor position from compositor IPC. Hyprland doesn't reliably send the
 // wl_pointer.enter that layer-shell discovery needs (#1279), so its CLI is
-// asked first. Sway and niri use discovery.
+// asked first. The others go through neru_wlr_refresh_cursor.
 
 // waylandCompositorCursorPosition returns the cursor position from compositor
-// IPC, if any. ok=false means use layer-shell discovery. The socket variable
+// IPC, if any. ok=false means ask over Wayland. The socket variable
 // picks the CLI, never the backend (internal/adapter/platform/AGENTS.md).
 func waylandCompositorCursorPosition(ctx context.Context) (image.Point, bool) {
-	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") == "" {
+	if !hyprlandSession() {
 		return image.Point{}, false
 	}
 
 	return hyprlandCursorPosition(ctx)
+}
+
+func hyprlandSession() bool {
+	return os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != ""
 }
 
 // hyprlandCursorPosition reads `hyprctl -j cursorpos`. x/y are logical pixels,
