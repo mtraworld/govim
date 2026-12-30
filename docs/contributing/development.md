@@ -86,14 +86,14 @@ and golines are optional, through `go install`.
 | `just test-race`, `test-race-unit`, `test-race-integration` | The same tiers with `-race` |
 | `just test-all` | `test` and `test-race`, desktop tests included, the deepest local check |
 | `just test-ci` | What CI gates on: foundation, unit, race-unit, short integration |
-| `just test-linux` | Run the Linux test suite in a CI-equivalent container (Docker) |
-| `just test-nocgo` | Run the tests with CGO off on a Linux host, which builds the no-cgo backends. `test-linux-nocgo` runs the same tests in Docker |
+| `just test-linux [ARGS]` | Run the Linux test suite in a virtual machine, with [niwa](https://github.com/y3owk1n/niwa). `ARGS` go to `go test` |
+| `just test-nocgo` | Run the tests with CGO off on a Linux host, which builds the no-cgo backends. `test-linux-nocgo` runs the same tests with niwa |
 | `just coverage`, `coverage-html` | Unit coverage as a total, or as a browsable `coverage.html` |
 | `just loc` | Line counts by layer and platform, split into code, comments and tests, then the docs |
 | `just lint` | golangci-lint, plus clang-tidy on `.m` files (macOS) |
 | `just vet`, `vuln` | `go vet`, and `govulncheck` for reachable CVEs in dependencies |
 | `just check-cross` | CGO-off type-check of the Linux and Windows builds |
-| `just lint-cross` | Lint the Linux build with CGO on and the Windows build with CGO off, in Docker |
+| `just lint-cross` | Lint the Linux build with niwa and CGO on, and the Windows build on this host with CGO off |
 | `just ci` | The pre-push gate: the checks CI gates on, on this host |
 | `just fmt`, `fmt-check` | Format Go and Objective-C, or check Objective-C formatting |
 | `just genman` | Generate man pages |
@@ -127,8 +127,8 @@ local check on a real desktop session, also run `just test-all`.
 | Check | Covers | Misses |
 | ----- | ------ | ------ |
 | `just lint`, `just vet` | the host build | every other GOOS |
-| `just check-cross` (in `just ci`, no Docker) | plain `//go:build linux` and `//go:build windows` files, CGO off | cgo-tagged files |
-| `just lint-cross`, `just test-linux` (Docker) | the cgo Linux paths | left out of `just ci` so it runs without Docker ([ADR 0012](../adr/0012-the-first-hour-must-not-lie.md)). No workflow calls them. They are local stand-ins for CI's native Linux leg. On an ARM Mac they build for ARM, so a problem that only x86-64 has shows up first in CI |
+| `just check-cross` (in `just ci`, no niwa) | plain `//go:build linux` and `//go:build windows` files, CGO off | cgo-tagged files |
+| `just lint-cross`, `just test-linux` (niwa) | the cgo Linux paths | left out of `just ci` so it runs without niwa ([ADR 0012](../adr/0012-the-first-hour-must-not-lie.md)). No workflow calls them. They are local stand-ins for CI's native Linux leg. On an ARM Mac they build for ARM, so a problem that only x86-64 has shows up first in CI |
 
 ## Building
 
@@ -198,19 +198,18 @@ Test naming and mocks are in the root [AGENTS.md](../../AGENTS.md), and the
 macOS main-run-loop harness in
 [darwin/AGENTS.md](../../internal/adapter/platform/darwin/AGENTS.md).
 
-Each OS has its own integration tests, next to the code they test. From a macOS
-host, run the Linux ones in the container. The `neru-linux-ci` image exists only
-after `just test-linux` or `just lint-cross` has built it, so run one of those
-first:
+Each OS has its own integration tests, next to the code they test. From another
+OS, run the Linux ones in a virtual machine, with
+[niwa](https://github.com/y3owk1n/niwa):
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src -e CGO_ENABLED=1 neru-linux-ci \
-  go test -tags=integration ./...
+just test-linux -tags=integration
 ```
 
-The container and CI's `test` job have no display server, so the tests that need
-one skip there. The [desktop jobs](#what-the-desktop-jobs-cover-and-what-they-do-not)
-run those.
+The first run builds the machine, which takes minutes. The machine stays on
+after a run, and `niwa down neru-build` stops it. It has no display server, and
+neither does CI's `test` job, so the tests that need one skip there. The
+[desktop jobs](#what-the-desktop-jobs-cover-and-what-they-do-not) run those.
 
 ### Running integration tests
 
