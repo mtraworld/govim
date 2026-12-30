@@ -343,7 +343,7 @@ func x11Screens() ([]ports.Screen, error) {
 	return ports.NameScreens(monitors, nil), nil
 }
 
-// xwaylandDiscoveryTimeout caps the wait for the pointer to enter the
+// xwaylandDiscoveryTimeout caps the wait for the pointer to reach the
 // discovery window.
 const xwaylandDiscoveryTimeout = 120 * time.Millisecond
 

@@ -71,13 +71,11 @@ int neru_x11_query_pointer(Display *display, int *x, int *y) {
 
 // Xwayland only sees the pointer over an X window, so XQueryPointer returns a
 // stale position or the screen centre. neru_x11_discover_pointer maps a
-// transparent override redirect window over the whole root, and the pointer's
-// entry gives the real position. The window takes no focus and is unmapped
+// transparent override redirect window over the whole root. The X server sends
+// an entry with the stale position at once. Xwayland sends a motion with the
+// real one when the compositor puts the pointer on the window, even if it's the
+// same, so only the motion counts. The window takes no focus and is unmapped
 // before returning.
-// NERU_X11_POINTER_SETTLE_MS is how long to wait after the entry for the
-// motion with the fresh position.
-#define NERU_X11_POINTER_SETTLE_MS 40
-
 int neru_x11_discover_pointer(Display *display, int timeout_ms, int *x, int *y) {
 	int screen = DefaultScreen(display);
 	Window root = neru_x11_root_window(display);
@@ -94,7 +92,7 @@ int neru_x11_discover_pointer(Display *display, int timeout_ms, int *x, int *y) 
 	// lock. An allocation failure must fail the sync without exiting.
 	XSetWindowAttributes attrs;
 	attrs.override_redirect = True;
-	attrs.event_mask = EnterWindowMask | PointerMotionMask;
+	attrs.event_mask = PointerMotionMask;
 	attrs.background_pixel = 0;
 	attrs.border_pixel = 0;
 	neru_x11_error_trap_begin(display);
@@ -112,14 +110,9 @@ int neru_x11_discover_pointer(Display *display, int timeout_ms, int *x, int *y) 
 		return 0;
 	}
 
-	// The entry may have Xwayland's stale position. The motion right after it
-	// has the fresh one. Wait briefly for it.
 	int found = 0;
-	int settled = 0;
-	int fd = ConnectionNumber(display);
 	struct timespec start;
 	clock_gettime(CLOCK_MONOTONIC, &start);
-	long entered_at_ms = -1;
 	for (;;) {
 		while (XPending(display) > 0) {
 			XEvent event;
@@ -128,31 +121,16 @@ int neru_x11_discover_pointer(Display *display, int timeout_ms, int *x, int *y) 
 				*x = event.xmotion.x_root;
 				*y = event.xmotion.y_root;
 				found = 1;
-				settled = 1;
-			} else if (event.type == EnterNotify && event.xcrossing.window == probe && !found) {
-				*x = event.xcrossing.x_root;
-				*y = event.xcrossing.y_root;
-				found = 1;
 			}
-		}
-		if (settled) {
-			break;
 		}
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		long elapsed_ms = (now.tv_sec - start.tv_sec) * 1000L + (now.tv_nsec - start.tv_nsec) / 1000000L;
-		if (found && entered_at_ms < 0) {
-			entered_at_ms = elapsed_ms;
-		}
-		if (elapsed_ms >= timeout_ms || (found && elapsed_ms - entered_at_ms >= NERU_X11_POINTER_SETTLE_MS)) {
+		if (found || elapsed_ms >= timeout_ms) {
 			break;
 		}
-		long remaining_ms = timeout_ms - elapsed_ms;
-		if (found && entered_at_ms + NERU_X11_POINTER_SETTLE_MS - elapsed_ms < remaining_ms) {
-			remaining_ms = entered_at_ms + NERU_X11_POINTER_SETTLE_MS - elapsed_ms;
-		}
-		struct pollfd pfd = {fd, POLLIN, 0};
-		poll(&pfd, 1, (int)remaining_ms);
+		struct pollfd pfd = {ConnectionNumber(display), POLLIN, 0};
+		poll(&pfd, 1, (int)(timeout_ms - elapsed_ms));
 	}
 
 	XDestroyWindow(display, probe);
