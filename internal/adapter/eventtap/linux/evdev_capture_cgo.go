@@ -589,6 +589,10 @@ func (capture *waylandEvdevCapture) readLoop(file *os.File, device *trackedDevic
 
 			shared = true
 			device.lastHeld <- slices.Sorted(maps.Keys(held))
+
+			// A remapper may get their releases.
+			clear(held)
+			device.down.Store(0)
 		}
 
 		if marker {

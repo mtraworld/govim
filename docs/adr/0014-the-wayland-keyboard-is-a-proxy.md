@@ -197,6 +197,9 @@ without key events, so it needs none.
   hold Shift and one lets go, wlroots tells the application that no modifier is
   down.
 
+  The remapper may get the real releases. So at the handover the proxy also ends a
+  held hotkey (`TestEvdevProxy_LetGoEndsHotkey`) and releases a held mouse button.
+
   An ungrab takes the kernel around ten milliseconds. Neru writes a marker into
   the node just before it. The keys ahead of the marker reached only Neru, and
   the reader re-emits those and nothing after. Each keyboard is let go on its

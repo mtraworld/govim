@@ -1049,6 +1049,12 @@ func TestEvdevProxy_LetGoReleasesKeys(t *testing.T) {
 			name:  "a key a mode kept",
 			letGo: []uint16{evdevKeyJ},
 		},
+		{
+			name:     "a mouse button",
+			pressed:  []uint16{evdevBtnLeft},
+			letGo:    []uint16{evdevBtnLeft},
+			released: []uint16{evdevBtnLeft},
+		},
 	}
 
 	for _, testCase := range tests {
@@ -1085,11 +1091,47 @@ func TestEvdevProxy_LetGoReleasesKeys(t *testing.T) {
 			}
 
 			for _, code := range testCase.down {
-				if !proxy.rule.isDown(code) {
-					t.Errorf("key %d is no longer down on the proxy", code)
+				if !proxy.rule.isDown(code) || !proxy.global.pressed[code] {
+					t.Errorf("key %d no longer counts as down", code)
 				}
 			}
+
+			if got := len(proxy.global.pressed); got != len(testCase.down) {
+				t.Errorf("%d keys count as down, want %d", got, len(testCase.down))
+			}
 		})
+	}
+}
+
+// The remapper that takes the keyboard gets the releases of a held hotkey.
+func TestEvdevProxy_LetGoEndsHotkey(t *testing.T) {
+	t.Parallel()
+
+	proxy := newTestProxy()
+	released := make(chan struct{}, 1)
+
+	proxy.setBindings(map[string]hotkeyBinding{
+		canonicalChordSignature("Cmd+j"): {
+			press:   func() {},
+			release: func() { released <- struct{}{} },
+		},
+	})
+
+	proxy.handle(keyEvent(evdevKeyLeftMeta, evdevValuePress))
+	proxy.handle(keyEvent(evdevKeyJ, evdevValuePress))
+	proxy.handle(waylandEvdevEvent{letGo: &keyboardLetGo{
+		keys:     []uint16{evdevKeyLeftMeta, evdevKeyJ},
+		released: make(chan struct{}),
+	}})
+
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Error("the hotkey still counts as held")
+	}
+
+	if !proxy.global.modifiers.allZero() {
+		t.Error("a modifier still counts as held")
 	}
 }
 

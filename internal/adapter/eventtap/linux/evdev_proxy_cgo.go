@@ -686,12 +686,46 @@ func (p *evdevProxy) releaseForwarded() {
 	p.releaseKeys(codes)
 }
 
-// releaseLetGo releases on the proxy the keys that were down on one keyboard,
-// except those another keyboard still holds.
+// releaseLetGo releases the keys and mouse buttons that were down on one
+// keyboard, except keys another keyboard still holds. Their real releases may
+// go to a remapper. If none takes the keyboard, repressModifiers presses the
+// modifiers again.
 func (p *evdevProxy) releaseLetGo(codes []uint16) {
-	p.releaseKeys(slices.DeleteFunc(codes, func(code uint16) bool {
-		return !p.rule.release(code)
-	}))
+	var forwarded []uint16
+
+	for _, code := range codes {
+		if isPointerButton(code) {
+			p.releaseButton(code)
+
+			continue
+		}
+
+		if p.rule.release(code) {
+			forwarded = append(forwarded, code)
+		}
+
+		if p.rule.isDown(code) {
+			continue
+		}
+
+		p.capture.feedKey(code, false)
+		p.trackGlobal(code, false)
+		p.releaseHotkey(code)
+	}
+
+	p.releaseKeys(forwarded)
+}
+
+// releaseButton releases a mouse button on the pointer proxy. The kernel drops a
+// button that device doesn't have.
+func (p *evdevProxy) releaseButton(code uint16) {
+	if p.emitted != nil {
+		p.emitted(code, evdevValueRelease)
+	}
+
+	p.emitPointer(waylandEvdevEvent{eventType: evdevEventKey, code: code, value: evdevValueRelease})
+	p.emitPointer(waylandEvdevEvent{eventType: evdevEventSyn, code: evdevSynReport})
+	p.pointerFrame = false
 }
 
 // releaseKeys releases codes on the proxy, base keys first. It doesn't use
