@@ -46,3 +46,25 @@ label() { # [QUERY-FLAG...]
   done
   return 1
 }
+
+# Shows the label of the button, in the middle of it, and clicks the button with it.
+click_hint() { # [MONITOR]
+  local at=${1:-1} button label drawn
+  sees $magenta "$at" > /dev/null || fail "the button is not on monitor $at"
+  label=$(label --text target) || fail "the button has no hint"
+  niwa key "$m" ctrl+shift+m
+  drawn=$(sees $yellow "$at") || fail "no label on monitor $at"
+  button=$(sees $magenta "$at") # not before, since Hyprland animates a new window
+  echo "the label is at $drawn, the button at $button"
+  awk '{ x = ($1 + $3 / 2) - ($5 + $7 / 2); y = ($2 + $4 / 2) - ($6 + $8 / 2); exit x * x + y * y > 25 }' <<< "$drawn $button" ||
+    fail "the label is not in the middle of the button"
+  only_on "$at" $yellow
+  niwa type "$m" "$label"; sleep 0.5
+  niwa key "$m" shift+l
+  sees $green "$at" > /dev/null || fail "typed $label and Shift+L, but the button was not clicked"
+}
+
+# With two monitors, a colour must not show on the other one.
+only_on() { # MONITOR COLOUR
+  [ "$(niwa monitors "$m" | wc -l)" -eq 1 ] || gone "$2" $((3 - $1)) || fail "$2 shows on monitor $((3 - $1)) too"
+}
