@@ -1,0 +1,9 @@
+#!/bin/bash
+# At a fractional scale, the label is in the middle of its button, and typing it clicks
+# the button.
+set -euo pipefail
+m=$1; . ./lib.sh
+scale=1.6; [ "$kind" != windows ] || scale=1.5 # Windows does not offer 160%
+niwa screen "$m" $scale > /dev/null
+start_neru; open_page
+click_hint
