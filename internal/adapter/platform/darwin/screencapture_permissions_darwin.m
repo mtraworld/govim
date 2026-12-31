@@ -46,10 +46,12 @@ static atomic_bool gScreenCaptureGranted = false;
 
 void NeruScreenCaptureWasGranted(void) { NeruPermissionGranted(&gScreenCaptureGranted); }
 
+/// Whether this process has the permission, or a new one would.
 static BOOL screenCaptureGranted(void) {
 	return atomic_load(&gScreenCaptureGranted) || NeruCheckScreenCapturePermissions();
 }
 
+/// Opens the pane that lists apps allowed to record the screen.
 static void openScreenCaptureSettings(void) {
 	NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"];
 	if (url == nil || ![[NSWorkspace sharedWorkspace] openURL:url])
@@ -57,8 +59,8 @@ static void openScreenCaptureSettings(void) {
 }
 
 static int showScreenCapturePermissionAlertOnMainThread(void) {
-	// Reset a stale entry only once per process. Even after Cancel, a retry
-	// could erase a new grant before the permission watcher sees it.
+	// macOS acts only on a process's first request. Another reset would remove
+	// Neru from the list and undo a new grant.
 	static BOOL requested = NO;
 	BOOL inFront = YES;
 
@@ -77,14 +79,18 @@ static int showScreenCapturePermissionAlertOnMainThread(void) {
 		NSModalResponse response = NeruRunPermissionAlert(alert, inFront, &gScreenCaptureGranted);
 
 		if (response == NSAlertFirstButtonReturn) {
-			if (!requested && !screenCaptureGranted()) {
+			// Granted while the alert was open.
+			if (screenCaptureGranted())
+				break;
+
+			// An open Settings window doesn't refresh its list. So open it only
+			// on a later click, when macOS has added Neru.
+			if (!requested) {
 				requested = YES;
-				if (NeruRequestScreenCapturePermissions())
-					break;
-			}
-			// macOS can leave the request pending without showing a prompt.
-			if (!screenCaptureGranted())
+				NeruRequestScreenCapturePermissions();
+			} else {
 				openScreenCaptureSettings();
+			}
 			inFront = NO;
 		} else if (response == NSAlertSecondButtonReturn) {
 			return 2;
