@@ -507,6 +507,37 @@ func TestHandleAction_BailNoSelection(t *testing.T) {
 	}
 }
 
+// A switch ends the wait, though the new mode opens at once.
+func TestHandleAction_WaitModeSwitch(t *testing.T) {
+	appState := state.NewAppState()
+	appState.SetMode(domain.ModeHints)
+
+	controller := &Controller{AppState: appState, Logger: zap.NewNop()}
+
+	respCh := make(chan ipc.Response, 1)
+
+	go func() {
+		respCh <- controller.handleAction(context.Background(), ipc.Command{
+			Action: ActionCommand,
+			Args:   []string{waitForModeExit},
+		})
+	}()
+
+	time.Sleep(50 * time.Millisecond)
+
+	appState.SetMode(domain.ModeIdle)
+	appState.SetMode(domain.ModeScroll)
+
+	select {
+	case resp := <-respCh:
+		if !resp.Success {
+			t.Fatalf("expected success after a switch, got: %s", resp.Message)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("wait_for_mode_exit missed a switch to another mode")
+	}
+}
+
 func TestHandleAction_BailWithSelection(t *testing.T) {
 	appState := state.NewAppState()
 	appState.SetMode(domain.ModeMonitorSelect)

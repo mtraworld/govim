@@ -29,6 +29,7 @@ type AppState struct {
 	// Core state
 	enabled              bool
 	currentMode          domain.Mode
+	modeExited           chan struct{} // open while a mode is active
 	customModeName       string
 	hiddenForScreenShare bool
 	scrollInverted       bool
@@ -57,9 +58,13 @@ type AppState struct {
 
 // NewAppState creates a new AppState with default values.
 func NewAppState() *AppState {
+	modeExited := make(chan struct{})
+	close(modeExited)
+
 	return &AppState{
 		enabled:                    true,
 		currentMode:                domain.ModeIdle,
+		modeExited:                 modeExited,
 		hiddenForScreenShare:       false,
 		scrollInverted:             false,
 		enabledStateCallbacks:      make(map[uint64]func(bool)),
@@ -205,6 +210,15 @@ func (s *AppState) CurrentMode() domain.Mode {
 	return s.currentMode
 }
 
+// ModeExited returns a channel that closes when the current mode exits, even if
+// another opens right after. It is already closed while idle.
+func (s *AppState) ModeExited() <-chan struct{} {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.modeExited
+}
+
 // SetMode sets the current application mode.
 // When entering a non-idle mode, any stale exit reason is invalidated.
 func (s *AppState) SetMode(mode domain.Mode) {
@@ -219,6 +233,13 @@ func (s *AppState) SetMode(mode domain.Mode) {
 	// Only ModeCustom keeps the declared name. It's set before entering.
 	if mode != domain.ModeCustom {
 		s.customModeName = ""
+	}
+
+	wasIdle, isIdle := s.currentMode == domain.ModeIdle, mode == domain.ModeIdle
+	if wasIdle && !isIdle {
+		s.modeExited = make(chan struct{})
+	} else if !wasIdle && isIdle {
+		close(s.modeExited)
 	}
 
 	s.currentMode = mode
