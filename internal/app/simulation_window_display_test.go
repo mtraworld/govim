@@ -219,13 +219,10 @@ func TestSimulation_WindowDisplay_MonitorMove(t *testing.T) {
 			sim.cursor.moveTo(pointerAtRest)
 
 			sim.pressHotkey(moveMonitorHotkey)
-			sim.waitFor("the mode on the main display", func() bool {
-				return sim.overlay.screen() == simScreen
+			// The display is set just before the draw, so wait for the drawing.
+			sim.waitFor("the mode over the whole main display", func() bool {
+				return sim.overlay.screen() == simScreen && sim.drawnRegion(mode) == simScreen
 			})
-
-			if got := sim.drawnRegion(mode); got != simScreen {
-				t.Errorf("region after the move = %v, want %v", got, simScreen)
-			}
 
 			sim.changeScreen(displays...)
 
