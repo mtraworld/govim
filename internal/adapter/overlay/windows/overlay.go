@@ -36,7 +36,7 @@ type overlayWindow interface {
 	Show()
 	Hide()
 	Clear()
-	ResizeToActiveScreen() error
+	ResizeToScreen(screen image.Rectangle) error
 	Destroy()
 	FillRect(bounds image.Rectangle, color uint32)
 	StrokeRect(bounds image.Rectangle, color uint32, lineWidth float64)
@@ -254,14 +254,16 @@ func (o *winOverlay) ClearCache() {
 	o.lastHintPointer = recursivegridcomponent.VirtualPointerState{}
 }
 
-func (o *winOverlay) Resize() {
+// Resize moves the window to the display showing screen, or to the pointer's
+// display when screen is empty.
+func (o *winOverlay) Resize(screen image.Rectangle) {
 	if o == nil || o.window == nil {
 		return
 	}
 
 	before := o.window.Bounds()
 
-	err := o.window.ResizeToActiveScreen()
+	err := o.window.ResizeToScreen(screen)
 	if err != nil && o.logger != nil {
 		o.logger.Warn("Failed to resize Windows overlay", zap.Error(err))
 	}

@@ -551,15 +551,26 @@ func (o *OverlayWindow) Clear() {
 	o.dirty = true
 }
 
-// ResizeToActiveScreen moves and resizes the overlay to the active monitor.
-func (o *OverlayWindow) ResizeToActiveScreen() error {
+// ResizeToScreen moves and resizes the overlay to the monitor showing screen.
+// An empty screen means the pointer's monitor. A monitor that is gone gives
+// the nearest one.
+func (o *OverlayWindow) ResizeToScreen(screen image.Rectangle) error {
 	if o == nil {
 		return errOverlayNil
 	}
 
-	bounds, err := activeScreenBounds()
-	if err != nil {
-		return err
+	var bounds image.Rectangle
+	if !screen.Empty() {
+		bounds = MonitorBoundsAt(rectCenter(screen))
+	}
+
+	if bounds.Empty() {
+		var err error
+
+		bounds, err = activeScreenBounds()
+		if err != nil {
+			return err
+		}
 	}
 
 	o.mu.Lock()

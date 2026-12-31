@@ -11,8 +11,6 @@ import "C"
 import (
 	"unsafe"
 
-	"go.uber.org/zap"
-
 	// Links the Objective-C behind overlay.h. See ADR 0009.
 	_ "github.com/y3owk1n/neru/v2/internal/adapter/platform/darwin"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
@@ -20,30 +18,27 @@ import (
 
 // BaseOverlay holds the common components for an overlay.
 type BaseOverlay struct {
-	Window          unsafe.Pointer
-	CallbackManager *CallbackManager
-	StyleCache      *StyleCache
+	Window     unsafe.Pointer
+	StyleCache *StyleCache
 }
 
 // NewBaseOverlay creates a new overlay window and initializes common components.
-func NewBaseOverlay(logger *zap.Logger) (*BaseOverlay, error) {
+func NewBaseOverlay() (*BaseOverlay, error) {
 	window := C.NeruCreateOverlayWindow()
 	if window == nil {
 		return nil, derrors.New(derrors.CodeOverlayFailed, "failed to create overlay window")
 	}
 
 	return &BaseOverlay{
-		Window:          unsafe.Pointer(window),
-		CallbackManager: NewCallbackManager(logger),
-		StyleCache:      NewStyleCache(),
+		Window:     unsafe.Pointer(window),
+		StyleCache: NewStyleCache(),
 	}, nil
 }
 
 // NewBaseOverlayWithWindow initializes common components with an existing window.
-func NewBaseOverlayWithWindow(logger *zap.Logger, window unsafe.Pointer) *BaseOverlay {
+func NewBaseOverlayWithWindow(window unsafe.Pointer) *BaseOverlay {
 	return &BaseOverlay{
-		Window:          window,
-		CallbackManager: NewCallbackManager(logger),
-		StyleCache:      NewStyleCache(),
+		Window:     window,
+		StyleCache: NewStyleCache(),
 	}
 }

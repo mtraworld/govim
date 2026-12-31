@@ -168,7 +168,7 @@ created neither package. They are the precedent, not the exception.
   pointer back and never read a field, so nothing needed the C typedef.
   `overlayutil.CallbackIDToPointer` now allocates the Go struct's own size on
   the C heap and writes the Go struct into it. The same change deleted the
-  header and its pin.
+  header and its pin. **Amended** (#2346). The callback path is gone.
 
   That list was the complete set of *pinned* copies as of #1407. Of the five
   left after #1691, the placement-vocabulary and wire-prefix pins still read

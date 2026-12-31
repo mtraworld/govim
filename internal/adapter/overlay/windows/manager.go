@@ -37,6 +37,10 @@ type Manager struct {
 	renderMu sync.Mutex
 	win      *winOverlay
 
+	// activeScreen is the display the window is sized to. Empty means the
+	// pointer's.
+	activeScreen image.Rectangle
+
 	// vimScene and vimStyle are the last vim frame, and vimSpin spins its
 	// notice. renderMu guards all three.
 	vimSpin  *manager.VimSpin
@@ -164,7 +168,8 @@ func (m *Manager) ClearCache() {
 	}
 }
 
-// ResizeToActiveScreen resizes the overlay to the active monitor.
+// ResizeToActiveScreen resizes the overlay to the active screen, or to the
+// pointer's display when none was set.
 func (m *Manager) ResizeToActiveScreen() {
 	m.renderMu.Lock()
 	defer m.renderMu.Unlock()
@@ -172,13 +177,17 @@ func (m *Manager) ResizeToActiveScreen() {
 	m.ensureWinOverlayLocked()
 
 	if m.win != nil {
-		m.win.Resize()
+		m.win.Resize(m.activeScreen)
 	}
 }
 
-// SetActiveScreen is a no-op on Windows. The window moves to the active
-// screen, so content is already window local.
-func (m *Manager) SetActiveScreen(_ image.Rectangle) {}
+// SetActiveScreen records the display the next resize puts the window on.
+func (m *Manager) SetActiveScreen(screen image.Rectangle) {
+	m.renderMu.Lock()
+	defer m.renderMu.Unlock()
+
+	m.activeScreen = screen
+}
 
 // ActiveScreenBounds returns the overlay window bounds in screen coordinates.
 func (m *Manager) ActiveScreenBounds() (image.Rectangle, bool) {
@@ -330,7 +339,7 @@ func (m *Manager) DrawHintsWithStyle(
 	m.placementRefusal.Reset()
 
 	// Activation may draw before the resize.
-	m.win.Resize()
+	m.win.Resize(m.activeScreen)
 	m.win.DrawHints(hintsSlice, style, offset, virtualPointer)
 
 	return nil
@@ -392,7 +401,7 @@ func (m *Manager) DrawHintSearchInput(
 		return nil
 	}
 
-	m.win.Resize()
+	m.win.Resize(m.activeScreen)
 
 	// Painted over the hints. Every search draw follows a hints draw, which
 	// cleared the last badge, as on Linux.
@@ -431,7 +440,7 @@ func (m *Manager) HideHintSearchInput() {
 	}
 
 	if m.win.lastHints != nil {
-		m.win.Resize()
+		m.win.Resize(m.activeScreen)
 		// DrawHints clears first, which erases the search input.
 		m.win.DrawHints(
 			m.win.lastHints,
@@ -598,7 +607,7 @@ func (m *Manager) DrawGrid(gridValue *domainGrid.Grid, input string, style grid.
 	}
 
 	// Activation may draw before the resize.
-	m.win.Resize()
+	m.win.Resize(m.activeScreen)
 
 	if m.logger != nil {
 		cellCount := 0
@@ -793,7 +802,7 @@ func (m *Manager) drawRegionGrid(
 	}
 
 	// Activation may draw before the resize.
-	m.win.Resize()
+	m.win.Resize(m.activeScreen)
 	m.win.DrawRecursiveGrid(
 		bounds, depth, keys, dims, nextKeys, nextDims, style, virtualPointer,
 		animEnabled, animDuration,
@@ -904,6 +913,8 @@ func (m *Manager) ensureWinOverlayLocked() {
 	}
 
 	m.win = newWinOverlay(m.logger, &m.renderMu)
+	// A new window opens on the pointer's display.
+	m.win.Resize(m.activeScreen)
 }
 
 // syncSublayerKeysLocked hands the surface the subgrid keys. Call it on every

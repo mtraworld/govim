@@ -47,7 +47,8 @@ func (m *CustomMode) HandleKey(_ string) {}
 // RefreshForMonitorMove switches the overlay back to the declared mode on the
 // new display. On Linux the indicators show only while the shared surface
 // does.
-func (m *CustomMode) RefreshForMonitorMove(_ context.Context, _ image.Rectangle) {
+func (m *CustomMode) RefreshForMonitorMove(_ context.Context, targetBounds image.Rectangle) {
+	m.handler.setScreenBounds(targetBounds)
 	m.handler.showFrame(m.handler.customFrame(), "refresh custom mode after monitor move")
 }
 
@@ -97,6 +98,7 @@ func (h *handlerState) startCustomMode(name string) {
 	h.appState.SetCustomModeName(name)
 
 	h.enterMode(domain.ModeCustom)
+	h.setScreenBounds(h.pointerScreen(h.ctx))
 
 	// The frame replaces the previous mode's drawing and tells the overlay
 	// which mode the indicators name.

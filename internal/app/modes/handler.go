@@ -595,14 +595,33 @@ func (h *handlerState) updateComponentConfigs(config *configpkg.Config) {
 	}
 }
 
-// setScreenBounds records the active screen and tells the overlay. Surfaces
-// draw screen local, so a desktop wide backend needs it to pick the monitor.
+// setScreenBounds records the active screen and tells the overlay, which draws
+// the next frame there. Surfaces draw screen local.
 func (h *handlerState) setScreenBounds(bounds image.Rectangle) {
 	h.screenBounds = bounds
 
 	if h.overlayPort != nil {
 		h.overlayPort.SetActiveScreen(bounds)
 	}
+}
+
+// pointerScreen returns the pointer's display, or the active screen when the
+// platform can't say.
+func (h *handlerState) pointerScreen(ctx context.Context) image.Rectangle {
+	if h.system == nil {
+		return h.screenBounds
+	}
+
+	bounds, err := h.system.ScreenBounds(ctx)
+	if err != nil {
+		if !derrors.IsNotSupported(err) {
+			h.logger.Warn("Failed to get screen bounds", zap.Error(err))
+		}
+
+		return h.screenBounds
+	}
+
+	return bounds
 }
 
 // screenScale returns the display scale of bounds, or 1 if the platform

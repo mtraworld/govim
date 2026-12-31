@@ -54,7 +54,7 @@ func NewOverlay(
 	theme config.ThemeProvider,
 	logger *zap.Logger,
 ) (*Overlay, error) {
-	base, err := overlayutil.NewBaseOverlay(logger)
+	base, err := overlayutil.NewBaseOverlay()
 	if err != nil {
 		return nil, err
 	}

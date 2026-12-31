@@ -101,8 +101,8 @@ func (h *Handler) MoveMonitorByName(
 }
 
 // moveCursorToMonitor clears the mode's frame, warps the cursor to the center
-// of bounds and redraws the mode there. The order matters, since sizing the
-// overlay reads the mouse position. A failed warp redraws on the old display.
+// of bounds and redraws the mode there. A failed warp redraws on the old
+// display.
 func (h *Handler) moveCursorToMonitor(
 	ctx context.Context,
 	bounds image.Rectangle,
@@ -249,7 +249,8 @@ func (h *Handler) refreshActiveModeForMonitorMove(
 
 // refreshScrollForMonitorMove draws nothing but switches the overlay back to
 // scroll mode for the indicators.
-func (h *handlerState) refreshScrollForMonitorMove() {
+func (h *handlerState) refreshScrollForMonitorMove(targetBounds image.Rectangle) {
+	h.setScreenBounds(targetBounds)
 	h.showFrame(ports.ScrollFrame{}, "refresh scroll after monitor move")
 }
 

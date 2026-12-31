@@ -51,7 +51,7 @@ type BadgeSizes struct {
 
 // NewBadge creates a badge with its own overlay window.
 func NewBadge[K comparable](logger *zap.Logger) (*Badge[K], error) {
-	base, err := NewBaseOverlay(logger)
+	base, err := NewBaseOverlay()
 	if err != nil {
 		return nil, err
 	}

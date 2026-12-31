@@ -27,6 +27,7 @@ These rules fail silently at runtime, not at compile time. Read them before edit
 ## Coordinates
 
 - **`originOffset` applies to coordinates that arrive screen-local, and only on Linux.** Grid, recursive grid, bisect, hints, vim, the grid pointer and the hint search badge get it. Absolute draws do not: the indicator badges, monitor-select and the click indicator. The source of the coordinates decides it, not whether the thing drawn is a badge.
+- **`SetActiveScreen` decides which display a frame lands on, on every platform.** macOS and Windows put their window on it at the next resize and look the display up by its center, so a display that is gone gives the nearest one. The pointer's display is only the fallback when nothing was set. The mode handler sets it before every `ShowFrame`, scroll and declared modes included.
 
 ## Styles and components
 

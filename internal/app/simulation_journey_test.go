@@ -1647,17 +1647,59 @@ func TestSimulation_BisectSecondDisplay(t *testing.T) {
 	sim.waitMode(domain.ModeIdle)
 }
 
-// The Linux overlay keeps the scroll indicator on the screen it was told
-// about. On a fresh daemon nothing has told it yet, so scroll must.
-func TestSimulation_ScrollActiveScreen(t *testing.T) {
-	sim := newSimHarness(t, simConfig(), nil)
+// Scroll and declared modes draw nothing, but they still tell the overlay which
+// display to use. That is the pointer's display, not the previous mode's, on
+// opening, after move_monitor and after a display change.
+func TestSimulation_ActiveScreen(t *testing.T) {
+	const declared = customModeName
 
-	sim.pressHotkey(scrollHotkey)
-	sim.waitMode(domain.ModeScroll)
+	second := image.Rect(1920, 0, 3840, 1080)
 
-	sim.waitFor("overlay told the active screen", func() bool {
-		return sim.overlay.screen() == simScreen
-	})
+	cases := []struct {
+		name string
+		open string
+		mode domain.Mode
+	}{
+		{name: domain.ModeNameScroll, open: domain.ModeNameScroll, mode: domain.ModeScroll},
+		{name: "declared mode", open: "mode " + declared, mode: domain.ModeCustom},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			cfg := simConfig()
+			cfg.Modes = map[string]config.CustomModeConfig{declared: {}}
+			cfg.Hotkeys.Bindings[globalToggleChord] = []string{testCase.open}
+			cfg.Hotkeys.Bindings[moveMonitorHotkey] = []string{moveMonitorBinding}
+
+			sim := newSimHarnessWithDisplays(t, cfg, nil, []simDisplay{
+				{name: mainDisplayName, bounds: simScreen},
+				{name: secondDisplayName, bounds: second},
+			})
+
+			onScreen := func(what string, want image.Rectangle) {
+				t.Helper()
+				sim.waitFor(what, func() bool { return sim.overlay.screen() == want })
+			}
+
+			sim.pressHotkey(gridHotkey)
+			sim.waitMode(domain.ModeGrid)
+			onScreen("the grid's display", simScreen)
+			sim.press("Escape")
+			sim.waitMode(domain.ModeIdle)
+
+			sim.cursor.moveTo(image.Pt(2500, 500))
+			sim.pressHotkey(globalToggleChord)
+			sim.waitMode(testCase.mode)
+			onScreen("the pointer's display on opening", second)
+
+			sim.pressHotkey(moveMonitorHotkey)
+			onScreen("the display move_monitor went to", simScreen)
+
+			resized := image.Rect(0, 0, 2560, 1440)
+			sim.changeScreen(simDisplay{name: mainDisplayName, bounds: resized})
+			onScreen("the display after its size changed", resized)
+		})
+	}
 }
 
 func TestSimulation_ScrollDirections(t *testing.T) {
