@@ -15,6 +15,9 @@ type Key struct {
 	Modifier action.Modifiers
 	// Held is whether the keyboard reports the key down right now.
 	Held bool
+	// Physical is whether a real keyboard holds the key, where the backend can
+	// tell. A key that only a program holds is not physical.
+	Physical bool
 	// Canonical marks the one key per modifier Neru presses to present it.
 	Canonical bool
 }
@@ -27,6 +30,8 @@ type Edit struct {
 	Keycode uint32
 	// Modifier is the modifier this key presents.
 	Modifier action.Modifiers
+	// Physical is Key.Physical when the plan was made.
+	Physical bool
 }
 
 // Plan is the pair of edits that make the keyboard present exactly the
@@ -80,7 +85,7 @@ func PlanFor(keys []Key, requested action.Modifiers) Plan {
 
 // edit returns the keycode and modifier of k.
 func (k Key) edit() Edit {
-	return Edit{Keycode: k.Keycode, Modifier: k.Modifier}
+	return Edit{Keycode: k.Keycode, Modifier: k.Modifier, Physical: k.Physical}
 }
 
 // distinctKeys drops keys with no keycode and repeats of an earlier keycode.
@@ -103,6 +108,22 @@ func distinctKeys(keys []Key) []Key {
 	}
 
 	return distinct
+}
+
+// WithoutReleased drops the suppressed keys the user let go of since, given the
+// keycodes real keyboards hold now. Pressing one back would leave it stuck.
+func (p Plan) WithoutReleased(physical []uint32) Plan {
+	var kept []Edit
+
+	for _, edit := range p.Suppress {
+		if !edit.Physical || slices.Contains(physical, edit.Keycode) {
+			kept = append(kept, edit)
+		}
+	}
+
+	p.Suppress = kept
+
+	return p
 }
 
 // Restore reports which suppressed keys to press again after the injection,

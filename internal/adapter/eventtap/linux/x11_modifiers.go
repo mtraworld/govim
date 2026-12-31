@@ -36,10 +36,17 @@ func (et *EventTap) x11ModifierKey(track *x11ModifierTrack, modifier string, isD
 		et.stickyArmDetection()
 	}
 
+	before := track.held
 	track.held.update(modifier, isDown)
 
 	if et.consumeSyntheticModifierEvent(modifier, isDown) {
 		return
+	}
+
+	// The server hides a release the user makes while an injection has the key
+	// up.
+	if isDown {
+		track.physical.capAt(before)
 	}
 
 	wasHeld := track.physical.held(modifier)

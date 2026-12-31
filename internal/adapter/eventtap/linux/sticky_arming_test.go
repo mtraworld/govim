@@ -129,3 +129,30 @@ func TestStickyArming(t *testing.T) {
 		}
 	}
 }
+
+// A user lets go of Shift while a scroll has it lifted, so the grab sees only the
+// lift. The next tap of Shift must toggle it all the same.
+func TestStickyArming_X11ReleaseUnderLift(t *testing.T) {
+	t.Parallel()
+
+	tap, keys := collectKeys(t)
+	tap.SetStickyModifierToggle(true)
+
+	track := tap.x11BeginModifiers(linuxModifierState{})
+
+	tap.x11ModifierKey(&track, evdevModifierShift, true)
+	tap.rememberSyntheticModifierEvent(evdevModifierShift, false)
+	tap.x11ModifierKey(&track, evdevModifierShift, false)
+
+	tap.x11ModifierKey(&track, evdevModifierShift, true)
+	tap.x11ModifierKey(&track, evdevModifierShift, false)
+
+	for _, isDown := range []bool{true, true, false} {
+		want := keyvocab.ModifierToggleEvent(evdevModifierShift, isDown)
+		if got := nextKey(t, keys); got != want {
+			t.Fatalf("dispatched %q, want %q", got, want)
+		}
+	}
+
+	noKey(t, keys)
+}

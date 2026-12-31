@@ -5,10 +5,13 @@ package inject
 /*
 #cgo linux pkg-config: x11 xtst
 #include "../x11_accessibility.h"
+#include "../x11_physical_keys.h"
 */
 import "C"
 
 import (
+	"slices"
+
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/modifierstate"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
@@ -50,8 +53,8 @@ type x11ModifierHold struct {
 // Caller must release the hold on every path, including failure.
 //
 // A modifier with no key in the keymap (cmd with no Super) is skipped
-// silently. Each hold costs a keymap round trip, plus one at release if
-// anything was suppressed. With no grab active the key events reach the
+// silently. Each hold costs a keymap round trip. With a modifier held, the hold
+// and its release also ask each real keyboard. With no grab active the key events reach the
 // focused window.
 func x11HoldModifiers(display *C.Display, modifiers action.Modifiers) x11ModifierHold {
 	return x11HoldModifiersFor(display, modifiers, false)
@@ -63,9 +66,18 @@ func x11HoldModifiersFor(
 	modifiers action.Modifiers,
 	unannounced bool,
 ) x11ModifierHold {
+	keys := x11ModifierKeys(display)
+
+	if slices.ContainsFunc(keys, func(key modifierstate.Key) bool { return key.Held }) {
+		physical, _ := x11PhysicalKeycodes(display)
+		for index := range keys {
+			keys[index].Physical = slices.Contains(physical, keys[index].Keycode)
+		}
+	}
+
 	hold := x11ModifierHold{
 		display:     display,
-		plan:        modifierstate.PlanFor(x11ModifierKeys(display), modifiers),
+		plan:        modifierstate.PlanFor(keys, modifiers),
 		unannounced: unannounced,
 	}
 
@@ -98,8 +110,8 @@ func (h x11ModifierHold) inject(edit modifierstate.Edit, pressed bool) {
 	C.neru_ax_key_event(h.display, C.uint(edit.Keycode), state)
 }
 
-// release lets go of pressed keys and presses back suppressed ones that
-// don't read held now. The user may have changed keys meanwhile.
+// release lets go of pressed keys and presses back the suppressed ones the user
+// still holds. The user may have changed keys meanwhile.
 func (h x11ModifierHold) release() {
 	for _, edit := range h.plan.Press {
 		h.inject(edit, false)
@@ -109,7 +121,12 @@ func (h x11ModifierHold) release() {
 		return
 	}
 
-	for _, edit := range h.plan.Restore(x11HeldModifierKeycodes(h.display)) {
+	plan := h.plan
+	if physical, ok := x11PhysicalKeycodes(h.display); ok {
+		plan = plan.WithoutReleased(physical)
+	}
+
+	for _, edit := range plan.Restore(x11HeldModifierKeycodes(h.display)) {
 		h.inject(edit, true)
 	}
 }
@@ -120,8 +137,7 @@ var x11DragModifiers modifierstate.Stash
 
 // keepForRelease keeps this hold until button (the X11 button number) is
 // released, so a shift+drag stays shifted. The release replays this plan so
-// the drag's modifiers are decided once. A suppressed key let go during the
-// drag is still pressed back at the end.
+// the drag's modifiers are decided once.
 func (h x11ModifierHold) keepForRelease(button C.uint) {
 	x11DragModifiers.Put(uint32(button), h.plan)
 }
@@ -174,4 +190,24 @@ func x11HeldModifierKeycodes(display *C.Display) []uint32 {
 	}
 
 	return held
+}
+
+// x11PhysicalKeycodes returns the keycodes real keyboards hold now, or false when
+// the server can't tell.
+func x11PhysicalKeycodes(display *C.Display) ([]uint32, bool) {
+	var keymap [C.NERU_AX_KEYMAP_BYTES]C.char
+
+	if C.neru_x11_physical_keymap(display, &keymap[0]) == 0 {
+		return nil, false
+	}
+
+	var held []uint32
+
+	for keycode := range uint32(C.NERU_AX_KEYMAP_BITS) {
+		if C.neru_ax_keycode_is_held(&keymap[0], C.uint(keycode)) != 0 {
+			held = append(held, keycode)
+		}
+	}
+
+	return held, true
 }
