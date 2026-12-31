@@ -23,8 +23,10 @@ const (
 	// The release watcher reports the hold, like the macOS tap.
 	modNoRepeat = 0x4000
 
-	hotkeyPollInterval   = 10 * time.Millisecond
-	hotkeyThreadReadyTTL = 2 * time.Second
+	// hotkeyReleasePollInterval is how often a held hotkey's key is read.
+	hotkeyReleasePollInterval = 10 * time.Millisecond
+	hotkeyThreadReadyTTL      = 2 * time.Second
+	hotkeyOpsBuffer           = 256
 )
 
 var (
@@ -46,23 +48,6 @@ type hotkeyCallbacks struct {
 	release func()
 }
 
-type hotkeyRegisterRequest struct {
-	keyString  string
-	modifiers  uint32
-	virtualKey uint32
-	callbacks  hotkeyCallbacks
-	resp       chan hotkeyRegisterResponse
-}
-
-type hotkeyRegisterResponse struct {
-	id  int
-	err error
-}
-
-type hotkeyUnregisterRequest struct {
-	id int
-}
-
 // hotkeyHold is one press's release watcher. released is set when the key
 // reads up, and done closes after the release callback runs or the watcher
 // stops. A WM_HOTKEY between the two is a new press and waits on done, so the
@@ -82,15 +67,15 @@ type HotkeyRegistry struct {
 	held map[int]*hotkeyHold
 	// keyDown reports whether a virtual key is down. Tests replace
 	// GetAsyncKeyState here.
-	keyDown      func(vk uint32) bool
-	threadDone   chan struct{}
-	threadStop   chan struct{}
-	registered   map[int]hotkeyRegistration
-	nextID       int
-	registerCh   chan hotkeyRegisterRequest
-	unregisterCh chan hotkeyUnregisterRequest
-	threadReady  chan struct{}
-	logger       *zap.Logger
+	keyDown    func(vk uint32) bool
+	registered map[int]hotkeyRegistration
+	nextID     int
+	// ops run on the message thread in order. Send with runOnThread.
+	ops         chan func()
+	threadReady chan struct{}
+	// threadID is set before threadReady closes.
+	threadID uintptr
+	logger   *zap.Logger
 }
 
 var (
@@ -108,17 +93,14 @@ var (
 func GlobalHotkeyRegistry() (*HotkeyRegistry, error) {
 	globalHotkeyOnce.Do(func() {
 		registry := &HotkeyRegistry{
-			callbacks:    make(map[int]hotkeyCallbacks),
-			held:         make(map[int]*hotkeyHold),
-			keyDown:      isVirtualKeyDown,
-			registered:   make(map[int]hotkeyRegistration),
-			threadStop:   make(chan struct{}),
-			threadDone:   make(chan struct{}),
-			registerCh:   make(chan hotkeyRegisterRequest),
-			unregisterCh: make(chan hotkeyUnregisterRequest),
-			threadReady:  make(chan struct{}),
-			nextID:       1,
-			logger:       zap.NewNop(),
+			callbacks:   make(map[int]hotkeyCallbacks),
+			held:        make(map[int]*hotkeyHold),
+			keyDown:     isVirtualKeyDown,
+			registered:  make(map[int]hotkeyRegistration),
+			ops:         make(chan func(), hotkeyOpsBuffer),
+			threadReady: make(chan struct{}),
+			nextID:      1,
+			logger:      zap.NewNop(),
 		}
 
 		registry.start()
@@ -151,9 +133,9 @@ func (r *HotkeyRegistry) Register(keyString string, callback func()) (int, error
 // release callback, and returns a registry id.
 //
 // RegisterHotKey reports only the press, so the release comes from polling
-// GetAsyncKeyState every hotkeyPollInterval until the key reads up. The poll
-// runs only while a hotkey is held. A permanent WH_KEYBOARD_LL hook would sit
-// on every keystroke while idle.
+// GetAsyncKeyState every hotkeyReleasePollInterval until the key reads up. The
+// poll runs only while a hotkey is held. A permanent WH_KEYBOARD_LL hook would
+// sit on every keystroke while idle.
 func (r *HotkeyRegistry) RegisterWithRelease(keyString string, press, release func()) (int, error) {
 	if press == nil {
 		return 0, errHotkeyCallbackNil
@@ -170,23 +152,21 @@ func (r *HotkeyRegistry) RegisterWithRelease(keyString string, press, release fu
 		return 0, errHotkeyThreadNotReady
 	}
 
-	resp := make(chan hotkeyRegisterResponse, 1)
-	r.registerCh <- hotkeyRegisterRequest{
-		keyString:  keyString,
-		modifiers:  mods,
-		virtualKey: virtualKey,
-		callbacks:  hotkeyCallbacks{press: press, release: release},
-		resp:       resp,
-	}
+	var hotkeyID int
 
-	result := <-resp
+	r.runOnThread(func() {
+		hotkeyID, err = r.handleRegister(
+			hotkeyRegistration{keyString: keyString, modifiers: mods, virtualKey: virtualKey},
+			hotkeyCallbacks{press: press, release: release},
+		)
+	})
 
-	return result.id, result.err
+	return hotkeyID, err
 }
 
 // Unregister removes a previously registered hotkey id.
 func (r *HotkeyRegistry) Unregister(hotkeyID int) {
-	r.unregisterCh <- hotkeyUnregisterRequest{id: hotkeyID}
+	r.runOnThread(func() { r.handleUnregister(hotkeyID) })
 }
 
 // UnregisterAll removes all hotkeys.
@@ -204,6 +184,23 @@ func (r *HotkeyRegistry) UnregisterAll() {
 	}
 }
 
+// runOnThread runs operation on the message thread and waits for it. Never call
+// it from a hotkey callback, which runs on that thread.
+func (r *HotkeyRegistry) runOnThread(operation func()) {
+	done := make(chan struct{})
+
+	r.ops <- func() {
+		defer close(done)
+
+		operation()
+	}
+
+	// WM_NULL wakes the thread. Queue the work first, or it sleeps again.
+	discardCall(procPostThreadMessageW.Call(r.threadID, 0, 0, 0))
+
+	<-done
+}
+
 func (r *HotkeyRegistry) start() {
 	go r.messageLoop()
 }
@@ -212,12 +209,16 @@ func (r *HotkeyRegistry) messageLoop() {
 	runtime.LockOSThread()
 
 	defer runtime.UnlockOSThread()
-	defer close(r.threadDone)
 
+	var message msg
+
+	// The first peek creates the message queue runOnThread posts to.
+	discardCall(procPeekMessageW.Call(uintptr(unsafe.Pointer(&message)), 0, 0, 0, 0))
+
+	r.threadID, _, _ = procGetCurrentThreadID.Call()
 	close(r.threadReady)
 	r.logger.Debug("Hotkey message thread started")
 
-	var message msg
 	for {
 		r.drainPendingOps()
 
@@ -245,34 +246,27 @@ func (r *HotkeyRegistry) messageLoop() {
 			continue
 		}
 
-		select {
-		case req := <-r.registerCh:
-			r.handleRegister(req)
-		case req := <-r.unregisterCh:
-			r.handleUnregister(req)
-		case <-r.threadStop:
-			return
-		case <-time.After(hotkeyPollInterval):
-		}
+		discardCall(procMsgWaitForMultipleObjectsEx.Call(
+			0, 0, uintptr(^uint32(0)), qsAllInput, mwmoInputAvailable,
+		))
 	}
 }
 
 func (r *HotkeyRegistry) drainPendingOps() {
 	for {
 		select {
-		case req := <-r.registerCh:
-			r.handleRegister(req)
-		case req := <-r.unregisterCh:
-			r.handleUnregister(req)
-		case <-r.threadStop:
-			return
+		case operation := <-r.ops:
+			operation()
 		default:
 			return
 		}
 	}
 }
 
-func (r *HotkeyRegistry) handleRegister(req hotkeyRegisterRequest) {
+func (r *HotkeyRegistry) handleRegister(
+	registration hotkeyRegistration,
+	callbacks hotkeyCallbacks,
+) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -283,49 +277,41 @@ func (r *HotkeyRegistry) handleRegister(req hotkeyRegisterRequest) {
 	ret, _, regErr := procRegisterHotKey.Call(
 		0,
 		uintptr(hotkeyID),
-		uintptr(req.modifiers|modNoRepeat),
-		uintptr(req.virtualKey),
+		uintptr(registration.modifiers|modNoRepeat),
+		uintptr(registration.virtualKey),
 	)
 	if ret == 0 {
-		req.resp <- hotkeyRegisterResponse{
-			err: fmt.Errorf("RegisterHotKey %q (modifiers %#x, virtual key %#x): %w",
-				req.keyString, req.modifiers, req.virtualKey, regErr),
-		}
-
-		return
+		return 0, fmt.Errorf("RegisterHotKey %q (modifiers %#x, virtual key %#x): %w",
+			registration.keyString, registration.modifiers, registration.virtualKey, regErr)
 	}
 
-	r.callbacks[hotkeyID] = req.callbacks
-	r.registered[hotkeyID] = hotkeyRegistration{
-		id:         hotkeyID,
-		keyString:  req.keyString,
-		modifiers:  req.modifiers,
-		virtualKey: req.virtualKey,
-	}
+	registration.id = hotkeyID
+	r.callbacks[hotkeyID] = callbacks
+	r.registered[hotkeyID] = registration
 
 	r.logger.Debug(
 		"Hotkey registered with the system",
-		zap.String("key", req.keyString),
+		zap.String("key", registration.keyString),
 		zap.Int("id", hotkeyID),
-		zap.Uint32("modifiers", req.modifiers),
-		zap.Uint32("virtual_key", req.virtualKey),
+		zap.Uint32("modifiers", registration.modifiers),
+		zap.Uint32("virtual_key", registration.virtualKey),
 	)
 
-	req.resp <- hotkeyRegisterResponse{id: hotkeyID}
+	return hotkeyID, nil
 }
 
-func (r *HotkeyRegistry) handleUnregister(req hotkeyUnregisterRequest) {
+func (r *HotkeyRegistry) handleUnregister(hotkeyID int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	discardCall(procUnregisterHotKey.Call(0, uintptr(req.id)))
-	delete(r.callbacks, req.id)
-	delete(r.registered, req.id)
+	discardCall(procUnregisterHotKey.Call(0, uintptr(hotkeyID)))
+	delete(r.callbacks, hotkeyID)
+	delete(r.registered, hotkeyID)
 
 	// No release owed. The binder stops every repeat before unregistering.
-	if hold, held := r.held[req.id]; held {
+	if hold, held := r.held[hotkeyID]; held {
 		close(hold.stop)
-		delete(r.held, req.id)
+		delete(r.held, hotkeyID)
 	}
 }
 
@@ -376,8 +362,8 @@ func (r *HotkeyRegistry) handleHotkeyMessage(hotkeyID int) {
 	}
 }
 
-// watchRelease polls the key every hotkeyPollInterval and fires release once
-// it's up, unless the hold is stopped first by an unregister.
+// watchRelease polls the key every hotkeyReleasePollInterval and fires release
+// once it's up, unless the hold is stopped first by an unregister.
 func (r *HotkeyRegistry) watchRelease(
 	hotkeyID int,
 	virtualKey uint32,
@@ -386,7 +372,7 @@ func (r *HotkeyRegistry) watchRelease(
 ) {
 	defer close(hold.done)
 
-	ticker := time.NewTicker(hotkeyPollInterval)
+	ticker := time.NewTicker(hotkeyReleasePollInterval)
 	defer ticker.Stop()
 
 	for {
