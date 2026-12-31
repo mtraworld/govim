@@ -112,7 +112,15 @@ func movedDelegates() []movedDelegate {
 			)
 		}},
 		{"DrawBadge", func(o *sharedOverlay) {
-			o.DrawBadge(0, 10, 10, "HINTS", overlayColors{}, overlayBadgeStyle{fontSize: 14})
+			o.DrawBadge(
+				0,
+				10,
+				10,
+				"HINTS",
+				overlayColors{},
+				overlayBadgeStyle{fontSize: 14},
+				image.Rectangle{},
+			)
 		}},
 		{"HideBadge", func(o *sharedOverlay) { o.HideBadge(0) }},
 		{"Flush", func(o *sharedOverlay) { o.Flush() }},

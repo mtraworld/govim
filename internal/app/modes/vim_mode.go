@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 
+	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
 )
 
@@ -40,11 +41,22 @@ func (m *VimMode) HandleKey(key string) {
 	m.handler.handleVimKey(key)
 }
 
-// RefreshForMonitorMove reads the display the cursor landed on.
-func (m *VimMode) RefreshForMonitorMove(_ context.Context, _ image.Rectangle) {
-	if m.handler.vim != nil {
-		m.handler.startVim(m.handler.vimSessionActivation())
+// RefreshForMonitorMove reads the display the cursor landed on. It reads the
+// whole display when the focused window is on another one.
+func (m *VimMode) RefreshForMonitorMove(_ context.Context, targetBounds image.Rectangle) {
+	if m.handler.vim == nil {
+		return
 	}
+
+	activation := m.handler.vimSessionActivation()
+
+	screen, _ := m.handler.captureArea(domain.ModeNameVim, *activation.CaptureScope)
+	if screen != targetBounds {
+		scope := domain.CaptureScopeScreen
+		activation.CaptureScope = &scope
+	}
+
+	m.handler.startVim(activation)
 }
 
 // RefreshForThemeChange redraws the session in the new colors.

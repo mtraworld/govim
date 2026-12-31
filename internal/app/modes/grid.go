@@ -6,7 +6,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/app/components/grid"
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/geometry"
@@ -103,25 +102,13 @@ func (h *handlerState) gridOptionsFor(screenBounds image.Rectangle) domainGrid.O
 // createGridInstance builds a grid over scope's region in screen local
 // coordinates.
 func (h *handlerState) createGridInstance(scope string) *domainGrid.Grid {
-	var screenBounds image.Rectangle
-
-	if h.system != nil {
-		b, err := h.system.ScreenBounds(h.ctx)
-		if err == nil {
-			screenBounds = b
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for grid", zap.Error(err))
-		}
-	}
-
-	h.setScreenBounds(screenBounds)
+	screen, region := h.captureArea(domain.ModeNameGrid, scope)
+	h.setScreenBounds(screen)
 
 	// The region is global. The overlay draws screen local.
-	region := h.captureStart(domain.ModeNameGrid, screenBounds, scope).Sub(screenBounds.Min)
-
 	gridInstance := domainGrid.NewGridWithOptions(
-		h.gridOptionsFor(screenBounds),
-		region,
+		h.gridOptionsFor(screen),
+		region.Sub(screen.Min),
 		h.logger,
 	)
 	h.grid.Context.SetGridInstanceValue(gridInstance)

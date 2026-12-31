@@ -137,8 +137,15 @@ type handlerState struct {
 	// Mode implementations
 	modes map[domain.Mode]Mode
 
-	// screenBounds is for coordinate conversion (grid and hints).
+	// screenBounds is the active screen, the display the open mode is drawn on.
+	// Frames are local to it.
 	screenBounds image.Rectangle
+	// indicatorScreen is the pointer's display as the indicator poller last
+	// saw it. The mode can be drawn on another one.
+	indicatorScreen image.Rectangle
+	// windowNotice is the last unreported focused window notification, so it
+	// isn't repeated every activation.
+	windowNotice string
 
 	// events receives mode changes. publishedMode is the last mode published
 	// as open, or idle. Both belong to setAppMode (mode_setup.go).

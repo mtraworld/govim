@@ -24,6 +24,8 @@ type snapScope struct {
 	// selection is the mode's selection, valid when fromSelection is set.
 	selection     image.Point
 	fromSelection bool
+	// screen is the display the mode is drawn on, or empty when it draws none.
+	screen image.Rectangle
 	// overlayDrawn means a mode has something on screen a capture could see.
 	overlayDrawn bool
 	bare         bool
@@ -57,8 +59,9 @@ const SnapAction = "snap"
 // one in a direction, and returns it.
 //
 // In a narrowed region it searches that region from the mode's selection, or
-// the cursor if there is none. Otherwise, or with Bare, it searches the screen
-// from the cursor. The mode's selection moves with the cursor, the mode stays
+// the cursor if there is none. Otherwise it searches from the cursor, on the
+// display the mode is drawn on. With Bare, or when no mode is drawn, it searches
+// the cursor's display. The mode's selection moves with the cursor, the mode stays
 // open, and a select event reports it.
 //
 // The scan runs off h.mu. If the mode, region or selection moved meanwhile the
@@ -98,9 +101,14 @@ func (h *Handler) Snap(ctx context.Context, opts SnapOptions) (element.Target, e
 
 	region, captureRegion := scope.region, scope.region
 	if !scope.narrowed {
-		screen, err := h.actionService.ScreenBounds(ctx)
-		if err != nil {
-			return element.Target{}, err
+		screen := scope.screen
+		if screen.Empty() {
+			var err error
+
+			screen, err = h.actionService.ScreenBounds(ctx)
+			if err != nil {
+				return element.Target{}, err
+			}
 		}
 
 		region, captureRegion = screen, image.Rectangle{}
@@ -114,6 +122,7 @@ func (h *Handler) Snap(ctx context.Context, opts SnapOptions) (element.Target, e
 		Text:         opts.Text,
 		Strategy:     strategy,
 		Region:       captureRegion,
+		Display:      scope.screen,
 		OverlayDrawn: scope.overlayDrawn,
 		BundleID:     bundleID,
 	})
@@ -231,6 +240,10 @@ func (h *Handler) readSnapScope(bare bool) snapScope {
 		return scope
 	}
 
+	if _, draws := activeModeExtension[screenRefresher](&h.handlerState); draws {
+		scope.screen = h.screenBounds
+	}
+
 	reporter, reports := activeModeExtension[selectionRegionReporter](&h.handlerState)
 	if !reports {
 		return scope
@@ -290,6 +303,11 @@ func (h *handlerState) movedOnSince(scope snapScope) bool {
 	}
 
 	if !scope.bare {
+		// A monitor move redraws the mode without starting a new session.
+		if !scope.screen.Empty() && h.screenBounds != scope.screen {
+			return true
+		}
+
 		var region image.Rectangle
 
 		narrowed := false

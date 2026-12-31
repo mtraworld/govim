@@ -84,6 +84,7 @@ func (o *wlrootsOverlay) DrawBadge(
 	string,
 	overlayColors,
 	overlayBadgeStyle,
+	image.Rectangle,
 ) badgeOutcome {
 	return badgeNotShown
 }

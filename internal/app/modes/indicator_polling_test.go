@@ -111,36 +111,58 @@ func TestPollIndicatorsOnce_DrawUnlocked(t *testing.T) {
 	}
 }
 
+// When the pointer changes display, a mode that draws nothing follows it. A mode
+// that drew something keeps its bounds, since its drawing stays there.
 func TestPollIndicatorsOnce_ScreenBounds(t *testing.T) {
-	newBounds := image.Rect(0, 0, 300, 300)
+	oldBounds := image.Rect(0, 0, 100, 100)
+	newBounds := image.Rect(100, 0, 400, 300)
 
-	systemMock := &portmocks.MockSystemPort{
-		CursorPositionFunc: func(context.Context) (image.Point, error) {
-			// Outside the recorded bounds, so the handler re-reads.
-			return image.Pt(200, 200), nil
-		},
-		ScreenBoundsFunc: func(context.Context) (image.Rectangle, error) {
-			return newBounds, nil
-		},
+	tests := []struct {
+		mode domain.Mode
+		want image.Rectangle
+	}{
+		{domain.ModeScroll, newBounds},
+		{domain.ModeHints, oldBounds},
 	}
 
-	var drew, flushed bool
+	for _, test := range tests {
+		t.Run(domain.ModeString(test.mode), func(t *testing.T) {
+			systemMock := &portmocks.MockSystemPort{
+				CursorPositionFunc: func(context.Context) (image.Point, error) {
+					return image.Pt(200, 200), nil
+				},
+				ScreenBoundsFunc: func(context.Context) (image.Rectangle, error) {
+					return newBounds, nil
+				},
+			}
 
-	overlayPort := &portmocks.MockOverlayPort{
-		DrawModeIndicatorFunc: func(_, _ int) { drew = true },
-		FlushFunc:             func() { flushed = true },
-	}
+			var draws, flushes int
 
-	handler := newIndicatorPollingHandler(systemMock, overlayPort)
+			overlayPort := &portmocks.MockOverlayPort{
+				DrawModeIndicatorFunc: func(_, _ int) { draws++ },
+				FlushFunc:             func() { flushes++ },
+			}
 
-	handler.pollIndicatorsOnce(context.Background())
+			handler := newIndicatorPollingHandler(systemMock, overlayPort)
+			handler.appState.SetMode(test.mode)
+			handler.indicatorScreen = oldBounds
 
-	if handler.screenBounds != newBounds {
-		t.Fatalf("screenBounds = %v, want %v", handler.screenBounds, newBounds)
-	}
+			handler.pollIndicatorsOnce(context.Background())
 
-	if drew || flushed {
-		t.Error("a resize tick must skip the draw so the next tick uses the new bounds")
+			if handler.screenBounds != test.want {
+				t.Fatalf("screenBounds = %v, want %v", handler.screenBounds, test.want)
+			}
+
+			if draws != 0 || flushes != 0 {
+				t.Error("a resize tick must skip the draw so the next tick uses the new bounds")
+			}
+
+			handler.pollIndicatorsOnce(context.Background())
+
+			if flushes != 1 {
+				t.Errorf("the next tick flushed %d times, want 1", flushes)
+			}
+		})
 	}
 }
 

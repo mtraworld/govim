@@ -407,19 +407,21 @@ func (o *sharedOverlay) DrawRecursiveGridWithSubKeyPreview(
 	)
 }
 
-// DrawBadge shows an indicator badge in slot and reports what that came to.
+// DrawBadge shows an indicator badge in slot, kept inside screen, and reports
+// the outcome.
 func (o *sharedOverlay) DrawBadge(
 	slot int,
 	posX, posY int,
 	text string,
 	colors overlayColors,
 	style overlayBadgeStyle,
+	screen image.Rectangle,
 ) badgeOutcome {
 	if !o.drawable() || text == "" {
 		return badgeNotShown
 	}
 
-	return o.drawBadge(slot, posX, posY, text, colors, style)
+	return o.drawBadge(slot, posX, posY, text, colors, style, screen)
 }
 
 // HideBadge takes the indicator badge in slot off the screen.
@@ -728,6 +730,7 @@ func (o *sharedOverlay) drawBadge(
 	text string,
 	colors overlayColors,
 	style overlayBadgeStyle,
+	screen image.Rectangle,
 ) badgeOutcome {
 	// Don't build the overlay's surfaces here. A badge drawn while hidden
 	// would come up stale on the next show.
@@ -736,7 +739,7 @@ func (o *sharedOverlay) drawBadge(
 	// Size from the scaled font. The manager uses the same factor (Scale()).
 	scaledStyle := style
 	scaledStyle.fontSize = style.fontSize * scale
-	rect := badgeBounds(posX, posY, text, scaledStyle, scale, o.activeScreen)
+	rect := badgeBounds(posX, posY, text, scaledStyle, scale, screen)
 
 	strokeWidth := badgeStrokeWidth(style, scale)
 	pad := badgeStrokePad(strokeWidth)

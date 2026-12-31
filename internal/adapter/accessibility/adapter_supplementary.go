@@ -2,6 +2,7 @@ package accessibility
 
 import (
 	"context"
+	"image"
 	"sync"
 
 	"go.uber.org/zap"
@@ -53,6 +54,7 @@ func (a *Adapter) addMenubarElements(
 			bundleID,
 			menubarRoles,
 			0,
+			filter.Display,
 		)
 		if err != nil {
 			a.logger.Warn("Failed to get additional menubar elements",
@@ -82,7 +84,8 @@ func (a *Adapter) addMenubarElements(
 		go collectAdditionalTarget(bundleID)
 	}
 
-	menubarElements, menubarElementsErr := a.client.MenuBarClickableElements(ctx, menubarTreeDepth)
+	menubarElements, menubarElementsErr := a.client.MenuBarClickableElements(
+		ctx, menubarTreeDepth, filter.Display)
 	if menubarElementsErr != nil {
 		a.logger.Warn("Failed to get menubar elements", zap.Error(menubarElementsErr))
 	} else {
@@ -101,6 +104,7 @@ func (a *Adapter) addMenubarElements(
 func (a *Adapter) addDockElements(
 	ctx context.Context,
 	elements []*element.Element,
+	display image.Rectangle,
 ) []*element.Element {
 	const dockBundleID = "com.apple.dock"
 
@@ -139,6 +143,7 @@ func (a *Adapter) addDockElements(
 		dockRoles,
 		dockTreeDepth,
 		false,
+		display,
 	)
 	if dockElementsErr != nil {
 		a.logger.Warn("Failed to get dock elements", zap.Error(dockElementsErr))
@@ -157,6 +162,7 @@ func (a *Adapter) addDockElements(
 func (a *Adapter) addNotificationCenterElements(
 	ctx context.Context,
 	elements []*element.Element,
+	display image.Rectangle,
 ) []*element.Element {
 	const ncBundleID = "com.apple.notificationcenterui"
 
@@ -171,6 +177,7 @@ func (a *Adapter) addNotificationCenterElements(
 		ncBundleID,
 		ncRoles,
 		0,
+		display,
 	)
 	if ncElementsErr != nil {
 		a.logger.Warn("Failed to get notification center elements", zap.Error(ncElementsErr))
@@ -189,6 +196,7 @@ func (a *Adapter) addNotificationCenterElements(
 func (a *Adapter) addStageManagerElements(
 	ctx context.Context,
 	elements []*element.Element,
+	display image.Rectangle,
 ) []*element.Element {
 	const wmBundleID = "com.apple.WindowManager"
 
@@ -221,6 +229,7 @@ func (a *Adapter) addStageManagerElements(
 		nil,
 		stageManagerTreeDepth,
 		false,
+		display,
 	)
 	if wmElementsErr != nil {
 		a.logger.Warn("Failed to get window manager elements", zap.Error(wmElementsErr))
@@ -239,6 +248,7 @@ func (a *Adapter) addStageManagerElements(
 func (a *Adapter) addPIPElements(
 	ctx context.Context,
 	elements []*element.Element,
+	display image.Rectangle,
 ) []*element.Element {
 	const pipBundleID = "com.apple.PIPAgent"
 
@@ -247,6 +257,7 @@ func (a *Adapter) addPIPElements(
 		pipBundleID,
 		nil,
 		flatAppTreeDepth,
+		display,
 	)
 	if pipElementsErr != nil {
 		a.logger.Warn("Failed to get Picture in Picture elements", zap.Error(pipElementsErr))
@@ -265,6 +276,7 @@ func (a *Adapter) addPIPElements(
 func (a *Adapter) addScreenCaptureElements(
 	ctx context.Context,
 	elements []*element.Element,
+	display image.Rectangle,
 ) []*element.Element {
 	const screenCaptureBundleID = "com.apple.screencaptureui"
 
@@ -273,6 +285,7 @@ func (a *Adapter) addScreenCaptureElements(
 		screenCaptureBundleID,
 		nil,
 		flatAppTreeDepth,
+		display,
 	)
 	if screenCaptureElementsErr != nil {
 		a.logger.Warn("Failed to get Screen Capture elements", zap.Error(screenCaptureElementsErr))

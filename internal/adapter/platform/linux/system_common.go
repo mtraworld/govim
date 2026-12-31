@@ -312,6 +312,24 @@ func (s *SystemAdapter) FocusedWindowBounds(
 	)
 }
 
+// FocusedWindowScreen implements ports.FocusedScreenReporter with the outputs
+// zwlr_foreign_toplevel_manager_v1 lists for the focused window. Only for a
+// compositor that reports no position, or an older niri for a tiled window.
+func (s *SystemAdapter) FocusedWindowScreen(_ context.Context) (image.Rectangle, bool) {
+	if s.backend == backendX11 || !s.waylandUsesWlrClientStack() {
+		return image.Rectangle{}, false
+	}
+
+	source := waylandFocusedWindowSource(s.backend)
+	if source != focusedWindowSourceNone && source != focusedWindowSourceNiri {
+		return image.Rectangle{}, false
+	}
+
+	screen, found, err := WaylandFocusedWindowScreen()
+
+	return screen, found && err == nil
+}
+
 // MoveCursorToPoint moves the cursor to point. With
 // smooth_cursor.move_mouse_enabled and no bypass it animates, so pair it with
 // WaitForCursorIdle when the move must be done. Otherwise it warps.

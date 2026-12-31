@@ -134,11 +134,13 @@ func TestSimulation_HintsNothingToLabel(t *testing.T) {
 
 	tests := []struct {
 		name     string
+		args     []string
 		elements []*element.Element
 	}{
 		{name: "nothing clickable"},
 		{
 			name: "every element on the other display",
+			args: []string{"--capture-scope=screen"},
 			elements: []*element.Element{
 				simElement(t, "save", image.Rect(2000, 100, 2120, 140), "Save"),
 			},
@@ -154,7 +156,7 @@ func TestSimulation_HintsNothingToLabel(t *testing.T) {
 
 			resp := sim.app.HandleCommand(
 				context.Background(),
-				ipc.Command{Action: domain.ModeNameHints},
+				ipc.Command{Action: domain.ModeNameHints, Args: test.args},
 			)
 			if resp.Success || resp.Code != ipc.CodeActionFailed ||
 				resp.Message != "no hints found on this screen" {
@@ -181,7 +183,8 @@ func elsewhereElements(t *testing.T) []*element.Element {
 func newOtherDisplaySim(t *testing.T) *simHarness {
 	t.Helper()
 
-	return newSimHarnessWithDisplays(t, refreshHintsConfig("hints"), elsewhereElements(t),
+	return newSimHarnessWithDisplays(
+		t, refreshHintsConfig("hints --capture-scope screen"), elsewhereElements(t),
 		[]simDisplay{
 			{name: mainDisplayName, bounds: simScreen},
 			{name: secondDisplayName, bounds: image.Rect(1920, 0, 3840, 1080)},
@@ -200,7 +203,7 @@ func TestSimulation_HintsOtherDisplayNotice(t *testing.T) {
 	sim.waitMode(domain.ModeIdle)
 
 	got := sim.accessibility.notified()
-	if len(got) != 1 || !strings.Contains(got[0], "action move_mouse --window") {
+	if len(got) != 1 || !strings.Contains(got[0], "--capture-scope window") {
 		t.Fatalf("notifications = %q, want one naming the fix", got)
 	}
 }
@@ -229,7 +232,7 @@ func TestSimulation_HintsOtherDisplaySilent(t *testing.T) {
 				return sim.app.HandleCommand(context.Background(), ipc.Command{
 					Action: domain.ModeNameHints,
 					Args: []string{
-						`--targets={"hints":[{"x":2000,"y":100,"width":60,"height":30}]}`,
+						`--targets={"hints":[{"x":9000,"y":100,"width":60,"height":30}]}`,
 					},
 				})
 			},

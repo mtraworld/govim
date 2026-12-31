@@ -84,6 +84,7 @@ func (o *x11Overlay) DrawBadge(
 	string,
 	overlayColors,
 	overlayBadgeStyle,
+	image.Rectangle,
 ) badgeOutcome {
 	return badgeNotShown
 }

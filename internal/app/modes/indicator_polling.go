@@ -35,6 +35,7 @@ func (h *handlerState) startIndicatorPolling(mode domain.Mode) {
 	h.indicatorDoneCh = doneCh
 
 	h.indicatorTicker = ticker
+	h.indicatorScreen = h.screenBounds
 
 	go h.outer.runIndicatorPolling(stopCh, doneCh, ticker)
 }
@@ -89,8 +90,8 @@ type indicatorSnapshot struct {
 // indicatorTickPlan is one tick's decision, made under h.mu and run by
 // pollIndicatorsOnce after release.
 type indicatorTickPlan struct {
-	// resizeIndicators means the screen bounds changed. Resize and skip the
-	// draw this tick.
+	// resizeIndicators means the pointer changed display. Resize and skip
+	// the draw this tick.
 	resizeIndicators bool
 
 	snap indicatorSnapshot
@@ -143,8 +144,8 @@ func (h *Handler) planIndicatorTick(
 	}
 	defer h.mu.Unlock()
 
-	if !image.Pt(cursorX, cursorY).In(h.screenBounds) && h.system != nil &&
-		h.adoptChangedScreenBounds(ctx) {
+	if !image.Pt(cursorX, cursorY).In(h.indicatorScreen) && h.system != nil &&
+		h.followPointerScreen(ctx) {
 		return indicatorTickPlan{resizeIndicators: true}, true
 	}
 
@@ -171,19 +172,24 @@ func (h *handlerState) snapshotIndicators(cursorX, cursorY int) indicatorSnapsho
 	return snap
 }
 
-// adoptChangedScreenBounds re-reads the screen bounds and reports whether they
-// changed. Caller must hold h.mu. The caller resizes after release.
-func (h *handlerState) adoptChangedScreenBounds(ctx context.Context) bool {
+// followPointerScreen re-reads the pointer's display and reports whether it
+// changed. A mode that draws keeps its own display, since what it drew stays
+// there. Caller must hold h.mu. The caller resizes after release.
+func (h *handlerState) followPointerScreen(ctx context.Context) bool {
 	boundsCtx, boundsCancel := context.WithTimeout(ctx, indicatorPollTimeout)
 	newBounds, boundsErr := h.system.ScreenBounds(boundsCtx)
 
 	boundsCancel()
 
-	if boundsErr != nil || newBounds == h.screenBounds {
+	if boundsErr != nil || newBounds == h.indicatorScreen {
 		return false
 	}
 
-	h.setScreenBounds(newBounds)
+	h.indicatorScreen = newBounds
+
+	if _, draws := activeModeExtension[screenRefresher](h); !draws {
+		h.setScreenBounds(newBounds)
+	}
 
 	return true
 }

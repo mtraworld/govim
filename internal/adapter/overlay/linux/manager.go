@@ -98,6 +98,9 @@ type Manager struct {
 
 	// activeScreen keeps the indicator badges on screen (SetActiveScreen).
 	activeScreen image.Rectangle
+	// otherScreen is the last screen badgeScreenLocked looked up. A new active
+	// screen or layout clears it.
+	otherScreen image.Rectangle
 
 	// badgeRefusal warns once when the backend has no badge surface.
 	badgeRefusal logonce.Latch
@@ -263,6 +266,8 @@ func (m *Manager) ResizeToActiveScreen() {
 	m.renderMu.Lock()
 	defer m.renderMu.Unlock()
 
+	m.otherScreen = image.Rectangle{}
+
 	if m.x11 != nil {
 		m.x11.Resize()
 	} else if m.wlroots != nil {
@@ -278,6 +283,7 @@ func (m *Manager) SetActiveScreen(screen image.Rectangle) {
 	defer m.renderMu.Unlock()
 
 	m.activeScreen = screen
+	m.otherScreen = image.Rectangle{}
 
 	if m.x11 != nil {
 		m.x11.setActiveScreen(screen)
@@ -554,7 +560,7 @@ func (m *Manager) DrawModeIndicator(posX, posY int) {
 		label,
 		scaleBadgeFont(style, m.overlayScale()),
 		m.overlayScale(),
-		m.activeScreen,
+		m.badgeScreenLocked(image.Pt(posX, posY)),
 	)
 	m.modeIndicatorBadgeRect = expandRect(
 		rect, badgeStrokePad(badgeStrokeWidth(style, m.overlayScale())),
@@ -584,7 +590,8 @@ func (m *Manager) DrawStickyModifiersIndicator(posX, posY int, symbols string) {
 	m.stickyBadgeRect = expandRect(
 		badgeBounds(
 			posX, posY, symbols,
-			scaleBadgeFont(style, m.overlayScale()), m.overlayScale(), m.activeScreen,
+			scaleBadgeFont(style, m.overlayScale()), m.overlayScale(),
+			m.badgeScreenLocked(image.Pt(posX, posY)),
 		),
 		badgeStrokePad(badgeStrokeWidth(style, m.overlayScale())),
 	)
@@ -1115,10 +1122,12 @@ func (m *Manager) drawBadgeLocked(
 	style overlayBadgeStyle,
 ) bool {
 	outcome := badgeNotShown
+	screen := m.badgeScreenLocked(image.Pt(posX, posY))
+
 	if m.x11 != nil {
-		outcome = m.x11.DrawBadge(slot, posX, posY, text, colors, style)
+		outcome = m.x11.DrawBadge(slot, posX, posY, text, colors, style, screen)
 	} else if m.wlroots != nil {
-		outcome = m.wlroots.DrawBadge(slot, posX, posY, text, colors, style)
+		outcome = m.wlroots.DrawBadge(slot, posX, posY, text, colors, style, screen)
 	}
 
 	if outcome == badgeUnsupported {
@@ -1127,6 +1136,22 @@ func (m *Manager) drawBadgeLocked(
 	}
 
 	return outcome == badgeShown
+}
+
+// badgeScreenLocked returns the screen a badge at point stays inside. The
+// pointer can be on another screen than the mode. That screen is looked up once
+// and kept until the point leaves it.
+func (m *Manager) badgeScreenLocked(point image.Point) image.Rectangle {
+	if point.In(m.activeScreen) {
+		return m.activeScreen
+	}
+
+	if !point.In(m.otherScreen) {
+		m.otherScreen = platformlinux.ScreenAt(
+			platform.DetectLinuxBackend().String(), point)
+	}
+
+	return m.otherScreen
 }
 
 func (m *Manager) hideStickyBadgeLocked() {
@@ -1205,13 +1230,6 @@ func badgeBounds(
 		posX+badge.Scaled(float64(style.offsetX), scale),
 		posY+badge.Scaled(float64(style.offsetY), scale),
 	)
-
-	// The sticky badge can follow a selection on another screen. The overlay
-	// knows only the active one, so a badge placed from elsewhere isn't
-	// clamped. The offset may cross the edge, so test the point before it.
-	if !image.Pt(posX, posY).In(screen) {
-		screen = image.Rectangle{}
-	}
 
 	return badge.IndicatorRect(anchor, width, height, style.borderWidth, scale, screen)
 }

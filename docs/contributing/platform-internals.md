@@ -411,7 +411,7 @@ load, and `neru doctor` lists it under `platform_support`.
 | **Element text** (title, description, value) | `AXTitle`, `AXDescription`, `AXValue` when it is a string | `Name`, `Description`, and `Text.GetText` for the entry and spin button roles, never password text | `Name`, `HelpText`, and the Value pattern's value, never a password field's |
 | **Disabled elements** | skipped when `AXEnabled` is false | skipped without the ENABLED or SENSITIVE state, since GTK 4 sets only SENSITIVE. The Collection query asks for ENABLED, and GTK 4 has no Collection | skipped when `IsEnabled` is false, before their text is read |
 | **`ignore_clickable_check`** | skips the press-action, enabled, hidden and hit tests. The role filter still applies | skips the ENABLED or SENSITIVE test. The Collection query then asks only for SHOWING | skips the `IsEnabled` test |
-| **Element bounds** | cut to the window frame (the active screen for the menu bar and app-level roots like the Dock) and any scroll area around it, so the hint, hit test and click use the center of the part that shows. An element outside the window or its scroll area is dropped | cut to the window frame when the frame is known. An element entirely outside keeps its bounds, since GTK 3 puts an open menu's items under the window, past its edge | cut to the window frame, itself cut to the desktop, when the frame is known. An element outside it is dropped |
+| **Element bounds** | cut to the window frame (the display hints open on for the menu bar and app-level roots like the Dock) and any scroll area around it, so the hint, hit test and click use the center of the part that shows. An element outside the window or its scroll area is dropped | cut to the window frame when the frame is known. An element entirely outside keeps its bounds, since GTK 3 puts an open menu's items under the window, past its edge | cut to the window frame, itself cut to the desktop, when the frame is known. An element outside it is dropped |
 | **`visible_check_enabled`** | hit-tests each element's center and keeps it when the hit is the element or inside it | `GetAccessibleAtPoint` from the window down to the deepest element at the center, then `Parent` up from it. The app answers from its own widgets, so other windows never count. A window that answers nothing (GTK 4), or a lookup or parent read that fails, keeps the element | `ElementFromPoint` at the center, then the control-view walker up from the hit. A failed hit-test keeps the control |
 | **Element identifier and focus** (`neru query hints` only) | `AXIdentifier` and `AXFocused`, in the attribute batch every element gets | `AccessibleId` and the FOCUSED state, read only for the query | `AutomationId` and `HasKeyboardFocus`, cached only for the query |
 
@@ -445,7 +445,7 @@ report the same numbers in both, measured on niri.
 | Umbriel    | `umbriel focused-window --json`                              | Exits 1 when nothing has focus, so Neru then asks `umbriel windows --json` to tell that from a failure. |
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
 | COSMIC     | `zcosmic_toplevel_info_v1` geometry                          | none                                                                                                                      |
-| Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so Neru uses the corner of the monitor that `zwlr_foreign_toplevel_manager_v1` names. |
+| Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so Neru uses the corner of the monitor that `zwlr_foreign_toplevel_manager_v1` names. The `window` scope uses that whole monitor (`ports.FocusedScreenReporter`). |
 
 Two copies of an app can have windows with the same title. niri, Sway, scroll,
 Hyprland and X11 (`_NET_WM_PID`) also give the focused window's PID. Neru compares it
@@ -457,8 +457,9 @@ found by title.
 Without an origin, positions stay unoffset. Neru warns when a compositor
 command fails or returns invalid output. The same sources scope vision,
 contour and segment detection, `neru action move_mouse --window`, and grid,
-recursive grid or bisect with `--capture-scope window`. River and Wayfire report
-`ERR_NOT_SUPPORTED` for these.
+recursive grid or bisect with `--capture-scope window`. On River and Wayfire
+`move_mouse --window` reports `ERR_NOT_SUPPORTED`, and the scope uses the
+window's whole monitor.
 
 ## Overlay rendering
 

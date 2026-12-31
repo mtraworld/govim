@@ -134,6 +134,9 @@ func (o *TreeOptions) SetRoles(roles map[string]struct{}) { o.Roles = roles }
 // state.
 func (o *TreeOptions) SetReadState(readState bool) { o.readState = readState }
 
+// SetDisplay does nothing. A window root always has a frame.
+func (o *TreeOptions) SetDisplay(_ image.Rectangle) {}
+
 // ignoreClickableCheckFor resolves hints.ignore_clickable_check for bundleID,
 // per app override first.
 func (o *TreeOptions) ignoreClickableCheckFor(bundleID string) bool {

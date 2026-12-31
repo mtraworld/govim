@@ -1352,3 +1352,141 @@ func TestHintService_TextFilterCaptured(t *testing.T) {
 		})
 	}
 }
+
+// The scan reads the focused window on another display.
+func TestHintService_ScanRegionElsewhere(t *testing.T) {
+	t.Parallel()
+
+	pointerScreen := image.Rect(0, 0, 1920, 1080)
+	other := image.Rect(1920, 0, 3840, 1080)
+	window := image.Rect(2000, 100, 2800, 600)
+
+	tests := []struct {
+		scope   string
+		focused bool
+		want    image.Rectangle
+	}{
+		{domain.CaptureScopeWindow, true, window},
+		{domain.CaptureScopeScreen, true, pointerScreen},
+		{domain.CaptureScopeWindow, false, pointerScreen},
+	}
+
+	for _, test := range tests {
+		t.Run(test.scope, func(t *testing.T) {
+			t.Parallel()
+
+			var region image.Rectangle
+
+			generator, _ := hint.NewAlphabetGenerator("asdf", hint.LabelDirectionNormal)
+			service := services.NewHintService(
+				&mocks.MockAccessibilityPort{},
+				&mocks.MockOverlayPort{},
+				&mocks.MockSystemPort{
+					ScreenBoundsFunc: func(context.Context) (image.Rectangle, error) {
+						return pointerScreen, nil
+					},
+					ScreensFunc: func(context.Context) ([]ports.Screen, error) {
+						return []ports.Screen{{Bounds: pointerScreen}, {Bounds: other}}, nil
+					},
+					FocusedWindowBoundsFunc: func(context.Context) (image.Rectangle, bool, error) {
+						return window, test.focused, nil
+					},
+				},
+				generator,
+				config.DefaultConfig().Hints,
+				zap.NewNop(),
+				&mocks.MockVisionPort{
+					DetectContoursFunc: func(_ context.Context, scanned image.Rectangle, _ config.HintsContourConfig) ([]*element.Element, error) {
+						region = scanned
+
+						return nil, nil
+					},
+				},
+			)
+
+			_, err := service.GenerateHints(
+				context.Background(), nil, nil, "", domain.StrategyContour, test.scope, "", false,
+			)
+			if err != nil {
+				t.Fatalf("GenerateHints() failed: %v", err)
+			}
+
+			if region != test.want {
+				t.Errorf("scanned %v, want %v", region, test.want)
+			}
+		})
+	}
+}
+
+// The menu bar and Dock are read on the display the hints open on.
+func TestHintService_SupplementaryDisplay(t *testing.T) {
+	t.Parallel()
+
+	pointerScreen := image.Rect(0, 0, 1920, 1080)
+	other := image.Rect(1920, 0, 3840, 1080)
+
+	tests := []struct {
+		name    string
+		scope   string
+		focused bool
+		menubar bool
+		want    image.Rectangle
+	}{
+		{
+			name:    "window scope",
+			scope:   domain.CaptureScopeWindow,
+			focused: true,
+			menubar: true,
+			want:    other,
+		},
+		{name: "screen scope", scope: domain.CaptureScopeScreen, focused: true, menubar: true},
+		{name: "nothing focused", scope: domain.CaptureScopeWindow, menubar: true},
+		{name: "nothing to read", scope: domain.CaptureScopeWindow, focused: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got image.Rectangle
+
+			cfg := config.DefaultConfig().Hints
+			cfg.IncludeMenubarHints = test.menubar
+
+			generator, _ := hint.NewAlphabetGenerator("asdf", hint.LabelDirectionNormal)
+			service := services.NewHintService(
+				&mocks.MockAccessibilityPort{
+					ClickableElementsFunc: func(_ context.Context, filter ports.ElementFilter) ([]*element.Element, error) {
+						got = filter.Display
+
+						return nil, nil
+					},
+				},
+				&mocks.MockOverlayPort{},
+				&mocks.MockSystemPort{
+					ScreenBoundsFunc: func(context.Context) (image.Rectangle, error) {
+						return pointerScreen, nil
+					},
+					ScreensFunc: func(context.Context) ([]ports.Screen, error) {
+						return []ports.Screen{{Bounds: pointerScreen}, {Bounds: other}}, nil
+					},
+					FocusedWindowBoundsFunc: func(context.Context) (image.Rectangle, bool, error) {
+						return image.Rect(2000, 100, 2800, 600), test.focused, nil
+					},
+				},
+				generator, cfg, zap.NewNop(), nil,
+			)
+
+			_, err := service.GenerateHints(
+				context.Background(), nil, nil, "", domain.StrategyAXTree, test.scope, "", false,
+			)
+			if err != nil {
+				t.Fatalf("GenerateHints() failed: %v", err)
+			}
+
+			if got != test.want {
+				t.Errorf("read on %v, want %v", got, test.want)
+			}
+		})
+	}
+}

@@ -109,16 +109,20 @@ Neru. Click out of the password field and try again.
 
 ### No hints on my other monitor
 
-Neru draws hints only on the display the cursor is on. When every element is
-on another display, Neru shows a notification and `neru hints` fails with
-`no hints found on this screen`. Move the cursor to the focused window first:
+Hints open on one display at a time, the one with the focused window. With
+`capture_scope = "screen"` they stay on the display the cursor is on instead.
+If every element is on another display, Neru then shows a notification and
+`neru hints` fails with `no hints found on this screen`. To fix that, set
+`capture_scope` back to `"window"`.
 
-```toml
-[hotkeys]
-"Primary+Shift+Space" = ["action move_mouse --window", "hints"]
-```
+### A mode opened on the wrong monitor
 
-Or use a window manager that makes the cursor follow focus.
+Neru could not tell which window has focus, so it used the display under the
+cursor and showed a notification once. On Wayfire, add the
+[`foreign-toplevel` plugin](linux-desktops.md#wlroots-compositors). Otherwise
+move the cursor to the other display first, or run
+[`move_monitor`](../reference/cli.md#neru-action-move_monitor) while the mode
+is open.
 
 ### No hints in a browser or Electron app
 

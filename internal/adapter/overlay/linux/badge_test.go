@@ -124,6 +124,7 @@ func TestSharedOverlay_IndicatorBadgeLook(t *testing.T) {
 					borderWidth:  testCase.borderWidth,
 					borderRadius: testCase.radius,
 				},
+				image.Rectangle{},
 			)
 
 			look, drawn := surface.badges[modeIndicatorBadgeSlot]
@@ -167,11 +168,11 @@ func TestSharedOverlay_IndicatorBadgePlacement(t *testing.T) {
 			wantCenter: image.Pt(120, 110),
 		},
 		{
-			name:       "placed from another screen",
-			scale:      1,
-			screen:     image.Rect(0, 0, 200, 200),
-			cursor:     image.Pt(300, 100),
-			wantCenter: image.Pt(310, 105),
+			name:      "kept inside a second screen",
+			scale:     1,
+			screen:    image.Rect(200, 0, 400, 200),
+			cursor:    image.Pt(395, 100),
+			wantRight: 397,
 		},
 		{
 			name:      "offset past the edge, kept border plus 2 points inside",
@@ -195,11 +196,10 @@ func TestSharedOverlay_IndicatorBadgePlacement(t *testing.T) {
 
 			surface := &recordingSurface{scale: testCase.scale}
 			overlay := &sharedOverlay{srf: surface}
-			overlay.setActiveScreen(testCase.screen)
 
 			overlay.DrawBadge(
 				modeIndicatorBadgeSlot, testCase.cursor.X, testCase.cursor.Y,
-				"Hints", overlayColors{}, style,
+				"Hints", overlayColors{}, style, testCase.screen,
 			)
 
 			look := surface.badges[modeIndicatorBadgeSlot]

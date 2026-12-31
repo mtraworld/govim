@@ -281,6 +281,7 @@ func (c *Client) ClickableNodes(
 	roles []string,
 	maxDepth int,
 	readState bool,
+	_ image.Rectangle,
 ) ([]*element.Element, error) {
 	win, ok := root.(*atspiWindow)
 	if !ok || !win.valid {

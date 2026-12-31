@@ -111,6 +111,9 @@ type SnapScan struct {
 	// Region, if set, is added to the capture_scope area a capture strategy
 	// scans.
 	Region image.Rectangle
+	// Display, if set, is the one the open mode is on. A capture strategy
+	// scans it when the capture_scope area is on another.
+	Display image.Rectangle
 	// OverlayDrawn says a mode is on screen. A capture strategy is refused if
 	// its capture would include Neru's overlay.
 	OverlayDrawn bool
@@ -131,6 +134,7 @@ func (s *HintService) SnapCandidates(
 		strategy:           scan.Strategy,
 		strict:             true,
 		region:             scan.Region,
+		display:            scan.Display,
 		refuseOwnWindows:   scan.OverlayDrawn,
 	})
 
@@ -239,6 +243,13 @@ func (s *HintService) UpdateGenerator(_ context.Context, generator hint.Generato
 	s.logger.Debug("Hint generator updated", zap.String("direction", direction))
 }
 
+// MissionControlActive reports whether a scan sees Mission Control.
+func (s *HintService) MissionControlActive() bool {
+	reporter, ok := s.accessibility.(ports.MissionControlReporter)
+
+	return ok && reporter.MissionControlActive()
+}
+
 // generate backs GenerateHints and ProbeHints. strict returns a failed capture
 // as an error.
 func (s *HintService) generate(
@@ -270,6 +281,37 @@ func (s *HintService) generate(
 	return s.LabelElements(ctx, elements, bundleID, labelDirectionOverride)
 }
 
+// readsSupplementary reports whether filter asks for anything outside the
+// focused window.
+func readsSupplementary(filter ports.ElementFilter) bool {
+	return filter.IncludeMenubar || filter.IncludeDock ||
+		filter.IncludeNotificationCenter || filter.IncludeStageManager ||
+		filter.IncludePIP || filter.IncludeScreenCapture
+}
+
+// windowDisplay returns the display hints will open on, the focused window's.
+// Empty means the pointer's display. That is the case with the screen scope,
+// during Mission Control, on a single display, and when no window is found.
+func (s *HintService) windowDisplay(ctx context.Context, captureScope string) image.Rectangle {
+	if captureScope == domain.CaptureScopeScreen || s.MissionControlActive() {
+		return image.Rectangle{}
+	}
+
+	screens, err := s.system.Screens(ctx)
+	if err != nil || len(screens) <= 1 {
+		return image.Rectangle{}
+	}
+
+	pointerScreen, err := s.system.ScreenBounds(ctx)
+	if err != nil {
+		return image.Rectangle{}
+	}
+
+	area, _ := FocusedWindow(ctx, s.system, pointerScreen)
+
+	return area.Screen
+}
+
 // collectRequest selects what a scan collects. Empty overrides fall back to
 // the focused app's config.
 type collectRequest struct {
@@ -284,8 +326,9 @@ type collectRequest struct {
 	strict bool
 	// readState reads each element's identifier and focus.
 	readState bool
-	// region, if set, is added to the captureScope area.
-	region image.Rectangle
+	// region and display are SnapScan's.
+	region  image.Rectangle
+	display image.Rectangle
 	// refuseOwnWindows refuses a capture that would include Neru's windows.
 	refuseOwnWindows bool
 }
@@ -353,19 +396,25 @@ func (s *HintService) collect(
 		captureErr error
 	)
 
+	filter.Display = req.display
+	if filter.Display.Empty() && readsSupplementary(filter) {
+		filter.Display = s.windowDisplay(ctx, captureScope)
+	}
+
+	area := detectionArea{scope: captureScope, region: req.region, display: req.display}
+
 	switch strategy {
 	case domain.StrategyVision:
 		elements, captureErr = s.generateHintsVision(
 			ctx,
 			filter,
-			captureScope,
-			req.region,
+			area,
 			cfg.Vision,
 			req.splitWord,
 		)
 	case domain.StrategyContour:
 		elements, captureErr = s.generateHintsFromPixels(
-			ctx, filter, captureScope, req.region, strategy,
+			ctx, filter, area, strategy,
 			time.Duration(cfg.Contour.RequestTimeoutMS)*time.Millisecond,
 			func(ctx context.Context, region image.Rectangle) ([]*element.Element, error) {
 				return s.vision.DetectContours(ctx, region, cfg.Contour)
@@ -373,7 +422,7 @@ func (s *HintService) collect(
 		)
 	case domain.StrategySegment:
 		elements, captureErr = s.generateHintsFromPixels(
-			ctx, filter, captureScope, req.region, strategy, segmentTimeout,
+			ctx, filter, area, strategy, segmentTimeout,
 			func(ctx context.Context, region image.Rectangle) ([]*element.Element, error) {
 				return s.vision.DetectSegments(ctx, region, cfg.Segment)
 			},
@@ -429,8 +478,7 @@ func (s *HintService) generateHintsAX(
 func (s *HintService) generateHintsVision(
 	ctx context.Context,
 	filter ports.ElementFilter,
-	captureScope string,
-	region image.Rectangle,
+	area detectionArea,
 	visionConfig config.HintsVisionConfig,
 	splitWord bool,
 ) ([]*element.Element, error) {
@@ -442,7 +490,7 @@ func (s *HintService) generateHintsVision(
 		return allElements, nil
 	}
 
-	windowBounds, ok := s.resolveDetectionBounds(ctx, captureScope, region)
+	windowBounds, ok := s.resolveDetectionBounds(ctx, area)
 	if !ok {
 		return allElements, nil
 	}
@@ -547,8 +595,7 @@ const segmentTimeout = 2 * time.Second
 func (s *HintService) generateHintsFromPixels(
 	ctx context.Context,
 	filter ports.ElementFilter,
-	captureScope string,
-	region image.Rectangle,
+	area detectionArea,
 	strategy string,
 	timeout time.Duration,
 	detect func(context.Context, image.Rectangle) ([]*element.Element, error),
@@ -571,7 +618,7 @@ func (s *HintService) generateHintsFromPixels(
 		return allElements, nil
 	}
 
-	windowBounds, ok := s.resolveDetectionBounds(ctx, captureScope, region)
+	windowBounds, ok := s.resolveDetectionBounds(ctx, area)
 	if !ok {
 		return allElements, nil
 	}
@@ -605,55 +652,66 @@ func (s *HintService) degradeCapture(ctx context.Context, strategy string, err e
 	}
 }
 
-// resolveDetectionBounds returns the region a capture strategy scans, from
-// scopeBounds plus region if set. It's never cropped to region, since the pixel
-// detectors miss a control cut through its outline.
-func (s *HintService) resolveDetectionBounds(
-	ctx context.Context,
-	captureScope string,
-	region image.Rectangle,
-) (image.Rectangle, bool) {
-	bounds, ok := s.scopeBounds(ctx, captureScope)
-	if region.Empty() {
-		return bounds, ok
-	}
-
-	if !ok {
-		return region, true
-	}
-
-	return bounds.Union(region), true
+// detectionArea is what a capture strategy is asked to scan: the capture_scope
+// area, plus region if set. display is the one the open mode is on, or empty.
+type detectionArea struct {
+	scope   string
+	region  image.Rectangle
+	display image.Rectangle
 }
 
-// scopeBounds returns the focused window, or the whole screen when
-// capture_scope says so, nothing is focused, or the window is off screen. A
-// failed window read also falls back to the screen, logged at warn.
+// resolveDetectionBounds returns the region a capture strategy scans for area.
+// It's never cropped to region, since the pixel detectors miss a control cut
+// through its outline.
+func (s *HintService) resolveDetectionBounds(
+	ctx context.Context,
+	area detectionArea,
+) (image.Rectangle, bool) {
+	bounds, resolved := s.scopeBounds(ctx, area.scope)
+	if !area.display.Empty() && !bounds.Overlaps(area.display) {
+		bounds, resolved = area.display, true
+	}
+
+	if area.region.Empty() {
+		return bounds, resolved
+	}
+
+	if !resolved {
+		return area.region, true
+	}
+
+	return bounds.Union(area.region), true
+}
+
+// scopeBounds returns the area captureScope names, or the active screen when no
+// focused window is found. A failed window read is logged at warn.
 func (s *HintService) scopeBounds(
 	ctx context.Context,
 	captureScope string,
 ) (image.Rectangle, bool) {
+	screenBounds, screenErr := s.system.ScreenBounds(ctx)
+
 	if captureScope != domain.CaptureScopeScreen {
-		windowBounds, found, boundsErr := s.system.FocusedWindowBounds(ctx)
+		area, areaErr := FocusedWindow(ctx, s.system, screenBounds)
 
 		switch {
-		case boundsErr != nil:
+		case areaErr != nil:
 			s.logger.Warn(
 				"Could not read the focused window, scanning the whole screen instead",
-				zap.Error(boundsErr),
+				zap.Error(areaErr),
 			)
-		case !found:
+		case area.Screen.Empty():
 			s.logger.Debug("No focused window, scanning the whole screen")
+		case area.Window.Empty():
+			return area.Screen, true
 		default:
-			onScreen, visible := s.clipToScreens(ctx, windowBounds)
+			region, visible := s.clipToScreens(ctx, area.Window)
 			if visible {
-				return onScreen, true
+				return region, true
 			}
-
-			s.logger.Debug("Focused window is on no screen, scanning the whole screen")
 		}
 	}
 
-	screenBounds, screenErr := s.system.ScreenBounds(ctx)
 	if screenErr != nil {
 		s.logger.Warn("Failed to get screen bounds for detection", zap.Error(screenErr))
 

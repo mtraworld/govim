@@ -191,8 +191,10 @@ hold. See [`[held_repeat]`](../reference/configuration.md#held_repeat).
 
 ## Several monitors
 
-Hints and grids draw on the monitor under the cursor. To jump to another
-monitor, enable monitor select and bind it:
+Hints and vim mode open on the monitor with the focused window, wherever the
+cursor is. Grids open on the monitor under the cursor, or over the focused
+window with `--capture-scope window`. To jump to another monitor, enable monitor
+select and bind it:
 
 ```toml
 [monitor_select]

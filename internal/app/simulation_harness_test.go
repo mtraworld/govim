@@ -860,6 +860,9 @@ type simAXPort struct {
 	// handed the port.
 	mcDetection bool
 
+	// missionControl is whether Mission Control is open.
+	missionControl bool
+
 	// prime replaces the platform's tree warmup when a journey sets it. Left
 	// nil, every application reports ready at once.
 	prime func(ctx context.Context, bundleID string) (bool, error)
@@ -901,6 +904,14 @@ func (a *simAXPort) ClickableElements(
 }
 
 func (a *simAXPort) UpdateClickableRoles(_ []string) {}
+
+// MissionControlActive implements ports.MissionControlReporter.
+func (a *simAXPort) MissionControlActive() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.missionControl
+}
 
 func (a *simAXPort) UpdateMissionControlDetection(enabled bool) {
 	a.mu.Lock()
@@ -1512,6 +1523,28 @@ type simDesktop struct {
 	// is set. Otherwise it reports the active screen.
 	window    image.Rectangle
 	hasWindow bool
+	// unreported makes the system port report no focused window, with
+	// windowErr as the reason if set.
+	unreported bool
+	windowErr  error
+}
+
+// hideWindow makes the system port report no focused window. A nil err means
+// nothing has focus.
+func (d *simDesktop) hideWindow(err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.unreported = true
+	d.windowErr = err
+}
+
+// windowHidden reports whether hideWindow was called, and its error.
+func (d *simDesktop) windowHidden() (bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return d.unreported, d.windowErr
 }
 
 // focusWindow gives the fixture desktop a focused window at bounds. The system
@@ -1714,6 +1747,10 @@ func buildSimHarness(
 			return screens, nil
 		},
 		FocusedWindowBoundsFunc: func(_ context.Context) (image.Rectangle, bool, error) {
+			if hidden, err := desktop.windowHidden(); hidden {
+				return image.Rectangle{}, false, err
+			}
+
 			if window, ok := desktop.focusedWindow(); ok {
 				return window, true, nil
 			}
@@ -2004,4 +2041,11 @@ func (v *simVisionPort) onScreenAtCaptures() [][]string {
 	defer v.mu.Unlock()
 
 	return slices.Clone(v.onScreens)
+}
+
+func (a *simAXPort) setMissionControl(open bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.missionControl = open
 }

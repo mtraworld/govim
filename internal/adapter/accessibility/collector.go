@@ -2,6 +2,7 @@ package accessibility
 
 import (
 	"context"
+	"image"
 	"strings"
 	"sync"
 
@@ -233,7 +234,7 @@ func (a *Adapter) scanWindow(
 	defer window.Release()
 
 	elements, elementsErr := a.client.ClickableNodes(ctx, window, stringRoles(filter.Roles), 0,
-		filter.ReadElementState)
+		filter.ReadElementState, image.Rectangle{})
 	if elementsErr != nil {
 		a.logger.Warn("Failed to collect clickable elements from window", zap.Error(elementsErr))
 		scan.recordFailure(elementsErr)
@@ -287,7 +288,7 @@ func (a *Adapter) supplementarySources(
 			name:                 "dock",
 			enabled:              filter.IncludeDock,
 			duringMissionControl: true,
-			collect:              func() []*element.Element { return a.addDockElements(ctx, nil) },
+			collect:              func() []*element.Element { return a.addDockElements(ctx, nil, filter.Display) },
 		},
 		{
 			name:                 "mission_control",
@@ -298,22 +299,22 @@ func (a *Adapter) supplementarySources(
 		{
 			name:    "notification_center",
 			enabled: filter.IncludeNotificationCenter,
-			collect: func() []*element.Element { return a.addNotificationCenterElements(ctx, nil) },
+			collect: func() []*element.Element { return a.addNotificationCenterElements(ctx, nil, filter.Display) },
 		},
 		{
 			name:    "stage_manager",
 			enabled: filter.IncludeStageManager,
-			collect: func() []*element.Element { return a.addStageManagerElements(ctx, nil) },
+			collect: func() []*element.Element { return a.addStageManagerElements(ctx, nil, filter.Display) },
 		},
 		{
 			name:    "pip",
 			enabled: filter.IncludePIP,
-			collect: func() []*element.Element { return a.addPIPElements(ctx, nil) },
+			collect: func() []*element.Element { return a.addPIPElements(ctx, nil, filter.Display) },
 		},
 		{
 			name:    "screen_capture",
 			enabled: filter.IncludeScreenCapture,
-			collect: func() []*element.Element { return a.addScreenCaptureElements(ctx, nil) },
+			collect: func() []*element.Element { return a.addScreenCaptureElements(ctx, nil, filter.Display) },
 		},
 	}
 }

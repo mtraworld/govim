@@ -12,12 +12,14 @@ import (
 )
 
 // MenuBarClickableElements returns the clickable elements in the focused app's
-// menu bar. A maxDepth above 0 overrides the configured depth.
+// menu bar on display, or the pointer's when display is empty. A maxDepth above
+// 0 overrides the configured depth.
 func MenuBarClickableElements(
 	ctx context.Context,
 	logger *zap.Logger,
 	settingsSource ax.SettingsSource,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*TreeNode, error) {
 	app := FocusedApplication()
 	if app == nil {
@@ -37,6 +39,7 @@ func MenuBarClickableElements(
 
 	opts := DefaultTreeOptions(logger)
 	opts.SetSettingsSource(settingsSource)
+	opts.SetDisplay(display)
 
 	if cfg := currentSettings(settingsSource); cfg != nil {
 		depth := cfg.HintsMaxDepth()
@@ -85,7 +88,8 @@ func MenuBarClickableElements(
 }
 
 // ClickableElementsFromBundleID returns the clickable elements of the app with
-// bundleID. A maxDepth above 0 overrides the configured depth.
+// bundleID on display, or the pointer's when display is empty. A maxDepth above 0
+// overrides the configured depth.
 func ClickableElementsFromBundleID(
 	ctx context.Context,
 	bundleID string,
@@ -93,6 +97,7 @@ func ClickableElementsFromBundleID(
 	logger *zap.Logger,
 	settingsSource ax.SettingsSource,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*TreeNode, error) {
 	app := ApplicationByBundleID(bundleID)
 	if app == nil {
@@ -104,6 +109,7 @@ func ClickableElementsFromBundleID(
 
 	opts := DefaultTreeOptions(logger)
 	opts.SetSettingsSource(settingsSource)
+	opts.SetDisplay(display)
 
 	if slices.Contains(roles, string(element.RoleMenuBarItem)) {
 		opts.SetFilterFunc(isAdditionalMenuBarElement)
