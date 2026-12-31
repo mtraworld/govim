@@ -156,6 +156,10 @@ Some remappers take every keyboard they find, Neru's too. Exclude those:
 
 KMonad and input-remapper only take the keyboards you name.
 
+KMonad tries to take the keyboard only once, and that usually fails when Neru
+started first. KMonad's systemd service tries again. If you start KMonad by hand
+and it quits, start it again within five seconds.
+
 What to expect:
 
 - If a remapper grabs a Neru device anyway, Neru releases every keyboard and

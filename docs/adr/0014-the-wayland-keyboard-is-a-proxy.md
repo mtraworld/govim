@@ -201,7 +201,8 @@ without key events, so it needs none.
   the node just before it. The keys ahead of the marker reached only Neru, and
   the reader re-emits those and nothing after. Each keyboard is let go on its
   own goroutine, since a remapper grabs all of them at once. A key typed inside
-  those ten milliseconds can miss a held modifier.
+  those ten milliseconds can miss a held modifier. KMonad opens and grabs
+  inside them, so its first try is mostly refused, and its service tries again.
 
   Five seconds later Neru takes back every keyboard still free, once no key is
   down on it. Kanata grabs two seconds after it creates its output, and KMonad's
