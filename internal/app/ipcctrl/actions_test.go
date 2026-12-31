@@ -507,34 +507,61 @@ func TestHandleAction_BailNoSelection(t *testing.T) {
 	}
 }
 
-// A switch ends the wait, though the new mode opens at once.
-func TestHandleAction_WaitModeSwitch(t *testing.T) {
-	appState := state.NewAppState()
-	appState.SetMode(domain.ModeHints)
+func TestHandleAction_WaitForModeExit(t *testing.T) {
+	tests := []struct {
+		name string
+		exit func(appState *state.AppState)
+	}{
+		{"closed", func(appState *state.AppState) {
+			appState.SetMode(domain.ModeIdle)
+		}},
+		{"switched through idle", func(appState *state.AppState) {
+			appState.SetMode(domain.ModeIdle)
+			appState.SetMode(domain.ModeGrid)
+		}},
+		{"switched directly", func(appState *state.AppState) {
+			appState.SetMode(domain.ModeScroll)
+		}},
+		{"switched to another declared mode", func(appState *state.AppState) {
+			appState.SetCustomModeName("other")
+			appState.SetMode(domain.ModeCustom)
+		}},
+	}
 
-	controller := &Controller{AppState: appState, Logger: zap.NewNop()}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			appState := state.NewAppState()
+			appState.SetCustomModeName("window")
+			appState.SetMode(domain.ModeCustom)
 
-	respCh := make(chan ipc.Response, 1)
+			controller := &Controller{AppState: appState, Logger: zap.NewNop()}
 
-	go func() {
-		respCh <- controller.handleAction(context.Background(), ipc.Command{
-			Action: ActionCommand,
-			Args:   []string{waitForModeExit},
+			respCh := make(chan ipc.Response, 1)
+
+			go func() {
+				respCh <- controller.handleAction(context.Background(), ipc.Command{
+					Action: ActionCommand,
+					Args:   []string{waitForModeExit},
+				})
+			}()
+
+			select {
+			case resp := <-respCh:
+				t.Fatalf("returned while the mode was open: %+v", resp)
+			case <-time.After(50 * time.Millisecond):
+			}
+
+			testCase.exit(appState)
+
+			select {
+			case resp := <-respCh:
+				if !resp.Success {
+					t.Fatalf("expected success, got: %s", resp.Message)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("the wait missed the exit")
+			}
 		})
-	}()
-
-	time.Sleep(50 * time.Millisecond)
-
-	appState.SetMode(domain.ModeIdle)
-	appState.SetMode(domain.ModeScroll)
-
-	select {
-	case resp := <-respCh:
-		if !resp.Success {
-			t.Fatalf("expected success after a switch, got: %s", resp.Message)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("wait_for_mode_exit missed a switch to another mode")
 	}
 }
 

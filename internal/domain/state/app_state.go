@@ -235,11 +235,13 @@ func (s *AppState) SetMode(mode domain.Mode) {
 		s.customModeName = ""
 	}
 
-	wasIdle, isIdle := s.currentMode == domain.ModeIdle, mode == domain.ModeIdle
-	if wasIdle && !isIdle {
-		s.modeExited = make(chan struct{})
-	} else if !wasIdle && isIdle {
+	// A switch to scroll or a declared mode doesn't pass through idle.
+	if s.currentMode != domain.ModeIdle {
 		close(s.modeExited)
+	}
+
+	if mode != domain.ModeIdle {
+		s.modeExited = make(chan struct{})
 	}
 
 	s.currentMode = mode
