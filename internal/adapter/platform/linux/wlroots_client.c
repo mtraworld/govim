@@ -638,18 +638,33 @@ static void neru_wlr_toplevel_app_id(void *data, struct zwlr_foreign_toplevel_ha
 	neru_wlr_toplevel_unlock(c);
 }
 
+static void neru_wlr_toplevel_forget_output(NeruToplevel *t, struct wl_output *output) {
+	int kept = 0;
+	for (int i = 0; i < t->nr_outputs; i++) {
+		if (t->outputs[i] != output)
+			t->outputs[kept++] = t->outputs[i];
+	}
+	t->nr_outputs = kept;
+}
+
 static void neru_wlr_toplevel_output_enter(
     void *data, struct zwlr_foreign_toplevel_handle_v1 *handle, struct wl_output *output) {
-	(void)data;
-	(void)handle;
-	(void)output;
+	NeruWlrootsClient *c = (NeruWlrootsClient *)data;
+	neru_wlr_toplevel_lock(c);
+	NeruToplevel *t = neru_wlr_find_toplevel(c, handle);
+	if (t && t->nr_outputs < NERU_MAX_OUTPUTS)
+		t->outputs[t->nr_outputs++] = output;
+	neru_wlr_toplevel_unlock(c);
 }
 
 static void neru_wlr_toplevel_output_leave(
     void *data, struct zwlr_foreign_toplevel_handle_v1 *handle, struct wl_output *output) {
-	(void)data;
-	(void)handle;
-	(void)output;
+	NeruWlrootsClient *c = (NeruWlrootsClient *)data;
+	neru_wlr_toplevel_lock(c);
+	NeruToplevel *t = neru_wlr_find_toplevel(c, handle);
+	if (t)
+		neru_wlr_toplevel_forget_output(t, output);
+	neru_wlr_toplevel_unlock(c);
 }
 
 static void neru_wlr_toplevel_state(
@@ -1243,6 +1258,11 @@ static void neru_wlr_registry_global_remove(void *data, struct wl_registry *regi
 			zxdg_output_v1_destroy(scr->xdg_output);
 		}
 		if (scr->wl_output) {
+			// No leave event can arrive for a released output.
+			neru_wlr_toplevel_lock(c);
+			NeruToplevel *t;
+			wl_list_for_each(t, &c->toplevels, link) { neru_wlr_toplevel_forget_output(t, scr->wl_output); }
+			neru_wlr_toplevel_unlock(c);
 			// Release so the compositor frees its output resource too. The
 			// connection outlives the output.
 			if (wl_output_get_version(scr->wl_output) >= WL_OUTPUT_RELEASE_SINCE_VERSION)
@@ -2149,6 +2169,25 @@ int neru_wlr_focused_toplevel_geometry(NeruWlrootsClient *c, int32_t *x, int32_t
 		ok = 1;
 	}
 	neru_wlr_toplevel_unlock(c);
+	return ok;
+}
+
+int neru_wlr_focused_toplevel_output(NeruWlrootsClient *c, int32_t *x, int32_t *y, int32_t *w, int32_t *h) {
+	int ok = 0;
+	// The dispatch thread takes toplevel_mutex while it holds display_mutex.
+	pthread_mutex_lock(&c->display_mutex);
+	neru_wlr_toplevel_lock(c);
+	NeruToplevel *t = c->focused_toplevel;
+	NeruWaylandScreen *scr = t && t->nr_outputs > 0 ? neru_wlr_screen_of(c, t->outputs[t->nr_outputs - 1]) : NULL;
+	if (scr) {
+		*x = scr->x;
+		*y = scr->y;
+		*w = scr->w;
+		*h = scr->h;
+		ok = 1;
+	}
+	neru_wlr_toplevel_unlock(c);
+	pthread_mutex_unlock(&c->display_mutex);
 	return ok;
 }
 

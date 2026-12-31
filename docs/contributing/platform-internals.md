@@ -439,7 +439,7 @@ report the same numbers in both, measured on niri.
 | Umbriel    | `umbriel focused-window --json`                              | Exits 1 when nothing has focus, so Neru then asks `umbriel windows --json` to tell that from a failure. |
 | GNOME      | GNOME Shell extension reporting the focused window's frame over D-Bus | The daemon installs and enables the extension. The shell loads it at the next login. |
 | COSMIC     | `zcosmic_toplevel_info_v1` geometry                          | none                                                                                                                      |
-| Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so hints stay window-relative. |
+| Anything else (X11, River, Wayfire) | none                                                | X11 needs none, because AT-SPI already reports screen positions there. The rest report no origin, so Neru uses the corner of the monitor that `zwlr_foreign_toplevel_manager_v1` names. |
 
 Two copies of an app can have windows with the same title. niri, Sway, scroll,
 Hyprland and X11 (`_NET_WM_PID`) also give the focused window's PID. Neru compares it
