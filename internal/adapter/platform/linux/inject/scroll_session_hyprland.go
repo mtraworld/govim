@@ -26,7 +26,7 @@ func newHyprlandScrollSession(modifiers action.Modifiers) (scrollanim.Session, e
 		return nil, err
 	}
 
-	restore := liftPhysicalModifiers()
+	restore := liftPhysicalModifiers(waitForScrollDelivery)
 
 	pressed, err := pressWaylandModifiers(modifiers)
 	if err != nil {
