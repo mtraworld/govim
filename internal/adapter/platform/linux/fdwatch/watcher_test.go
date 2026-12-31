@@ -3,10 +3,9 @@
 package fdwatch_test
 
 import (
+	"os"
 	"testing"
 	"time"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 )
@@ -16,23 +15,23 @@ const (
 	quiet   = 50 * time.Millisecond
 )
 
-func newPipe(t *testing.T) (int, int) {
+func newPipe(t *testing.T) (*os.File, *os.File) {
 	t.Helper()
 
-	var pipe [2]int
-
-	err := unix.Pipe2(pipe[:], unix.O_CLOEXEC)
+	reader, writer, err := os.Pipe()
 	if err != nil {
-		t.Fatalf("Pipe2() error = %v", err)
+		t.Fatalf("Pipe() error = %v", err)
 	}
 
-	return pipe[0], pipe[1]
+	t.Cleanup(func() { _, _ = reader.Close(), writer.Close() })
+
+	return reader, writer
 }
 
 func TestWatcher_Ready(t *testing.T) {
 	reader, writer := newPipe(t)
 
-	watcher, err := fdwatch.New(reader)
+	watcher, err := fdwatch.New(int(reader.Fd()))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -47,7 +46,7 @@ func TestWatcher_Ready(t *testing.T) {
 	buf := make([]byte, 1)
 
 	for range 3 {
-		_, err = unix.Write(writer, buf)
+		_, err = writer.Write(buf)
 		if err != nil {
 			t.Fatalf("Write() error = %v", err)
 		}
@@ -58,7 +57,7 @@ func TestWatcher_Ready(t *testing.T) {
 			t.Fatal("Ready() never received after a write")
 		}
 
-		_, err = unix.Read(reader, buf)
+		_, err = reader.Read(buf)
 		if err != nil {
 			t.Fatalf("Read() error = %v", err)
 		}
@@ -70,7 +69,7 @@ func TestWatcher_Ready(t *testing.T) {
 		}
 	}
 
-	_ = unix.Close(writer)
+	_ = writer.Close()
 
 	select {
 	case <-watcher.Ready():
@@ -92,13 +91,13 @@ func TestWatcher_Close(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			reader, writer := newPipe(t)
 
-			watcher, err := fdwatch.New(reader)
+			watcher, err := fdwatch.New(int(reader.Fd()))
 			if err != nil {
 				t.Fatalf("New() error = %v", err)
 			}
 
 			if testCase.input {
-				_, err = unix.Write(writer, []byte{1})
+				_, err = writer.Write([]byte{1})
 				if err != nil {
 					t.Fatalf("Write() error = %v", err)
 				}
