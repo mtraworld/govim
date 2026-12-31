@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/eventfd.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
@@ -25,6 +26,10 @@
 
 static int neru_free_buffer_except(NeruWaylandOverlay *overlay, int except);
 static void neru_badge_release(NeruWaylandBadge *badge);
+
+// Wakes the keyboard poller. A handler that leaves it work calls this, since a
+// draw can dispatch the event and the poller never sees it on the socket.
+static void neru_wake_poller(NeruWaylandOverlay *overlay) { eventfd_write(overlay->event_fd, 1); }
 
 // Keyboard event ring. Every access is under Go's renderMu.
 // neru_keyboard_key fires inside wl_display_dispatch and wl_display_roundtrip,
@@ -40,6 +45,7 @@ static void neru_key_ring_push(NeruWaylandOverlay *overlay, const char *key, con
 	snprintf(overlay->key_ring.texts[overlay->key_ring.head], sizeof(overlay->key_ring.texts[0]), "%s", text);
 	overlay->key_ring.head = (overlay->key_ring.head + 1) % NERU_KEY_RING_CAP;
 	overlay->key_ring.count++;
+	neru_wake_poller(overlay);
 }
 
 static const char *neru_modifier_name_from_keysym(xkb_keysym_t keysym) {
@@ -67,6 +73,7 @@ static void neru_layer_surface_configure(
     void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
 	NeruWaylandOverlay *overlay = (NeruWaylandOverlay *)data;
 	zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
+	neru_wake_poller(overlay);
 
 	for (int i = 0; i < overlay->nr_screens; i++) {
 		if (overlay->screens[i].layer_surface == layer_surface) {
@@ -223,6 +230,7 @@ static const struct wl_seat_listener seat_listener;
 static void neru_overlay_registry_global(
     void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
 	NeruWaylandOverlay *overlay = (NeruWaylandOverlay *)data;
+	neru_wake_poller(overlay);
 
 	if (strcmp(interface, "wl_compositor") == 0) {
 		overlay->compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
@@ -280,6 +288,8 @@ static void neru_overlay_registry_global_remove(void *data, struct wl_registry *
 	NeruWaylandOverlay *overlay = (NeruWaylandOverlay *)data;
 	if (!overlay)
 		return;
+
+	neru_wake_poller(overlay);
 
 	// Tear down the unplugged output, or its held buffers stall buffer
 	// selection and freeze the other monitors.
@@ -339,6 +349,7 @@ static void neru_keyboard_leave(void *data, struct wl_keyboard *keyboard, uint32
 	NeruWaylandOverlay *overlay = (NeruWaylandOverlay *)data;
 	overlay->keyboard_focus = NULL;
 	overlay->focus_lost = 1;
+	neru_wake_poller(overlay);
 }
 
 static void neru_keyboard_key(
@@ -434,6 +445,7 @@ static void neru_seat_capabilities(void *data, struct wl_seat *seat, uint32_t ca
 			overlay->wl_keyboard = wl_seat_get_keyboard(seat);
 			if (overlay->wl_keyboard) {
 				wl_keyboard_add_listener(overlay->wl_keyboard, &keyboard_listener, overlay);
+				neru_wake_poller(overlay);
 			}
 		}
 	}
@@ -475,8 +487,15 @@ NeruWaylandOverlay *neru_wayland_overlay_new(void) {
 	for (int b = 0; b < NERU_BADGE_SLOTS; b++)
 		neru_badge_release(&overlay->badges[b]);
 
+	overlay->event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+	if (overlay->event_fd < 0) {
+		free(overlay);
+		return NULL;
+	}
+
 	overlay->display = wl_display_connect(NULL);
 	if (!overlay->display) {
+		close(overlay->event_fd);
 		free(overlay);
 		return NULL;
 	}
@@ -487,6 +506,7 @@ NeruWaylandOverlay *neru_wayland_overlay_new(void) {
 
 	if (!overlay->compositor || !overlay->layer_shell || !overlay->shm || !overlay->xdg_output_mgr) {
 		wl_display_disconnect(overlay->display);
+		close(overlay->event_fd);
 		free(overlay);
 		return NULL;
 	}
@@ -564,6 +584,7 @@ void neru_wayland_overlay_destroy(NeruWaylandOverlay *overlay) {
 		wl_registry_destroy(overlay->registry);
 	if (overlay->display)
 		wl_display_disconnect(overlay->display);
+	close(overlay->event_fd);
 	free(overlay);
 }
 
@@ -1555,8 +1576,17 @@ int neru_wayland_overlay_poll(NeruWaylandOverlay *overlay) {
 
 	wl_display_dispatch_pending(display);
 	neru_reclaim_keyboard(overlay);
+
+	// Send what the handlers asked for, then clear their wake-ups.
+	wl_display_flush(display);
+	eventfd_t wakes;
+	eventfd_read(overlay->event_fd, &wakes);
 	return ret;
 }
+
+int neru_wayland_overlay_display_fd(NeruWaylandOverlay *overlay) { return wl_display_get_fd(overlay->display); }
+
+int neru_wayland_overlay_event_fd(NeruWaylandOverlay *overlay) { return overlay->event_fd; }
 
 // Next pending key from the ring, without blocking. NULL when empty.
 const char *neru_wayland_overlay_get_key(NeruWaylandOverlay *overlay) {
