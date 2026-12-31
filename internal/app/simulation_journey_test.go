@@ -4514,9 +4514,8 @@ func TestSimulation_VimNoCapturePrompt(t *testing.T) {
 	}
 }
 
-// TestSimulation_OnePermissionDialog presses hotkeys that need the missing
-// screen capture permission while its dialog is open. The last press gets the
-// answer.
+// TestSimulation_OnePermissionDialog requests screen capture from Vim, Snap
+// and Hints while the dialog is open. The last request gets the answer.
 func TestSimulation_OnePermissionDialog(t *testing.T) {
 	const hintsHotkey = "Cmd+Shift+Y"
 
@@ -4539,6 +4538,12 @@ func TestSimulation_OnePermissionDialog(t *testing.T) {
 
 	for range 3 {
 		sim.pressHotkey(vimHotkey)
+
+		resp := sim.snap("--strategy=segment")
+		if resp.Success || resp.Code != ipc.CodeActionFailed {
+			t.Fatalf("snap without permission = %v (%s), want refusal", resp.Success, resp.Code)
+		}
+
 		sim.pressHotkey(hintsHotkey)
 	}
 

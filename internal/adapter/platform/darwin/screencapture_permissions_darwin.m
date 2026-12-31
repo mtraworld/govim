@@ -6,6 +6,7 @@
 //
 
 #import "alert_run.h"
+#import "nativelog.h"
 #import "permission_reset.h"
 #import "screencapture.h"
 
@@ -45,26 +46,46 @@ static atomic_bool gScreenCaptureGranted = false;
 
 void NeruScreenCaptureWasGranted(void) { NeruPermissionGranted(&gScreenCaptureGranted); }
 
-static int showScreenCapturePermissionAlertOnMainThread(void) {
-	BOOL requested = NO;
+static BOOL screenCaptureGranted(void) {
+	return atomic_load(&gScreenCaptureGranted) || NeruCheckScreenCapturePermissions();
+}
 
-	while (!atomic_load(&gScreenCaptureGranted) && NeruCheckScreenCapturePermissions() != 1) {
+static void openScreenCaptureSettings(void) {
+	NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"];
+	if (url == nil || ![[NSWorkspace sharedWorkspace] openURL:url])
+		NeruLog(NeruLogLevelWarn, @"Failed to open the Screen Recording settings pane", nil);
+}
+
+static int showScreenCapturePermissionAlertOnMainThread(void) {
+	// Reset a stale entry only once per process. Even after Cancel, a retry
+	// could erase a new grant before the permission watcher sees it.
+	static BOOL requested = NO;
+	BOOL inFront = YES;
+
+	while (!screenCaptureGranted()) {
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = @"Screen Recording Permission Needed";
 		alert.informativeText =
 		    @"Neru needs Screen Recording permission to capture the screen for text recognition.\n\n"
-		     "Click Request Permission, then turn on Neru in System Settings. Neru then restarts by itself, since "
-		     "macOS applies this permission only to a new process.";
+		     "Turn on Neru under Privacy & Security > Screen & System Audio Recording in System Settings. "
+		     "Neru restarts by itself once you allow it.";
 		alert.alertStyle = NSAlertStyleWarning;
 
-		[alert addButtonWithTitle:@"Request Permission"];
+		[alert addButtonWithTitle:requested ? @"Open System Settings" : @"Request Permission"];
 		[alert addButtonWithTitle:@"Cancel"];
 
-		NSModalResponse response = NeruRunPermissionAlert(alert, !requested, &gScreenCaptureGranted);
+		NSModalResponse response = NeruRunPermissionAlert(alert, inFront, &gScreenCaptureGranted);
 
 		if (response == NSAlertFirstButtonReturn) {
-			NeruRequestScreenCapturePermissions();
-			requested = YES;
+			if (!requested && !screenCaptureGranted()) {
+				requested = YES;
+				if (NeruRequestScreenCapturePermissions())
+					break;
+			}
+			// macOS can leave the request pending without showing a prompt.
+			if (!screenCaptureGranted())
+				openScreenCaptureSettings();
+			inFront = NO;
 		} else if (response == NSAlertSecondButtonReturn) {
 			return 2;
 		} else if (!atomic_load(&gScreenCaptureGranted)) {
