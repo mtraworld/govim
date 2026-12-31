@@ -9,9 +9,14 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-/* Vendor id on every uinput device Neru creates, so the keyboard proxy can spot
- * its own output whatever the device is named. */
+/* Ids on the uinput devices Neru creates, so the keyboard proxy can spot its own
+ * output whatever the device is named. 0x1234:0x5678 is the kernel docs' sample
+ * id, and xremap's keyboard has it too. */
 #define NERU_UINPUT_VENDOR 0x1234
+#define NERU_UINPUT_SCROLL 0x5678
+#define NERU_UINPUT_KEYBOARD 0x5679
+#define NERU_UINPUT_PROXY_KEYBOARD 0x567a
+#define NERU_UINPUT_PROXY_POINTER 0x567b
 
 int neru_evdev_grab(int fd, int grab) { return ioctl(fd, EVIOCGRAB, grab); }
 
@@ -71,7 +76,9 @@ int neru_evdev_is_neru_device(int fd) {
 	if (ioctl(fd, EVIOCGID, &id) < 0) {
 		return 0;
 	}
-	return id.bustype == BUS_VIRTUAL && id.vendor == NERU_UINPUT_VENDOR;
+	return id.bustype == BUS_VIRTUAL && id.vendor == NERU_UINPUT_VENDOR &&
+	       (id.product == NERU_UINPUT_KEYBOARD || id.product == NERU_UINPUT_PROXY_KEYBOARD ||
+	        id.product == NERU_UINPUT_PROXY_POINTER);
 }
 
 int neru_evdev_get_bustype(int fd) {
@@ -152,7 +159,7 @@ int neru_uinput_create_scroll(int *out_fd) {
 	memset(&usetup, 0, sizeof(usetup));
 	usetup.id.bustype = BUS_USB;
 	usetup.id.vendor = NERU_UINPUT_VENDOR;
-	usetup.id.product = 0x5678;
+	usetup.id.product = NERU_UINPUT_SCROLL;
 	strcpy(usetup.name, "neru-scroll");
 	if (ioctl(fd, UI_DEV_SETUP, &usetup) < 0) {
 		neru_uinput_fail(fd);
@@ -247,7 +254,7 @@ int neru_uinput_create_keyboard(int *out_fd) {
 	// back into the event tap.
 	usetup.id.bustype = BUS_VIRTUAL;
 	usetup.id.vendor = NERU_UINPUT_VENDOR;
-	usetup.id.product = 0x5679;
+	usetup.id.product = NERU_UINPUT_KEYBOARD;
 	strcpy(usetup.name, "neru-keyboard");
 	if (ioctl(fd, UI_DEV_SETUP, &usetup) < 0) {
 		close(fd);
@@ -370,7 +377,7 @@ int neru_uinput_create_proxy_keyboard(int *out_fd) {
 	 * output (isNeruInjectionDevice). */
 	usetup.id.bustype = BUS_VIRTUAL;
 	usetup.id.vendor = NERU_UINPUT_VENDOR;
-	usetup.id.product = 0x567a;
+	usetup.id.product = NERU_UINPUT_PROXY_KEYBOARD;
 	strcpy(usetup.name, "neru-keyboard-proxy");
 	if (ioctl(fd, UI_DEV_SETUP, &usetup) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
 		neru_uinput_fail(fd);
@@ -425,7 +432,7 @@ int neru_uinput_create_proxy_pointer(int *out_fd) {
 	memset(&usetup, 0, sizeof(usetup));
 	usetup.id.bustype = BUS_VIRTUAL;
 	usetup.id.vendor = NERU_UINPUT_VENDOR;
-	usetup.id.product = 0x567b;
+	usetup.id.product = NERU_UINPUT_PROXY_POINTER;
 	strcpy(usetup.name, "neru-pointer-proxy");
 	if (ioctl(fd, UI_DEV_SETUP, &usetup) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
 		neru_uinput_fail(fd);
