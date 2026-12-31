@@ -901,6 +901,33 @@ func TestEvdevProxy_StartSessionYielded(t *testing.T) {
 	}
 }
 
+// A second remapper that starts while a keyboard is free gets the whole grace.
+func TestEvdevProxy_SecondRemapper(t *testing.T) {
+	t.Parallel()
+
+	keyboard, unplug, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		t.Fatalf("os.Pipe() error = %v", pipeErr)
+	}
+
+	defer func() { _, _ = keyboard.Close(), unplug.Close() }()
+
+	capture := newTestProxy().capture
+	capture.grab = true
+	capture.files = []*os.File{keyboard}
+	capture.devices = map[*os.File]*trackedDevice{keyboard: newTrackedDevice(false, true)}
+	capture.yielded[keyboard.Name()] = 1
+	// Closed, so nothing is grabbed after the wait.
+	capture.stopCh = make(chan struct{})
+	close(capture.stopCh)
+
+	capture.yieldPhysicalKeyboards()
+
+	if got := capture.yielded[keyboard.Name()]; got != 2 {
+		t.Errorf("yields running = %d, want 2, so that the last one takes the keyboard back", got)
+	}
+}
+
 // A new keyboard is yielded only while a remapper runs.
 func TestEvdevProxy_NewKeyboard(t *testing.T) {
 	t.Parallel()

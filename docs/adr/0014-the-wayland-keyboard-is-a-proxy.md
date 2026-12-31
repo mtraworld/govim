@@ -227,7 +227,8 @@ without key events, so it needs none.
   focused application. So the mode uses the overlay's keyboard focus until it
   ends (`TestEvdevProxy_NewKeyboardInSession`).
 
-  Yields of one keyboard can overlap. Only the last one takes it back.
+  Yields of one keyboard can overlap, as when a second remapper starts while it
+  is free (`TestEvdevProxy_SecondRemapper`). Only the last one takes it back.
 - A remapper that exits releases its input keyboards the moment its output
   device disappears. The released keyboards are existing nodes, so no inotify
   event announces them. It may also be restarting. So when a remapper's output

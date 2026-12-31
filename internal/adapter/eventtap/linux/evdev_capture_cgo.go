@@ -695,7 +695,12 @@ func (capture *waylandEvdevCapture) yieldPhysicalKeyboards() {
 	yielded := 0
 
 	for _, file := range capture.files {
-		if device := capture.devices[file]; !device.virtual && !device.yielding {
+		switch device := capture.devices[file]; {
+		case device.virtual:
+		case device.free:
+			// The new remapper gets the whole grace.
+			capture.startGraceLocked(file.Name())
+		case !device.yielding:
 			capture.yieldLocked(file)
 
 			yielded++
