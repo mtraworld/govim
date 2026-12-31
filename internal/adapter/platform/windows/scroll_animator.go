@@ -36,19 +36,10 @@ func (s *sendInputScrollSession) Granularity() float64 { return scrollGranularit
 func (s *sendInputScrollSession) Inject(deltaX, deltaY float64) error {
 	// Same signs as wheelEvents. Positive deltaY is up, positive deltaX is
 	// left, so only X is negated.
-	records := wheelRecords(
-		int32(math.Round(deltaY*wheelUnitsPerPixel)),
-		int32(math.Round(-deltaX*wheelUnitsPerPixel)),
-	)
-
-	for _, event := range records {
-		err := sendMouseInput(event.flags, event.data)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return sendWheelRecords(wheelRecords(
+		int(math.Round(deltaY*wheelUnitsPerPixel)),
+		int(math.Round(-deltaX*wheelUnitsPerPixel)),
+	), sendMouseInput)
 }
 
 // Close releases the modifier hold.
@@ -56,6 +47,5 @@ func (s *sendInputScrollSession) Close() {
 	s.hold.release()
 }
 
-// scrollAnim spreads every animated scroll over time. Wheel units of a quarter
-// pixel are fine enough that requests need no cap.
-var scrollAnim = scrollanim.New(newSendInputScrollSession, 0)
+// scrollAnim spreads every animated scroll over time.
+var scrollAnim = scrollanim.New(newSendInputScrollSession, maxWheelUnits)

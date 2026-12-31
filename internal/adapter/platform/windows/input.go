@@ -78,6 +78,13 @@ const (
 	// maxWheelRecord is the largest whole notch count that fits the signed
 	// 16 bit wheel delta. Larger values wrap and scroll short or backwards.
 	maxWheelRecord = math.MaxInt16 / wheelDelta * wheelDelta
+	// maxWheelRecords is the most records one scroll sends on an axis. They take
+	// under 0.1 s and move a browser about 437,000 px.
+	maxWheelRecords = 16
+	maxWheelUnits   = maxWheelRecord * maxWheelRecords
+	// wheelRecordGap separates two records. Windows adds up the ones an app
+	// hasn't read yet, and two full ones wrap to a small scroll the other way.
+	wheelRecordGap = 5 * time.Millisecond
 )
 
 // mouseInput and input mirror Win32 MOUSEINPUT/INPUT on 64-bit Windows (40 bytes).
@@ -541,12 +548,12 @@ type wheelEvent struct {
 // is positive deltaY up and positive deltaX left (macOS, X11 buttons 4 and 6).
 // MOUSEEVENTF_HWHEEL reads positive as right, so horizontal is negated.
 func wheelEvents(deltaX, deltaY int) []wheelEvent {
-	return wheelRecords(int32(deltaY)*wheelUnitsPerPixel, int32(-deltaX)*wheelUnitsPerPixel)
+	return wheelRecords(deltaY*wheelUnitsPerPixel, -deltaX*wheelUnitsPerPixel)
 }
 
 // wheelRecords takes WHEEL_DELTA units with Win32 signs. A zero axis sends
 // nothing.
-func wheelRecords(vertical, horizontal int32) []wheelEvent {
+func wheelRecords(vertical, horizontal int) []wheelEvent {
 	var events []wheelEvent
 
 	events = appendWheelRecords(events, mouseeventfWheel, vertical)
@@ -556,15 +563,34 @@ func wheelRecords(vertical, horizontal int32) []wheelEvent {
 }
 
 // appendWheelRecords splits one axis into records of at most maxWheelRecord
-// units, so long scrolls like go_top don't wrap.
-func appendWheelRecords(events []wheelEvent, flags uint32, units int32) []wheelEvent {
+// units, so long scrolls like go_top don't wrap. It stops at maxWheelUnits.
+func appendWheelRecords(events []wheelEvent, flags uint32, units int) []wheelEvent {
+	units = min(max(units, -maxWheelUnits), maxWheelUnits)
+
 	for units != 0 {
 		step := min(max(units, -maxWheelRecord), maxWheelRecord)
-		events = append(events, wheelEvent{flags: flags, data: uint32(step)})
+		events = append(events, wheelEvent{flags: flags, data: uint32(int32(step))})
 		units -= step
 	}
 
 	return events
+}
+
+// sendWheelRecords passes events to send in order, wheelRecordGap apart. It
+// stops at the first error.
+func sendWheelRecords(events []wheelEvent, send func(flags, data uint32) error) error {
+	for index, event := range events {
+		if index > 0 {
+			time.Sleep(wheelRecordGap)
+		}
+
+		err := send(event.flags, event.data)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // ScrollWheel scrolls at the cursor on both axes with exactly modifiers held
@@ -606,14 +632,7 @@ func scrollWheelNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 	defer hold.release()
 
-	for _, event := range wheelEvents(deltaX, deltaY) {
-		err := sendMouseInput(event.flags, event.data)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return sendWheelRecords(wheelEvents(deltaX, deltaY), sendMouseInput)
 }
 
 // CurrentCursorPosition returns the current cursor location.

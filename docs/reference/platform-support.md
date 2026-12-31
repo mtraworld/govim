@@ -252,7 +252,10 @@ These are boundaries, not gaps:
   window. On other Wayland compositors, when an app runs twice and both windows have the
   same title, hints can read the wrong window or not appear.
 
-**Windows**: no gaps.
+**Windows**: one gap.
+
+- **One scroll moves at most 131,040 px**, which a browser turns into about
+  437,000. On a longer page, `go_bottom` stops before the end.
 
 These are boundaries, not gaps:
 
