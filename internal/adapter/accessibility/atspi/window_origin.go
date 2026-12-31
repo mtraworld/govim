@@ -52,9 +52,14 @@ func (c *Client) monitorOrigin(inScreen, inWindow image.Rectangle) (image.Point,
 		return image.Point{}, false
 	}
 
-	monitor, ok := c.focusedMonitor()
+	monitor, known, err := c.focusedMonitor()
+	if err != nil {
+		c.logger.Debug("Could not read the focused window's monitor", zap.Error(err))
 
-	return monitor.Min, ok
+		return image.Point{}, false
+	}
+
+	return monitor.Min, known
 }
 
 // clearOriginFailure forgets the last reason, so a later failure warns again.
@@ -171,12 +176,12 @@ func (s noWindowOrigin) originFor(frame windowFrame) (image.Point, bool, error) 
 
 // focusedMonitorSource returns what tells the focused window's monitor. Only
 // zwlr_foreign_toplevel_manager_v1 does.
-func focusedMonitorSource(backend platform.LinuxBackend) func() (image.Rectangle, bool) {
+func focusedMonitorSource(backend platform.LinuxBackend) func() (image.Rectangle, bool, error) {
 	if backend == platform.BackendWaylandWlroots || backend == platform.BackendWaylandKDE {
 		return linux.WaylandFocusedWindowScreen
 	}
 
-	return func() (image.Rectangle, bool) { return image.Rectangle{}, false }
+	return func() (image.Rectangle, bool, error) { return image.Rectangle{}, false, nil }
 }
 
 // newWindowOriginSource picks the geometry source for backend. The backend

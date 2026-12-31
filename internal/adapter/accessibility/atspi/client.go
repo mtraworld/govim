@@ -124,7 +124,7 @@ type Client struct {
 	logger         *zap.Logger
 	settingsSource ax.SettingsSource
 	windowOrigin   windowOriginSource
-	focusedMonitor func() (image.Rectangle, bool) // see monitorOrigin
+	focusedMonitor func() (image.Rectangle, bool, error) // see monitorOrigin
 
 	// x11 turns off the page correction in page_scale.go. X11 windows are
 	// measured in device pixels, as a page is.

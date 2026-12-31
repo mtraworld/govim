@@ -190,8 +190,11 @@ const (
 )
 
 // WaylandFocusedWindowScreen needs CGO.
-func WaylandFocusedWindowScreen() (image.Rectangle, bool) {
-	return image.Rectangle{}, false
+func WaylandFocusedWindowScreen() (image.Rectangle, bool, error) {
+	return image.Rectangle{}, false, derrors.New(
+		derrors.CodeNotSupported,
+		"wlroots backend requires CGO-enabled Linux builds",
+	)
 }
 
 // wlrootsFocusedWindowGeometry needs CGO.

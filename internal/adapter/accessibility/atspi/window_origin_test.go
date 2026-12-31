@@ -628,8 +628,8 @@ func TestClient_MonitorOrigin(t *testing.T) {
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			client := &Client{focusedMonitor: func() (image.Rectangle, bool) {
-				return testCase.monitor, !testCase.monitor.Empty()
+			client := &Client{focusedMonitor: func() (image.Rectangle, bool, error) {
+				return testCase.monitor, !testCase.monitor.Empty(), nil
 			}}
 
 			got, ok := client.monitorOrigin(testCase.inScreen, testCase.inWindow)
