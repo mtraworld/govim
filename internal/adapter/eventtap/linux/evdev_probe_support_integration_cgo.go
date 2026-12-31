@@ -42,8 +42,13 @@ func (k *testProxyKeyboard) node() *proxyNode {
 	return openProxyNode(k.fd)
 }
 
+// destroy may run twice, by a test and by its cleanup.
 func (k *testProxyKeyboard) destroy() {
-	C.neru_uinput_destroy(k.fd)
+	if k.fd >= 0 {
+		C.neru_uinput_destroy(k.fd)
+	}
+
+	k.fd = -1
 }
 
 // key sends one key event on the keyboard.
