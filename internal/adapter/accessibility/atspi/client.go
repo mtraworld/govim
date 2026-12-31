@@ -143,6 +143,7 @@ type Client struct {
 	closed    bool // true after Close() runs; prevents re-activation
 	savedIsOn bool // original IsEnabled before our first enable
 	savedSrOn bool // original ScreenReaderEnabled before our first enable
+	srMissing bool // the bus has no ScreenReaderEnabled
 
 	// titleMatched maps an app_id no AT-SPI app name matches to the bus name
 	// last matched by title. titleMissed records title scans that found
