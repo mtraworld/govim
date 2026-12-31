@@ -190,12 +190,15 @@ func TestPlan_RestoreKeyDownAgain(t *testing.T) {
 // back, since no keyboard can tell.
 func TestPlan_WithoutReleased(t *testing.T) {
 	keys := []modifierstate.Key{
-		{Keycode: shiftLeft, Modifier: action.ModShift, Held: true, Physical: true},
-		{Keycode: controlLeft, Modifier: action.ModCtrl, Held: true, Physical: true},
+		{Keycode: shiftLeft, Modifier: action.ModShift, Held: true},
+		{Keycode: controlLeft, Modifier: action.ModCtrl, Held: true},
 		{Keycode: altLeft, Modifier: action.ModAlt, Held: true},
 	}
 
-	got := modifierstate.PlanFor(keys, 0).WithoutReleased([]uint32{controlLeft}).Restore(nil)
+	plan := modifierstate.PlanFor(keys, 0)
+	plan.MarkPhysical([]uint32{shiftLeft, controlLeft})
+
+	got := plan.WithoutReleased([]uint32{controlLeft}).Restore(nil)
 
 	want := []modifierstate.Edit{
 		{Keycode: controlLeft, Modifier: action.ModCtrl, Physical: true},

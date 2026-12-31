@@ -95,7 +95,7 @@ func TestStickyArming(t *testing.T) {
 				start.update(evdevModifierNames[key], true)
 			}
 
-			track := tap.x11BeginModifiers(start)
+			track := tap.x11BeginModifiers(start, nil)
 
 			for _, step := range steps {
 				if step.key == 0 {
@@ -130,29 +130,50 @@ func TestStickyArming(t *testing.T) {
 	}
 }
 
-// A user lets go of Shift while a scroll has it lifted, so the grab sees only the
-// lift. The next tap of Shift must toggle it all the same.
-func TestStickyArming_X11ReleaseUnderLift(t *testing.T) {
+// A scroll lifts Shift, so the grab can't see whether the user lets go of it
+// meanwhile. The next press of Shift asks the keyboards.
+func TestStickyArming_X11UnderLift(t *testing.T) {
 	t.Parallel()
 
-	tap, keys := collectKeys(t)
-	tap.SetStickyModifierToggle(true)
-
-	track := tap.x11BeginModifiers(linuxModifierState{})
-
-	tap.x11ModifierKey(&track, evdevModifierShift, true)
-	tap.rememberSyntheticModifierEvent(evdevModifierShift, false)
-	tap.x11ModifierKey(&track, evdevModifierShift, false)
-
-	tap.x11ModifierKey(&track, evdevModifierShift, true)
-	tap.x11ModifierKey(&track, evdevModifierShift, false)
-
-	for _, isDown := range []bool{true, true, false} {
-		want := keyvocab.ModifierToggleEvent(evdevModifierShift, isDown)
-		if got := nextKey(t, keys); got != want {
-			t.Fatalf("dispatched %q, want %q", got, want)
-		}
+	toggle := func(isDown bool) string {
+		return keyvocab.ModifierToggleEvent(evdevModifierShift, isDown)
 	}
 
-	noKey(t, keys)
+	tests := []struct {
+		name string
+		// down counts the Shift keys down once the second one is pressed.
+		down int
+		want []string
+	}{
+		{"released, then tapped", 1, []string{toggle(true), toggle(true), toggle(false)}},
+		{"still held, the other side tapped", 2, []string{toggle(true)}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			tap, keys := collectKeys(t)
+			tap.SetStickyModifierToggle(true)
+
+			track := tap.x11BeginModifiers(linuxModifierState{}, func() (linuxModifierState, bool) {
+				return linuxModifierState{shift: test.down}, true
+			})
+
+			tap.x11ModifierKey(&track, evdevModifierShift, true)
+			tap.rememberSyntheticModifierEvent(evdevModifierShift, false)
+			tap.x11ModifierKey(&track, evdevModifierShift, false)
+
+			tap.x11ModifierKey(&track, evdevModifierShift, true)
+			tap.x11ModifierKey(&track, evdevModifierShift, false)
+
+			for _, want := range test.want {
+				if got := nextKey(t, keys); got != want {
+					t.Fatalf("dispatched %q, want %q", got, want)
+				}
+			}
+
+			noKey(t, keys)
+		})
+	}
 }

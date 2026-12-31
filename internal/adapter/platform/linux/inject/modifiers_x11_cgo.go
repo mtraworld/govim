@@ -10,8 +10,6 @@ package inject
 import "C"
 
 import (
-	"slices"
-
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/modifierstate"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
@@ -53,8 +51,8 @@ type x11ModifierHold struct {
 // Caller must release the hold on every path, including failure.
 //
 // A modifier with no key in the keymap (cmd with no Super) is skipped
-// silently. Each hold costs a keymap round trip. With a modifier held, the hold
-// and its release also ask each real keyboard. With no grab active the key events reach the
+// silently. Each hold costs a keymap round trip. With a key to suppress,
+// the hold and its release also ask each real keyboard. With no grab active the key events reach the
 // focused window.
 func x11HoldModifiers(display *C.Display, modifiers action.Modifiers) x11ModifierHold {
 	return x11HoldModifiersFor(display, modifiers, false)
@@ -66,19 +64,15 @@ func x11HoldModifiersFor(
 	modifiers action.Modifiers,
 	unannounced bool,
 ) x11ModifierHold {
-	keys := x11ModifierKeys(display)
-
-	if slices.ContainsFunc(keys, func(key modifierstate.Key) bool { return key.Held }) {
-		physical, _ := x11PhysicalKeycodes(display)
-		for index := range keys {
-			keys[index].Physical = slices.Contains(physical, keys[index].Keycode)
-		}
-	}
-
 	hold := x11ModifierHold{
 		display:     display,
-		plan:        modifierstate.PlanFor(keys, modifiers),
+		plan:        modifierstate.PlanFor(x11ModifierKeys(display), modifiers),
 		unannounced: unannounced,
+	}
+
+	if len(hold.plan.Suppress) > 0 {
+		physical, _ := x11PhysicalKeycodes(display)
+		hold.plan.MarkPhysical(physical)
 	}
 
 	for _, edit := range hold.plan.Suppress {
