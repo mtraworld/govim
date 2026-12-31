@@ -6,6 +6,7 @@
 //
 
 #import "alert_run.h"
+#import "nativelog.h"
 #import "permission_reset.h"
 #import "screencapture.h"
 
@@ -45,26 +46,52 @@ static atomic_bool gScreenCaptureGranted = false;
 
 void NeruScreenCaptureWasGranted(void) { NeruPermissionGranted(&gScreenCaptureGranted); }
 
-static int showScreenCapturePermissionAlertOnMainThread(void) {
-	BOOL requested = NO;
+/// Whether this process has the permission, or a new one would.
+static BOOL screenCaptureGranted(void) {
+	return atomic_load(&gScreenCaptureGranted) || NeruCheckScreenCapturePermissions();
+}
 
-	while (!atomic_load(&gScreenCaptureGranted) && NeruCheckScreenCapturePermissions() != 1) {
+/// Opens the pane that lists apps allowed to record the screen.
+static void openScreenCaptureSettings(void) {
+	NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"];
+	if (url == nil || ![[NSWorkspace sharedWorkspace] openURL:url])
+		NeruLog(NeruLogLevelWarn, @"Failed to open the Screen Recording settings pane", nil);
+}
+
+static int showScreenCapturePermissionAlertOnMainThread(void) {
+	// macOS acts only on a process's first request. Another reset would remove
+	// Neru from the list and undo a new grant.
+	static BOOL requested = NO;
+	BOOL inFront = YES;
+
+	while (!screenCaptureGranted()) {
 		NSAlert *alert = [[NSAlert alloc] init];
 		alert.messageText = @"Screen Recording Permission Needed";
 		alert.informativeText =
 		    @"Neru needs Screen Recording permission to capture the screen for text recognition.\n\n"
-		     "Click Request Permission, then turn on Neru in System Settings. Neru then restarts by itself, since "
-		     "macOS applies this permission only to a new process.";
+		     "Turn on Neru under Privacy & Security > Screen & System Audio Recording in System Settings. "
+		     "Neru restarts by itself once you allow it.";
 		alert.alertStyle = NSAlertStyleWarning;
 
-		[alert addButtonWithTitle:@"Request Permission"];
+		[alert addButtonWithTitle:requested ? @"Open System Settings" : @"Request Permission"];
 		[alert addButtonWithTitle:@"Cancel"];
 
-		NSModalResponse response = NeruRunPermissionAlert(alert, !requested, &gScreenCaptureGranted);
+		NSModalResponse response = NeruRunPermissionAlert(alert, inFront, &gScreenCaptureGranted);
 
 		if (response == NSAlertFirstButtonReturn) {
-			NeruRequestScreenCapturePermissions();
-			requested = YES;
+			// Granted while the alert was open.
+			if (screenCaptureGranted())
+				break;
+
+			// An open Settings window doesn't refresh its list. So open it only
+			// on a later click, when macOS has added Neru.
+			if (!requested) {
+				requested = YES;
+				NeruRequestScreenCapturePermissions();
+			} else {
+				openScreenCaptureSettings();
+			}
+			inFront = NO;
 		} else if (response == NSAlertSecondButtonReturn) {
 			return 2;
 		} else if (!atomic_load(&gScreenCaptureGranted)) {

@@ -33,8 +33,9 @@ Run `neru doctor`. It lists each permission and backend with its state.
     button, limits Neru to the apps you pick. Neru treats that as not granted.
 - **Screen Recording** is needed only for vim mode and for the `vision`,
   `contour` and `segment` hint strategies, in hints or in `neru action snap`.
-  Neru asks the first time one runs. macOS applies the grant only to a new
-  process, so Neru restarts by itself once you allow it.
+  Neru asks the first time one runs. Click **Request Permission**, then **Open
+  System Settings**, and turn on Neru in the list. Neru restarts by itself once
+  you allow it.
 
 If a grant does not take after an upgrade, see
 [Troubleshooting](troubleshooting.md#permissions).
