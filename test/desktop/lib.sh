@@ -23,7 +23,7 @@ focus_stays() {
   case $kind in
     sway | swayfx) niwa run "$m" swaymsg focus_follows_mouse no > /dev/null ;;
     scroll) niwa run "$m" scrollmsg focus_follows_mouse no > /dev/null ;;
-    hyprland) niwa run "$m" hyprctl keyword input:follow_mouse 0 > /dev/null ;;
+    hyprland) niwa run "$m" hyprctl eval 'hl.config({ input = { follow_mouse = 0 } })' > /dev/null ;;
   esac
 }
 
@@ -62,6 +62,31 @@ click_hint() { # [MONITOR]
   niwa type "$m" "$label"; sleep 0.5
   niwa key "$m" shift+l
   sees $green "$at" > /dev/null || fail "typed $label and Shift+L, but the button was not clicked"
+}
+
+# Reaches the button with the keys of the recursive grid, and clicks it.
+click_grid() { # [MONITOR]
+  local at=${1:-1} button keys k
+  button=$(sees $magenta "$at") || fail "the button is not on monitor $at"
+  keys=$(echo "$button $(niwa monitors "$m" | sed -n "${at}p")" | awk '{
+    x = ($1 + $3 / 2) / $9 / $7; y = ($2 + $4 / 2) / $9 / $8 # where the button is, from 0 to 1
+    for (i = 0; i < 4; i++) { x *= 3; y *= 3; c = int(x); r = int(y); x -= c; y -= r; printf "%s ", substr("rtyfghvbn", r * 3 + c + 1, 1) } }')
+  niwa key "$m" ctrl+shift+c
+  grid_fills "$at"
+  for k in $keys; do niwa key "$m" "$k"; sleep 0.2; done
+  niwa key "$m" shift+l
+  sees $green "$at" > /dev/null || fail "typed $keys and Shift+L, but the button was not clicked"
+}
+
+# The open grid must reach every edge of the monitor, and stay off the other one.
+grid_fills() { # [MONITOR]
+  local at=${1:-1} grid size
+  grid=$(sees $orange "$at") || fail "no grid on monitor $at"
+  size=$(niwa monitors "$m" | sed -n "${at}p" | awk '{ printf "%.0f %.0f", $3 * $5, $4 * $5 }')
+  echo "the grid is at $grid, monitor $at has $size pixels"
+  # GNOME blends the last pixel with the page at some scales.
+  awk '{ exit $1 > 2 || $2 > 2 || $1 + $3 < $5 - 2 || $2 + $4 < $6 - 2 }' <<< "$grid $size" || fail "the grid does not fill monitor $at"
+  only_on "$at" $orange
 }
 
 # With two monitors, a colour must not show on the other one.

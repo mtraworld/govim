@@ -3,13 +3,6 @@
 set -euo pipefail
 m=$1; . ./lib.sh
 start_neru; open_page
-keys=$(echo "$(sees $magenta) $(niwa monitors "$m" | head -1)" | awk '{
-  x = ($1 + $3 / 2) / $9 / $7; y = ($2 + $4 / 2) / $9 / $8 # where the button is, from 0 to 1
-  for (i = 0; i < 4; i++) { x *= 3; y *= 3; c = int(x); r = int(y); x -= c; y -= r; printf "%s ", substr("rtyfghvbn", r * 3 + c + 1, 1) } }')
-niwa key "$m" ctrl+shift+c
-sees $orange > /dev/null || fail "the hotkey shows no grid"
-for k in $keys; do niwa key "$m" "$k"; sleep 0.2; done
-niwa key "$m" shift+l
-sees $green > /dev/null || fail "typed $keys and Shift+L, but the button was not clicked"
+click_grid
 niwa key "$m" escape
 gone $orange || fail "the grid stays after Escape"

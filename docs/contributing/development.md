@@ -239,7 +239,7 @@ and resets the machine before each check.
 | `window-grid` | Opens the recursive grid with `--capture-scope window`. It must end where the window does. |
 | `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
 | `scale` | Sets the monitor to 160%. The label must be drawn in the middle of the button, and typing it must click the button. |
-| `second-monitor` | Opens the page on the second monitor. The label must be drawn in the middle of the button there, and typing it must click the button. |
+| `second-monitor` | Gives the second monitor another scale than the first, and opens the page there. Hints and the recursive grid must open on that monitor only, fit it, and click the button. A grid on the first monitor must stay off the second. |
 | `focused-monitor` | Puts the page on the second monitor and the pointer on the first. Hints and a `focused_screen` grid must open on the second, and the pointer must stay where it was. |
 | `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
 | `compositor` | Runs `integration` and `hints` again on X11 with picom. The other X11 checks have no compositor. |

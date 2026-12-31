@@ -1,8 +1,23 @@
 #!/bin/bash
-# On a second monitor, the label is drawn on its button, and typing it clicks the button.
+# On two monitors with different scales, hints and the recursive grid open on the one in
+# use, reach the button there, and show nothing on the other one.
 set -euo pipefail
 m=$1; . ./lib.sh
 niwa monitors "$m" 2 > /dev/null; sleep 1
+size=1280x800; [ "$kind" != windows ] || size=1920x1080
+niwa screen "$m" $size 1.25 --monitor 2 > /dev/null
 start_neru
 niwa open "$m" page.html --monitor 2 --wait 60
 click_hint 2
+niwa key "$m" escape
+gone $yellow 2 || fail "the label stays after Escape"
+niwa key "$m" f5
+click_grid 2
+niwa key "$m" escape
+gone $orange 2 || fail "the grid stays after Escape"
+
+niwa move "$m" 300 500
+# A machine that draws in software can be too slow for one try on GNOME.
+niwa run --wait 10 "$m" neru query cursor > /dev/null || fail "Neru does not find the pointer"
+niwa key "$m" ctrl+shift+c
+grid_fills 1
