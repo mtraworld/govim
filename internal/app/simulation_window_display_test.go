@@ -130,6 +130,19 @@ func TestSimulation_WindowDisplay_Grids(t *testing.T) {
 			windowDisplay, windowElsewhere,
 		},
 		{
+			"grid over the window's display", "grid --capture-scope focused_screen" + hold,
+			domain.ModeGrid, windowDisplay, windowDisplay,
+		},
+		{
+			"recursive grid over the window's display",
+			"recursive_grid --capture-scope focused_screen" + hold,
+			domain.ModeRecursiveGrid, windowDisplay, windowDisplay,
+		},
+		{
+			"bisect over the window's display", "bisect --capture-scope focused_screen" + hold,
+			domain.ModeBisect, windowDisplay, windowDisplay,
+		},
+		{
 			"the screen scope stays with the pointer", "recursive_grid" + hold,
 			domain.ModeRecursiveGrid, simScreen, simScreen,
 		},
@@ -283,6 +296,10 @@ func TestSimulation_WindowDisplay_Hints(t *testing.T) {
 		{
 			name: "the screen scope stays with the pointer", open: "hints --capture-scope screen",
 			elements: []*element.Element{inWindow, underPointer}, want: simScreen,
+		},
+		{
+			name: "the focused_screen scope", open: "hints --capture-scope focused_screen",
+			elements: []*element.Element{inWindow, underPointer}, want: windowDisplay,
 		},
 		{
 			name: "Mission Control stays with the pointer", open: domain.ModeNameHints,
@@ -563,7 +580,9 @@ func TestSimulation_WindowDisplay_SnapCapture(t *testing.T) {
 	inWindow := simElement(t, "save", image.Rect(2300, 200, 2420, 240), "Save")
 	underPointer := simElement(t, "near", image.Rect(640, 280, 700, 320), "Near")
 
-	for _, scope := range []string{domain.CaptureScopeWindow, domain.CaptureScopeScreen} {
+	for _, scope := range []string{
+		domain.CaptureScopeWindow, domain.CaptureScopeScreen, domain.CaptureScopeFocusedScreen,
+	} {
 		t.Run(scope, func(t *testing.T) {
 			cfg := simConfig()
 			cfg.Hints.CaptureScope = scope

@@ -22,7 +22,8 @@ table, such as `"Primary+Shift+Space" = "hints"`. See
 [How bindings work](bindings.md).
 
 **Capture scope.** The region a mode works in. `window` is the focused window,
-on whichever display it is, and `screen` is the whole active display. Set with `capture_scope` or `--capture-scope`.
+`focused_screen` is the whole display that window is on, and `screen` is the
+whole active display. Set with `capture_scope` or `--capture-scope`.
 
 **Daemon.** The background process `neru launch` starts. It registers the
 hotkeys and draws the overlays. Other `neru` commands send it a request, so

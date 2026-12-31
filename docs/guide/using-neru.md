@@ -192,9 +192,16 @@ hold. See [`[held_repeat]`](../reference/configuration.md#held_repeat).
 ## Several monitors
 
 Hints and vim mode open on the monitor with the focused window, wherever the
-cursor is. Grids open on the monitor under the cursor, or over the focused
-window with `--capture-scope window`. To jump to another monitor, enable monitor
-select and bind it:
+cursor is. Grids open on the monitor under the cursor. To open one on the
+focused window's monitor instead, without moving the cursor:
+
+```toml
+[hotkeys]
+"Primary+Shift+C" = "recursive_grid --capture-scope focused_screen --cursor-selection-mode hold"
+```
+
+`--capture-scope window` covers only the window itself. To jump to another
+monitor, enable monitor select and bind it:
 
 ```toml
 [monitor_select]

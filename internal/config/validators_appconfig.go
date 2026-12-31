@@ -227,14 +227,12 @@ func (c *Config) ValidateAppConfigs() error {
 				)
 			}
 
-			switch appConfig.CaptureScope {
-			case domain.CaptureScopeWindow, domain.CaptureScopeScreen, "":
-			default:
-				return derrors.Newf(
-					derrors.CodeInvalidConfig,
-					"hints.app_configs[%d].capture_scope must be %q or %q",
-					idx, domain.CaptureScopeWindow, domain.CaptureScopeScreen,
-				)
+			scopeErr := validateCaptureScope(
+				fmt.Sprintf("hints.app_configs[%d].capture_scope", idx),
+				appConfig.CaptureScope,
+			)
+			if scopeErr != nil {
+				return scopeErr
 			}
 
 			switch appConfig.LabelDirection {

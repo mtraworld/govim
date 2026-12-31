@@ -473,7 +473,7 @@ How hints find elements: axtree (accessibility tree), vision (OCR), contour (sha
 
 Takes a value. Modes: `hints` · `grid` · `recursive_grid` · `bisect` · `vim`.
 
-Region to work in: window (the focused window) or screen (the whole screen). A comma-separated list cycles, moving to the next value each time the command runs while the mode is open, as in --capture-scope=window,screen. With --toggle, running the command on the last value leaves the mode instead of wrapping.
+Region to work in: window (the focused window), screen (the whole screen the cursor is on) or focused_screen (the whole screen the focused window is on). A comma-separated list cycles, moving to the next value each time the command runs while the mode is open, as in --capture-scope=window,screen. With --toggle, running the command on the last value leaves the mode instead of wrapping.
 
 #### `--label-direction`
 

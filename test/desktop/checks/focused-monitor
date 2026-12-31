@@ -1,0 +1,36 @@
+#!/bin/bash
+# With the window on the second monitor and the pointer on the first, hints and a
+# focused_screen grid open on the second, and the pointer stays where it was.
+set -euo pipefail
+m=$1; . ./lib.sh
+niwa monitors "$m" 2 > /dev/null; sleep 1
+start_neru
+niwa open "$m" page.html --monitor 2 --wait 60
+sees $magenta 2 > /dev/null || fail "the page did not open on the second monitor"
+label=$(label --text target) || fail "the button has no hint"
+focus_stays
+niwa move "$m" 300 500; sleep 0.5
+before=$(pointer)
+
+niwa key "$m" ctrl+shift+f
+sees $orange 2 > /dev/null || fail "no grid on the window's monitor"
+gone $orange 1 || fail "a grid, or part of its outer line, on the pointer's monitor"
+niwa key "$m" escape
+gone $orange 2 || fail "the grid stays after Escape"
+[ "$(pointer)" = "$before" ] || fail "the grid moved the pointer from $before to $(pointer)"
+
+niwa key "$m" ctrl+shift+c
+sees $orange 1 > /dev/null || fail "a grid with the screen scope is not on the pointer's monitor"
+niwa key "$m" escape
+gone $orange 1 || fail "the second grid stays after Escape"
+
+# That grid moved the pointer. The mouse reports a move only to a new place.
+niwa move "$m" 400 300; sleep 0.5
+before=$(pointer)
+niwa key "$m" ctrl+shift+m
+sees $yellow 2 > /dev/null || fail "no label on the window's monitor"
+gone $yellow 1 || fail "a label on the pointer's monitor"
+[ "$(pointer)" = "$before" ] || fail "the hints moved the pointer from $before to $(pointer)"
+niwa type "$m" "$label"; sleep 0.5
+niwa key "$m" shift+l
+sees $green 2 > /dev/null || fail "typed $label and Shift+L, but the button was not clicked"

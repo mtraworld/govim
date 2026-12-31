@@ -104,6 +104,10 @@ const (
 	// panels and adjacent tiled windows get hints too.
 	CaptureScopeScreen = "screen"
 
+	// CaptureScopeFocusedScreen scans the whole display the focused window is
+	// on, or the active screen when nothing is focused.
+	CaptureScopeFocusedScreen = "focused_screen"
+
 	// StrategyContour detects interactive targets from the screen image by
 	// edge and contour analysis, an algorithm ported from wl-kbptr.
 	StrategyContour = "contour"

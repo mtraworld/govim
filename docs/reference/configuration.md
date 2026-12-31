@@ -619,7 +619,7 @@ font_size = 12
 | ---------------------------------- | ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`                          | bool         | `true`                   | Turn hints mode on or off                                                                                                                                  |
 | `strategy`                         | string       | `"axtree"`               | Element detection: `"axtree"`, `"vision"`, `"contour"` or `"segment"`. Overridable per app                                                                              |
-| `capture_scope`                    | string       | `"window"`               | Region `vision`, `contour` and `segment` scan: `"window"` (the screen if nothing is focused) or `"screen"`. It also picks the display hints open on, which is the active one for `"screen"` and the focused window's otherwise. Overridable per app and with `neru hints --capture-scope` |
+| `capture_scope`                    | string       | `"window"`               | Region `vision`, `contour` and `segment` scan: `"window"` (the screen if nothing is focused), `"screen"` or `"focused_screen"`. It also picks the display hints open on, which is the active one for `"screen"` and the focused window's otherwise. Overridable per app and with `neru hints --capture-scope` |
 | `hint_characters`                  | string       | `"asdfghjkl"`            | Characters used for labels. Refused if fewer than 2, non-ASCII, or repeated in either case, such as `aA`                                                   |
 | `label_direction`                  | string       | `"normal"`               | `"normal"` or `"reverse"`, see [Choosing a label direction](#choosing-a-label-direction). Overridable per app and with `neru hints --label-direction`      |
 | `label_alternation`                | string       | `"none"`                 | `"none"` or `"halves"`, see [Alternating hands](#alternating-hands) |
@@ -967,7 +967,7 @@ applies is under [Per-app hotkey overrides](#per-app-hotkey-overrides).
 | ---------------------------- | ------ | -------------------------------------------------------------------------------------------- |
 | `bundle_id`                  | string | App bundle ID                                                                                |
 | `strategy`                   | string | `"axtree"`, `"vision"`, `"contour"` or `"segment"`                                           |
-| `capture_scope`              | string | `"window"` or `"screen"`                                                                     |
+| `capture_scope`              | string | `"window"`, `"screen"` or `"focused_screen"`                                                 |
 | `label_direction`            | string | `"normal"` or `"reverse"`                                                                    |
 | `additional_clickable_roles` | array  | Extra roles to treat as clickable, same vocabulary as [`clickable_roles`](#clickable-roles) |
 | `ignore_clickable_check`     | bool   | Hint elements of the clickable roles in this app even when it reports them as disabled. On macOS it also skips the press-action, hidden and hit tests |
@@ -991,7 +991,7 @@ capture_scope = "window"
 | Option              | Type   | Default                       | Description                                                                                                       |
 | ------------------- | ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `enabled`           | bool   | `true`                        | Turn grid mode on or off                                                                                          |
-| `capture_scope`     | string | `"screen"`                    | Region the grid covers. `screen` is the active display and `window` the focused window, or the active display if nothing is focused. `--capture-scope` overrides it   |
+| `capture_scope`     | string | `"screen"`                    | Region the grid covers. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it   |
 | `characters`        | string | `"abcdefghijklmnpqrstuvwxyz"` | Primary grid labels. Cannot be empty or contain non-ASCII                                                        |
 | `sublayer_keys`     | string | `"abcdefghijklmnpqrstuvwxyz"` | Subgrid labels, first 9 used (3×3). Empty uses the grid's label characters. Cannot contain non-ASCII             |
 | `max_label_length`  | int    | `4`                           | Maximum coarse-grid label length (2 to 4). A lower limit enlarges the coarse grid to still cover the screen      |
@@ -1046,7 +1046,7 @@ Neru checks the label sets at three levels.
 | Field           | Type   | Description                                           |
 | --------------- | ------ | ----------------------------------------------------- |
 | `bundle_id`     | string | App bundle ID                                         |
-| `capture_scope` | string | `screen` or `window` region for this app              |
+| `capture_scope` | string | `screen`, `window` or `focused_screen` for this app   |
 | `hotkeys`       | map    | [per-app hotkey overrides](#per-app-hotkey-overrides) |
 
 ## [recursive_grid]
@@ -1066,7 +1066,7 @@ keys = "uijk"   # one key per cell
 | Option            | Type   | Default       | Description                                                                                                     |
 | ----------------- | ------ | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `enabled`         | bool   | `true`        | Turn the mode on or off                                                                                             |
-| `capture_scope`   | string | `"screen"`    | Region the first level covers. `screen` is the active display and `window` the focused window, or the active display if nothing is focused. `--capture-scope` overrides it |
+| `capture_scope`   | string | `"screen"`    | Region the first level covers. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
 | `grid_cols`       | int    | `3`           | Columns, at least 1. Columns times rows must be at least 2 |
 | `grid_rows`       | int    | `3`           | Rows, at least 1. Columns times rows must be at least 2 |
 | `keys`            | string | `"rtyfghvbn"` | Cell selection keys, exactly `grid_cols` times `grid_rows` characters |
@@ -1165,7 +1165,7 @@ capture_scope = "window"
 | Option          | Type   | Default    | Description                                                                                                        |
 | --------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------ |
 | `enabled`       | bool   | `true`     | Turn the mode on or off                                                                                                |
-| `capture_scope` | string | `"screen"` | Region the session starts from. `screen` is the active display and `window` the focused window, or the active display if nothing is focused. `--capture-scope` overrides it |
+| `capture_scope` | string | `"screen"` | Region the session starts from. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
 
 ### Bisect default hotkeys
 
@@ -1230,7 +1230,7 @@ cursor_color = "#FF8800AA"
 | Option          | Type   | Default    | Description                                                                                         |
 | --------------- | ------ | ---------- | --------------------------------------------------------------------------------------------------- |
 | `enabled`       | bool   | `true`     | Turn the mode on or off                                                                             |
-| `capture_scope` | string | `"window"` | What is read. `screen` is the active display and `window` the focused window, or the active display if nothing is focused. `--capture-scope` overrides it |
+| `capture_scope` | string | `"window"` | What is read. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
 
 ### Vim UI
 

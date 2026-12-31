@@ -315,13 +315,15 @@ func (c *Config) ValidateBisect() error {
 // the message. Empty is accepted and read as the default.
 func validateCaptureScope(field, scope string) error {
 	switch scope {
-	case domain.CaptureScopeWindow, domain.CaptureScopeScreen, "":
+	case domain.CaptureScopeWindow, domain.CaptureScopeScreen,
+		domain.CaptureScopeFocusedScreen, "":
 		return nil
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidConfig,
-			"%s must be %q or %q",
+			"%s must be %q, %q, or %q",
 			field, domain.CaptureScopeWindow, domain.CaptureScopeScreen,
+			domain.CaptureScopeFocusedScreen,
 		)
 	}
 }

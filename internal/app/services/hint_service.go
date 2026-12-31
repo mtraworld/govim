@@ -702,7 +702,7 @@ func (s *HintService) scopeBounds(
 			)
 		case area.Screen.Empty():
 			s.logger.Debug("No focused window, scanning the whole screen")
-		case area.Window.Empty():
+		case captureScope == domain.CaptureScopeFocusedScreen || area.Window.Empty():
 			return area.Screen, true
 		default:
 			region, visible := s.clipToScreens(ctx, area.Window)

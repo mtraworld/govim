@@ -26,6 +26,7 @@ func publicWords() []string {
 		domain.StrategyContour, domain.StrategySegment,
 		domain.SegmentTargetsWords, domain.SegmentTargetsPhrases, domain.SegmentTargetsControls,
 		domain.CaptureScopeWindow, domain.CaptureScopeScreen,
+		domain.CaptureScopeFocusedScreen,
 		domain.LabelDirectionNormal, domain.LabelDirectionReverse,
 		domain.LabelAlternationNone, domain.LabelAlternationHalves,
 	})
