@@ -236,9 +236,13 @@ and resets the machine before each check.
 | ----- | ------------ |
 | `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
 | `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
+| `long-page` | Scrolls to the end of a page of 30,000 px with `Shift+G`. The page must get there and take a key within seconds. It skips X11, where one scroll stops after 1500 px. |
+| `modifiers` | Scrolls with Ctrl, which must zoom the page. Then taps Super in a mode, which must open nothing. After the mode, the page must get a letter without a modifier. |
 | `window-grid` | Opens the recursive grid with `--capture-scope window`. It must end where the window does. |
 | `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
 | `scale` | Sets the monitor to 160%. The label must be drawn in the middle of the button, and typing it must click the button. |
+| `resize` | Gives the monitor another size and scale while Neru runs. The next grid must fill it, and a label must be in the middle of the button. |
+| `chromium` | Opens the page in Chromium at 160% and 200%. The label must be drawn in the middle of the button, and typing it must click the button. |
 | `second-monitor` | Gives the second monitor another scale than the first, and opens the page there. Hints and the recursive grid must open on that monitor only, fit it, and click the button. A grid on the first monitor must stay off the second. |
 | `focused-monitor` | Puts the page on the second monitor and the pointer on the first. Hints and a `focused_screen` grid must open on the second, and the pointer must stay where it was. |
 | `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
@@ -256,9 +260,9 @@ all six. The first run builds the machines, which takes minutes:
 cd test/desktop && niwa check sway gnome
 ```
 
-`hints`, `grid`, `window-grid`, `scroll`, `scale`, `second-monitor` and
-`focused-monitor` also run on Windows 11, with Edge and the x86-64 build. CI cannot do that,
-since the machine needs an ARM computer such as a Mac. Give niwa the
+All but `chromium`, `integration` and `compositor` also run on Windows 11, with
+Edge and the x86-64 build. CI cannot do that, since the machine needs an ARM
+computer such as a Mac. Give niwa the
 [installer](https://github.com/y3owk1n/niwa/blob/main/docs/windows.md) once, and
 name the machine:
 
