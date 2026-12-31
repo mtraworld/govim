@@ -119,6 +119,11 @@ func TestBridge_UpdateWakesPipe(t *testing.T) {
 		t.Fatal("FocusEventFD() unavailable")
 	}
 
+	flags, err := unix.FcntlInt(uintptr(eventFD), unix.F_GETFL, 0)
+	if err != nil || flags&unix.O_NONBLOCK == 0 {
+		t.Fatalf("focus pipe flags = (%#x, %v), want non-blocking", flags, err)
+	}
+
 	window := Window{Rect: image.Rect(1, 2, 3, 4), AppID: "a"}
 	bridge.update(window, true)
 
