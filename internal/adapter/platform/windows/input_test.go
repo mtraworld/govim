@@ -3,12 +3,17 @@
 package windows
 
 import (
+	"errors"
 	"image"
 	"math"
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 	"unsafe"
 )
+
+var errRefused = errors.New("refused by the test")
 
 func TestSendInputStructLayout(t *testing.T) {
 	t.Parallel()
@@ -152,6 +157,54 @@ func TestWheelEvents_LongScrollSplit(t *testing.T) {
 				t.Errorf("wheelEvents(%d, %d) travels %d units, want %d",
 					testCase.deltaX, testCase.deltaY, total, testCase.wantUnits)
 			}
+		})
+	}
+}
+
+// Two full records with no gap between them scroll the wrong way.
+func TestSendWheelRecords(t *testing.T) {
+	events := wheelEvents(0, -20_000)
+
+	tests := []struct {
+		name     string
+		failAt   int // the record that is refused, 0 for none
+		wantSent int
+	}{
+		{name: "all in order", wantSent: len(events)},
+		{name: "stops at an error", failAt: 2, wantSent: 2},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var sent []wheelEvent
+
+				start := time.Now()
+
+				err := sendWheelRecords(events, func(flags, data uint32) error {
+					if got, want := time.Since(
+						start,
+					), time.Duration(
+						len(sent),
+					)*wheelRecordGap; got != want {
+						t.Errorf("record %d sent after %v, want %v", len(sent), got, want)
+					}
+
+					sent = append(sent, wheelEvent{flags: flags, data: data})
+					if len(sent) == testCase.failAt {
+						return errRefused
+					}
+
+					return nil
+				})
+				if (err != nil) != (testCase.failAt > 0) {
+					t.Errorf("sendWheelRecords() error = %v", err)
+				}
+
+				if !slices.Equal(sent, events[:testCase.wantSent]) {
+					t.Errorf("sent %+v, want %+v", sent, events[:testCase.wantSent])
+				}
+			})
 		})
 	}
 }

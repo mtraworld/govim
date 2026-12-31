@@ -576,14 +576,15 @@ func appendWheelRecords(events []wheelEvent, flags uint32, units int) []wheelEve
 	return events
 }
 
-// sendWheelRecords posts events in order, wheelRecordGap apart.
-func sendWheelRecords(events []wheelEvent) error {
+// sendWheelRecords passes events to send in order, wheelRecordGap apart. It
+// stops at the first error.
+func sendWheelRecords(events []wheelEvent, send func(flags, data uint32) error) error {
 	for index, event := range events {
 		if index > 0 {
 			time.Sleep(wheelRecordGap)
 		}
 
-		err := sendMouseInput(event.flags, event.data)
+		err := send(event.flags, event.data)
 		if err != nil {
 			return err
 		}
@@ -631,7 +632,7 @@ func scrollWheelNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 	defer hold.release()
 
-	return sendWheelRecords(wheelEvents(deltaX, deltaY))
+	return sendWheelRecords(wheelEvents(deltaX, deltaY), sendMouseInput)
 }
 
 // CurrentCursorPosition returns the current cursor location.

@@ -39,7 +39,7 @@ func (s *sendInputScrollSession) Inject(deltaX, deltaY float64) error {
 	return sendWheelRecords(wheelRecords(
 		int(math.Round(deltaY*wheelUnitsPerPixel)),
 		int(math.Round(-deltaX*wheelUnitsPerPixel)),
-	))
+	), sendMouseInput)
 }
 
 // Close releases the modifier hold.
