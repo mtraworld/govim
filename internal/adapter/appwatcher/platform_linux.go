@@ -14,6 +14,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 )
 
 // The app identity is the app_id (Wayland) or WM_CLASS (X11).
@@ -21,9 +22,6 @@ import (
 // focusPollInterval is the polling period when linux.SubscribeFocusedApp gives
 // no fd. Shorter means faster per-app hotkeys after alt-tab.
 const focusPollInterval = 400 * time.Millisecond
-
-// focusEventPollTimeout bounds one poll() wait so the loop sees cancellation.
-const focusEventPollTimeout = 500 * time.Millisecond
 
 // focusEventSafetyInterval is how often the event loop re-samples with no
 // event, in case one was missed or coalesced.
@@ -180,55 +178,41 @@ func (l *linuxAppWatcher) loopEvent(ctx context.Context, backend string, focusFD
 
 	defer func() { _ = unix.Close(dupFD) }()
 
-	pollFDs := []unix.PollFd{{Fd: int32(dupFD), Events: unix.POLLIN}}
-	nextSafety := time.Now().Add(focusEventSafetyInterval)
+	events, err := fdwatch.New(dupFD)
+	if err != nil {
+		l.watcher.logger.Warn("Watching the focus fd failed, falling back to polling",
+			zap.String("backend", backend),
+			zap.Error(err))
+		l.loopPoll(ctx, backend)
+
+		return
+	}
+
+	defer events.Close()
+
+	safety := time.NewTicker(focusEventSafetyInterval)
+	defer safety.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		default:
-		}
+		case <-safety.C:
+			l.tick(backend)
+		case <-events.Ready():
+			got, open := drainFD(dupFD)
+			if !open {
+				l.watcher.logger.Warn("Focus fd hung up, falling back to polling",
+					zap.String("backend", backend))
+				l.loopPoll(ctx, backend)
 
-		_, err = unix.Poll(pollFDs, int(focusEventPollTimeout/time.Millisecond))
-		if err != nil {
-			if errors.Is(err, unix.EINTR) {
-				continue
+				return
 			}
-			// Fall back to polling so the loop doesn't spin.
-			l.watcher.logger.Warn("Focus fd poll failed, falling back to polling",
-				zap.String("backend", backend),
-				zap.Error(err))
-			l.loopPoll(ctx, backend)
 
-			return
-		}
-
-		revents := pollFDs[0].Revents
-
-		if revents&(unix.POLLHUP|unix.POLLERR|unix.POLLNVAL) != 0 {
-			l.watcher.logger.Warn("Focus fd hung up, falling back to polling",
-				zap.String("backend", backend))
-			l.loopPoll(ctx, backend)
-
-			return
-		}
-
-		if revents&unix.POLLIN != 0 {
-			drainFD(dupFD)
-			l.tick(backend)
-
-			nextSafety = time.Now().Add(focusEventSafetyInterval)
-
-			continue
-		}
-
-		// Timed out. Re-sample only once the safety interval passes, so idle X11
-		// doesn't open a display every tick.
-		if !time.Now().Before(nextSafety) {
-			l.tick(backend)
-
-			nextSafety = time.Now().Add(focusEventSafetyInterval)
+			if got {
+				l.tick(backend)
+				safety.Reset(focusEventSafetyInterval)
+			}
 		}
 	}
 }
@@ -263,42 +247,33 @@ func (l *linuxAppWatcher) loopScreen(ctx context.Context, backend string) {
 	l.watcher.logger.Debug("Using event-driven screen-change updates",
 		zap.String("backend", backend))
 
-	pollFDs := []unix.PollFd{{Fd: int32(dupFD), Events: unix.POLLIN}}
+	events, err := fdwatch.New(dupFD)
+	if err != nil {
+		l.watcher.logger.Warn("Watching the screen fd failed; display hotplug events disabled",
+			zap.String("backend", backend),
+			zap.Error(err))
+
+		return
+	}
+
+	defer events.Close()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		default:
+		case <-events.Ready():
 		}
 
-		_, err = unix.Poll(pollFDs, int(focusEventPollTimeout/time.Millisecond))
-		if err != nil {
-			if errors.Is(err, unix.EINTR) {
-				continue
-			}
-
-			l.watcher.logger.Warn(
-				"Screen fd poll failed; display hotplug events disabled",
-				zap.String("backend", backend),
-				zap.Error(err),
-			)
-
-			return
-		}
-
-		revents := pollFDs[0].Revents
-
-		if revents&(unix.POLLHUP|unix.POLLERR|unix.POLLNVAL) != 0 {
+		got, open := drainFD(dupFD)
+		if !open {
 			l.watcher.logger.Warn("Screen fd hung up; display hotplug events disabled",
 				zap.String("backend", backend))
 
 			return
 		}
 
-		if revents&unix.POLLIN != 0 {
-			drainFD(dupFD)
-
+		if got {
 			// Refresh the cache before the callback re-queries the layout.
 			if l.refreshScreens != nil {
 				l.refreshScreens(backend)
@@ -310,18 +285,24 @@ func (l *linuxAppWatcher) loopScreen(ctx context.Context, backend string) {
 }
 
 // drainFD empties a non-blocking fd so a burst of events becomes one
-// re-sample.
-func drainFD(fd int) {
+// re-sample. It reports whether there was anything to read, and whether the
+// other end is still open.
+func drainFD(descriptor int) (bool, bool) {
 	var buf [64]byte
 
-	for {
-		n, err := unix.Read(fd, buf[:])
-		if n <= 0 || err != nil {
-			return
-		}
+	got := false
 
-		if n < len(buf) {
-			return
+	for {
+		count, err := unix.Read(descriptor, buf[:])
+
+		switch {
+		case errors.Is(err, unix.EINTR):
+		case errors.Is(err, unix.EAGAIN):
+			return got, true
+		case count <= 0:
+			return got, false
+		default:
+			got = true
 		}
 	}
 }

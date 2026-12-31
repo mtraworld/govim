@@ -93,7 +93,10 @@ type Bridge struct {
 
 	fdOnce sync.Once
 	events *os.File
-	notify *os.File
+	// eventFD is events' descriptor. Another events.Fd() would make the pipe
+	// blocking again.
+	eventFD int
+	notify  *os.File
 }
 
 var (
@@ -154,8 +157,8 @@ func (b *Bridge) Bounds() (image.Rectangle, bool, error) {
 
 // FocusEventFD returns a descriptor that becomes readable when the cache
 // changes, for the app watcher to poll. The bridge owns it for the process
-// lifetime. Callers dup it and drain it. It exists before the first answer, so
-// early subscribers wake on that too.
+// lifetime. Callers dup it and drain it, so it is non-blocking. It exists
+// before the first answer, so early subscribers wake on that too.
 func (b *Bridge) FocusEventFD() (int, bool) {
 	b.fdOnce.Do(func() {
 		reader, writer, err := os.Pipe()
@@ -165,22 +168,24 @@ func (b *Bridge) FocusEventFD() (int, bool) {
 			return
 		}
 
-		for _, file := range []*os.File{reader, writer} {
-			err := unix.SetNonblock(int(file.Fd()), true)
+		eventFD := int(reader.Fd())
+
+		for _, descriptor := range []int{eventFD, int(writer.Fd())} {
+			err := unix.SetNonblock(descriptor, true)
 			if err != nil {
 				b.log().
 					Debug("GNOME Shell focus pipe could not be made non-blocking", zap.Error(err))
 			}
 		}
 
-		b.events, b.notify = reader, writer
+		b.events, b.eventFD, b.notify = reader, eventFD, writer
 	})
 
 	if b.events == nil {
 		return -1, false
 	}
 
-	return int(b.events.Fd()), true
+	return b.eventFD, true
 }
 
 func (b *Bridge) beginStart() bool {
