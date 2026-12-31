@@ -226,9 +226,9 @@ To drive Neru from another hotkey tool such as skhd, see
 Write Neru's hotkeys and mode keys as the keys the remapper sends. If you map
 `caps` to `esc`, bind `Escape`.
 
-On Windows, AutoHotkey, PowerToys and kanata work with no setup, and start order
-does not matter. On Linux with Wayland, some remappers need Neru's devices
-excluded. See [Linux setup](linux.md).
+AutoHotkey, PowerToys and kanata work with no setup on Windows, and so does
+kanata on macOS. Start order does not matter. On Linux with Wayland, some
+remappers need Neru's devices excluded. See [Linux setup](linux.md).
 
 ### Keys type the wrong characters
 
