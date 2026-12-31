@@ -62,3 +62,71 @@ func TestIsVirtualInputNode(t *testing.T) {
 		})
 	}
 }
+
+func TestIsRemapperNode(t *testing.T) {
+	t.Parallel()
+
+	const (
+		typing = "7fffffffffffffff fffffffffffffffe"
+		uinput = "devices/virtual/input/input12"
+	)
+
+	tests := []struct {
+		name     string
+		target   string
+		device   string
+		keys     string
+		remapper bool
+	}{
+		{"a remapper", uinput, "keyd virtual keyboard", typing, true},
+		{"Neru's proxy", uinput, "neru-keyboard-proxy", typing, false},
+		{"a uinput mouse", uinput, "ydotool", "70000 0 0 0 0", false},
+		{"a USB keyboard", "devices/pci0000:00/usb1/input/input3", "Keyboard", typing, false},
+		{"no keys", uinput, "Lid", "", false},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			device := filepath.Join(root, testCase.target)
+			class := filepath.Join(root, "class", "input")
+
+			for _, dir := range []string{
+				filepath.Join(device, "event5"),
+				filepath.Join(device, "capabilities"),
+				class,
+			} {
+				err := os.MkdirAll(dir, 0o750)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			for file, content := range map[string]string{
+				"name":             testCase.device,
+				"capabilities/key": testCase.keys,
+			} {
+				err := os.WriteFile(filepath.Join(device, file), []byte(content+"\n"), 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			for link, target := range map[string]string{
+				filepath.Join(device, "event5", "device"): device,
+				filepath.Join(class, "event5"):            filepath.Join(device, "event5"),
+			} {
+				err := os.Symlink(target, link)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if got := isRemapperNode(root, "/dev/input/event5"); got != testCase.remapper {
+				t.Errorf("isRemapperNode = %v, want %v", got, testCase.remapper)
+			}
+		})
+	}
+}

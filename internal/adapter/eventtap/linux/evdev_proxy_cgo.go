@@ -48,6 +48,10 @@ type evdevProxy struct {
 	// them (liftHeldModifiers). Their physical release is swallowed.
 	lifted map[uint16]bool
 
+	// sharedDown is the keys down on the keyboards Neru let go of. releaseLetGo
+	// doesn't release these.
+	sharedDown map[uint16]bool
+
 	// pointerFrame is whether the current frame wrote to the pointer proxy, so
 	// its sync report goes there too.
 	pointerFrame bool
@@ -167,6 +171,7 @@ func newEvdevProxy(logger *zap.Logger) (*evdevProxy, error) {
 		heldByAnother: (*proxyNode).heldByAnother,
 		heldHotkeys:   make(map[uint16]func()),
 		lifted:        make(map[uint16]bool),
+		sharedDown:    make(map[uint16]bool),
 		dispatch:      NewHotkeyDispatcher(),
 	}
 
@@ -222,10 +227,6 @@ func (p *evdevProxy) startSession(session *evdevSession) error {
 	}
 
 	if p.deviceCount() == 0 {
-		if p.capture.pendingCount() > 0 {
-			return errWaylandEvdevGrabPending
-		}
-
 		return errWaylandEvdevUnavailable
 	}
 
@@ -355,6 +356,19 @@ func (p *evdevProxy) refreshKeymap() {
 // buttons go straight to the pointer proxy, unadvertised buttons are dropped
 // (isMouseButton). LED events are dropped since ledLoop writes them.
 func (p *evdevProxy) handle(event waylandEvdevEvent) {
+	if event.letGo != nil {
+		p.releaseLetGo(event.letGo.keys)
+		close(event.letGo.released)
+
+		return
+	}
+
+	if event.shared {
+		p.handleShared(event)
+
+		return
+	}
+
 	switch event.eventType {
 	case evdevEventKey:
 		if isPointerButton(event.code) {
@@ -377,6 +391,28 @@ func (p *evdevProxy) handle(event waylandEvdevEvent) {
 		}
 	case evdevEventMsc:
 		p.emit(event)
+	}
+}
+
+// handleShared matches hotkeys on a key the compositor already got. Nothing is
+// re-emitted, and the forward rule never sees it.
+func (p *evdevProxy) handleShared(event waylandEvdevEvent) {
+	if event.eventType != evdevEventKey || isPointerButton(event.code) ||
+		event.value == evdevValueRepeat {
+		return
+	}
+
+	isDown := event.value == evdevValuePress
+
+	p.sharedDown[event.code] = isDown
+	p.capture.feedKey(event.code, isDown)
+	p.trackGlobal(event.code, isDown)
+
+	switch {
+	case !isDown:
+		p.releaseHotkey(event.code)
+	case p.session == nil && p.capture.modifierName(event.code) == "":
+		p.matchHotkey(event.code)
 	}
 }
 
@@ -640,25 +676,87 @@ func (p *evdevProxy) dropSession() {
 	p.capture.endSession()
 }
 
-// releaseForwarded releases on the proxy every key the rule counts as down,
-// base keys first, then resets the rule. Without it a key held at fail open
-// stays down on the proxy (Hyprland then adds Super to every key).
+// releaseForwarded releases on the proxy every key the rule counts as down, then
+// resets the rule. Without it a key held when the keyboards go back to the
+// compositor stays down on the proxy (Hyprland then adds Super to every key).
 func (p *evdevProxy) releaseForwarded() {
-	var keys, modifiers []uint16
+	var codes []uint16
 
 	for code := range uint16(evdevKeyCodeCount) {
-		switch {
-		case !p.rule.isDown(code):
-		case p.capture.modifierName(code) != "":
-			modifiers = append(modifiers, code)
-		default:
-			keys = append(keys, code)
+		if p.rule.isDown(code) {
+			codes = append(codes, code)
 		}
 	}
 
 	p.rule = forwardRule{}
+	p.releaseKeys(codes)
+}
+
+// releaseLetGo releases the keys and mouse buttons that were down on one
+// keyboard, except keys another keyboard still holds. Their real releases may
+// go to a remapper. If none takes the keyboard, repressModifiers presses the
+// modifiers again.
+func (p *evdevProxy) releaseLetGo(codes []uint16) {
+	var forwarded []uint16
+
+	for _, code := range codes {
+		if isPointerButton(code) {
+			p.releaseButton(code)
+
+			continue
+		}
+
+		if p.rule.release(code) {
+			forwarded = append(forwarded, code)
+		}
+
+		if p.rule.isDown(code) || p.sharedDown[code] {
+			continue
+		}
+
+		p.capture.feedKey(code, false)
+		p.trackGlobal(code, false)
+		p.releaseHotkey(code)
+	}
+
+	p.releaseKeys(forwarded)
+}
+
+// releaseButton releases a mouse button on the pointer proxy. The kernel drops a
+// button that device doesn't have.
+func (p *evdevProxy) releaseButton(code uint16) {
+	if p.emitted != nil {
+		p.emitted(code, evdevValueRelease)
+	}
+
+	p.emitPointer(waylandEvdevEvent{eventType: evdevEventKey, code: code, value: evdevValueRelease})
+	p.emitPointer(waylandEvdevEvent{eventType: evdevEventSyn, code: evdevSynReport})
+	p.pointerFrame = false
+}
+
+// releaseKeys releases codes on the proxy, base keys first. It doesn't use
+// write, which does nothing while failOpen runs.
+func (p *evdevProxy) releaseKeys(codes []uint16) {
+	var keys, modifiers []uint16
+
+	for _, code := range codes {
+		if p.capture.modifierName(code) != "" {
+			modifiers = append(modifiers, code)
+		} else {
+			keys = append(keys, code)
+		}
+	}
+
+	// Else a held Super comes up alone and opens the launcher.
+	if len(modifiers) > 0 {
+		p.cancelModifierShortcut()
+	}
 
 	for _, code := range append(keys, modifiers...) {
+		if p.emitted != nil {
+			p.emitted(code, evdevValueRelease)
+		}
+
 		frame := keyFrame(code, evdevValueRelease)
 		C.neru_evdev_write_events(p.uinputFd, &frame[0], C.int(len(frame)))
 	}

@@ -42,8 +42,13 @@ func (k *testProxyKeyboard) node() *proxyNode {
 	return openProxyNode(k.fd)
 }
 
+// destroy may run twice, by a test and by its cleanup.
 func (k *testProxyKeyboard) destroy() {
-	C.neru_uinput_destroy(k.fd)
+	if k.fd >= 0 {
+		C.neru_uinput_destroy(k.fd)
+	}
+
+	k.fd = -1
 }
 
 // key sends one key event on the keyboard.
@@ -62,4 +67,9 @@ func grabFile(file *os.File, grab bool) error {
 	_, err := C.neru_evdev_grab(C.int(file.Fd()), flag)
 
 	return err
+}
+
+// takeTestKeyboard is takeKeyboard for test files, which can't use cgo.
+func takeTestKeyboard(file *os.File) error {
+	return takeKeyboard(C.int(file.Fd()))
 }

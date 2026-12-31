@@ -8,6 +8,7 @@ package linux
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -41,6 +42,7 @@ func newTestProxy() *evdevProxy {
 	proxy.bindings.Store(&empty)
 	proxy.heldHotkeys = make(map[uint16]func())
 	proxy.lifted = make(map[uint16]bool)
+	proxy.sharedDown = make(map[uint16]bool)
 	proxy.dispatch = NewHotkeyDispatcher()
 
 	return proxy
@@ -901,24 +903,50 @@ func TestEvdevProxy_StartSessionYielded(t *testing.T) {
 	}
 }
 
-// A new keyboard is yielded only while a remapper runs, and a yield refuses
-// sessions.
+// A second remapper that starts while a keyboard is free gets the whole grace.
+func TestEvdevProxy_SecondRemapper(t *testing.T) {
+	t.Parallel()
+
+	keyboard, unplug, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		t.Fatalf("os.Pipe() error = %v", pipeErr)
+	}
+
+	defer func() { _, _ = keyboard.Close(), unplug.Close() }()
+
+	capture := newTestProxy().capture
+	capture.grab = true
+	capture.files = []*os.File{keyboard}
+	capture.devices = map[*os.File]*trackedDevice{keyboard: newTrackedDevice(false, true)}
+	capture.yielded[keyboard.Name()] = 1
+	// Closed, so nothing is grabbed after the wait.
+	capture.stopCh = make(chan struct{})
+	close(capture.stopCh)
+
+	capture.yieldPhysicalKeyboards()
+
+	if got := capture.yielded[keyboard.Name()]; got != 2 {
+		t.Errorf("yields running = %d, want 2, so that the last one takes the keyboard back", got)
+	}
+}
+
+// A new keyboard is yielded only while a remapper runs.
 func TestEvdevProxy_NewKeyboard(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name    string
-		devices map[*os.File]trackedDevice
+		devices map[*os.File]*trackedDevice
 		yields  bool
 	}{
 		{
 			name:    "a remapper runs",
-			devices: map[*os.File]trackedDevice{{}: {virtual: true}},
+			devices: map[*os.File]*trackedDevice{{}: newTrackedDevice(true, false)},
 			yields:  true,
 		},
 		{
 			name:    "only physical keyboards",
-			devices: map[*os.File]trackedDevice{{}: {}},
+			devices: map[*os.File]*trackedDevice{{}: newTrackedDevice(false, false)},
 		},
 	}
 
@@ -937,10 +965,182 @@ func TestEvdevProxy_NewKeyboard(t *testing.T) {
 			if got := proxy.capture.yieldNewKeyboard("/dev/input/none"); got != testCase.yields {
 				t.Errorf("yieldNewKeyboard = %v, want %v", got, testCase.yields)
 			}
+		})
+	}
+}
 
-			refused := errors.Is(proxy.capture.beginSession(), errWaylandEvdevYielded)
-			if refused != testCase.yields {
-				t.Errorf("session refused = %v, want %v", refused, testCase.yields)
+// A keyboard read without a grab already reaches the compositor, so its keys fire
+// hotkeys and are not typed twice.
+func TestEvdevProxy_SharedKeyboard(t *testing.T) {
+	t.Parallel()
+
+	proxy := newTestProxy()
+	proxy.emitted = func(code uint16, _ int32) { t.Errorf("emitted key %d", code) }
+
+	fired := make(chan string, 4)
+	proxy.setBindings(map[string]hotkeyBinding{
+		canonicalChordSignature("Cmd+j"): {
+			press:   func() { fired <- "press" },
+			release: func() { fired <- "release" },
+		},
+	})
+
+	for _, event := range []waylandEvdevEvent{
+		keyEvent(evdevKeyLeftMeta, evdevValuePress),
+		keyEvent(evdevKeyJ, evdevValuePress),
+		keyEvent(evdevKeyJ, evdevValueRepeat),
+		keyEvent(evdevKeyJ, evdevValueRelease),
+		keyEvent(evdevKeyLeftMeta, evdevValueRelease),
+	} {
+		event.shared = true
+		proxy.handle(event)
+
+		if proxy.rule.isDown(event.code) {
+			t.Errorf("key %d counts as forwarded", event.code)
+		}
+	}
+
+	for _, want := range []string{"press", "release"} {
+		select {
+		case got := <-fired:
+			if got != want {
+				t.Fatalf("hotkey fired %q, want %q", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("the hotkey's %s never fired", want)
+		}
+	}
+
+	if !proxy.global.modifiers.allZero() {
+		t.Error("a modifier still counts as held")
+	}
+}
+
+// A keyboard can go back to the compositor with a key down, whose release then
+// never reaches the proxy. Keys held on another keyboard stay down.
+func TestEvdevProxy_LetGoReleasesKeys(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		pressed  []uint16
+		letGo    []uint16
+		released []uint16
+		down     []uint16
+	}{
+		{
+			name:     "a key",
+			pressed:  []uint16{evdevKeyJ},
+			letGo:    []uint16{evdevKeyJ},
+			released: []uint16{evdevKeyJ},
+		},
+		{
+			name:     "Shift is down on another keyboard",
+			pressed:  []uint16{evdevKeyLeftShift, evdevKeyJ},
+			letGo:    []uint16{evdevKeyJ},
+			released: []uint16{evdevKeyJ},
+			down:     []uint16{evdevKeyLeftShift},
+		},
+		{
+			name:    "Shift is down on both",
+			pressed: []uint16{evdevKeyLeftShift, evdevKeyLeftShift},
+			letGo:   []uint16{evdevKeyLeftShift},
+			down:    []uint16{evdevKeyLeftShift},
+		},
+		{
+			name:  "a key a mode kept",
+			letGo: []uint16{evdevKeyJ},
+		},
+		{
+			name:     "a mouse button",
+			pressed:  []uint16{evdevBtnLeft},
+			letGo:    []uint16{evdevBtnLeft},
+			released: []uint16{evdevBtnLeft},
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			proxy := newTestProxy()
+
+			for _, code := range testCase.pressed {
+				proxy.handle(keyEvent(code, evdevValuePress))
+			}
+
+			var got []uint16
+
+			proxy.emitted = func(code uint16, value int32) {
+				if value == evdevValueRelease {
+					got = append(got, code)
+				}
+			}
+
+			released := make(chan struct{})
+			proxy.handle(waylandEvdevEvent{
+				letGo: &keyboardLetGo{keys: testCase.letGo, released: released},
+			})
+
+			select {
+			case <-released:
+			default:
+				t.Error("the keyboard was not told that its keys are released")
+			}
+
+			if !slices.Equal(got, testCase.released) {
+				t.Errorf("released %v, want %v", got, testCase.released)
+			}
+
+			for _, code := range testCase.down {
+				if !proxy.rule.isDown(code) || !proxy.global.pressed[code] {
+					t.Errorf("key %d no longer counts as down", code)
+				}
+			}
+
+			if got := len(proxy.global.pressed); got != len(testCase.down) {
+				t.Errorf("%d keys count as down, want %d", got, len(testCase.down))
+			}
+		})
+	}
+}
+
+// The remapper that takes the keyboard gets the releases of a held hotkey. One
+// pressed again before the handover is done stays held.
+func TestEvdevProxy_LetGoEndsHotkey(t *testing.T) {
+	t.Parallel()
+
+	for _, pressedAgain := range []bool{false, true} {
+		t.Run(fmt.Sprintf("pressed again %v", pressedAgain), func(t *testing.T) {
+			t.Parallel()
+
+			proxy := newTestProxy()
+			proxy.setBindings(map[string]hotkeyBinding{
+				canonicalChordSignature("Cmd+j"): {press: func() {}, release: func() {}},
+			})
+
+			proxy.handle(keyEvent(evdevKeyLeftMeta, evdevValuePress))
+			proxy.handle(keyEvent(evdevKeyJ, evdevValuePress))
+
+			if pressedAgain {
+				for _, value := range []int32{evdevValueRelease, evdevValuePress} {
+					event := keyEvent(evdevKeyJ, value)
+					event.shared = true
+					proxy.handle(event)
+				}
+			}
+
+			proxy.handle(waylandEvdevEvent{letGo: &keyboardLetGo{
+				keys:     []uint16{evdevKeyLeftMeta, evdevKeyJ},
+				released: make(chan struct{}),
+			}})
+
+			if _, held := proxy.heldHotkeys[evdevKeyJ]; held != pressedAgain {
+				t.Errorf("the hotkey counts as held = %v, want %v", held, pressedAgain)
+			}
+
+			if !proxy.global.modifiers.allZero() {
+				t.Error("a modifier still counts as held")
 			}
 		})
 	}
@@ -954,8 +1154,16 @@ func TestEvdevProxy_NewKeyboardInSession(t *testing.T) {
 	proxy := newTestProxy()
 	proxy.forwarding.Store(true)
 	proxy.capture.grab = true
-	proxy.capture.files = []*os.File{nil}
-	proxy.capture.devices = map[*os.File]trackedDevice{{}: {virtual: true}}
+
+	remapper, unplug, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		t.Fatalf("os.Pipe() error = %v", pipeErr)
+	}
+
+	defer func() { _, _ = remapper.Close(), unplug.Close() }()
+
+	proxy.capture.files = []*os.File{remapper}
+	proxy.capture.devices = map[*os.File]*trackedDevice{remapper: newTrackedDevice(true, false)}
 	proxy.capture.sessionLost = make(chan struct{}, 1)
 	proxy.capture.events = make(chan waylandEvdevEvent)
 	// Closed, so nothing is grabbed after the wait.
@@ -1215,12 +1423,9 @@ func TestEvdevProxy_KeyboardGone(t *testing.T) {
 	capture := proxy.capture
 	capture.events = make(chan waylandEvdevEvent, 8)
 	capture.stopCh = make(chan struct{})
-	// Mark it as released on purpose so its reader doesn't rescan /dev/input on
-	// exit.
-	capture.devices = map[*os.File]trackedDevice{device: {released: true}}
-	capture.files = []*os.File{device}
 
-	capture.startReader(device)
+	// Not in capture.devices, so its reader doesn't rescan /dev/input on exit.
+	capture.startReader(device, newTrackedDevice(false, false))
 	writeInputEvent(t, unplug, evdevEventKey, evdevKeyLeftMeta, evdevValuePress)
 	_ = unplug.Close()
 

@@ -9,7 +9,6 @@ package linux
 // uinput keyboard, so it's safe on a desktop.
 
 import (
-	"os"
 	"testing"
 	"time"
 
@@ -28,7 +27,7 @@ func TestWaylandEvdevCapture_KeyboardGone(t *testing.T) {
 	for node == nil && time.Now().Before(deadline) {
 		node = keyboard.node()
 		if node == nil {
-			time.Sleep(waylandEvdevIdlePollInterval)
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 
@@ -43,10 +42,6 @@ func TestWaylandEvdevCapture_KeyboardGone(t *testing.T) {
 		// isn't reading when the keyboard goes away.
 		events: make(chan waylandEvdevEvent),
 		stopCh: make(chan struct{}),
-		// Mark it as released on purpose so its reader doesn't rescan /dev/input on
-		// exit.
-		devices: map[*os.File]trackedDevice{node.file: {released: true}},
-		files:   []*os.File{node.file},
 	}
 
 	// Grab it as the proxy does, so the press and the release queued at unregister
@@ -57,7 +52,8 @@ func TestWaylandEvdevCapture_KeyboardGone(t *testing.T) {
 		t.Fatalf("grabbing the test keyboard: %v", grabErr)
 	}
 
-	capture.startReader(node.file)
+	// Not in capture.devices, so its reader doesn't rescan /dev/input on exit.
+	capture.startReader(node.file, newTrackedDevice(false, false))
 	keyboard.key(evdevKeyLeftMeta, evdevValuePress)
 
 	// Take the press, then the reader blocks handing over the queued sync report.

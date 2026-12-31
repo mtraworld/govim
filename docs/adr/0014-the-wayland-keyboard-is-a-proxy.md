@@ -50,14 +50,16 @@ used to repair that view is deleted, not rewritten: the pre-grab waits,
 listener's reconciliation.
 
 The invariant covers presses the proxy saw, so the proxy has to exist before
-the first one. It is built when the daemon starts, not by the first mode. A
-device is never held with a key down.
+the first one. It is built when the daemon starts, not by the first mode.
 
-A keyboard can be found with a key down under a fresh grab. For example, a
-daemon or a remapper launched from a compositor binding, with the binding's
-modifier still held. That keyboard is released again at once, and grabbed
-once it is idle, polled ten milliseconds apart. That wait is paid once per
-device, never per activation.
+A keyboard can have a key down when Neru takes it. For example, a daemon or a
+remapper launched from a compositor binding, with the binding's modifier still
+held. After the grab, the key's real release reaches only Neru. So Neru first
+writes a release for it into the keyboard's own event node (`takeKeyboard`,
+checked by `TestTakeKeyboard_KeyDown`). The kernel passes that on to every
+reader as if the keyboard sent it, and the compositor sees the key come up. A
+held modifier is then pressed again under the grab, so it carries over to the
+proxy.
 
 It replaces the first version's seeds. Those pushed a key found held as an
 already-forwarded press, so its release would be re-emitted. That was the
@@ -138,12 +140,13 @@ without key events, so it needs none.
   chord-release time, fifty to two hundred milliseconds on every activation,
   and keys typed during it go to the wrong window. The wait is inherent to
   acquiring a grab under a held key, so this path cannot match macOS.
-- **Grab immediately and send the releases of pre-held keys synthetically.**
-  That repairs the compositor's view, but libinput's per-device state cannot
-  be reached from userspace. It still has the chord's modifier down on the
-  physical device and swallows its next press. For a compositor binding such
-  as Super+Enter after a mode, that delivers a bare Enter to the focused
-  application. Rejected for that failure alone.
+- **Grab on demand and first release the held keys through the keyboard's own
+  node.** This record used to say libinput's view of a physical keyboard cannot
+  be reached from userspace. It can, with the write `takeKeyboard` does. So a
+  grab per mode could be instant too, and between modes a remapper would find
+  every keyboard free. It still fails the first point above. With no grab
+  between modes, every hotkey chord also reaches the focused application, and
+  Ctrl+Shift+C would copy there before it opens a mode.
 - **The proxy, opt-in behind a config option.** An option would let a user
   keep the old behaviour. But every option is a cost, and the root guide says
   to pay it only when no single default is right for everyone. There is no
@@ -168,65 +171,75 @@ without key events, so it needs none.
   grab and is left alone. Its virtual output keyboard is captured instead,
   because it carries the user's keys.
 - A remapper can start while the daemon holds the keyboards: launched later,
-  restarted, or started by systemd at the same moment. It then finds them
-  held. Kanata treats the failed grab as a warning and runs with no input
-  until a node is created under `/dev/input`.
+  restarted, or started by systemd at the same moment. Most try to grab once.
+  Kanata treats the failed grab as a warning, and keyd and xremap leave the
+  keyboard alone until a node is created under `/dev/input`.
 
-  So Neru watches for a remapper's output device to appear. That is a uinput
-  keyboard from another process. sysfs files it directly under
-  `devices/virtual/input` (`isVirtualInputNode`, checked by
-  `TestIsVirtualInputNode`). When one appears, Neru yields every physical
-  keyboard the capture holds (`yieldPhysicalKeyboards`).
+  So Neru watches `/dev/input` for two signs of a remapper, and lets go of the
+  physical keyboards at the first.
+  - Its output device appears. That is a uinput keyboard from another process.
+    sysfs files it directly under `devices/virtual/input` (`isRemapperNode`,
+    checked by `TestIsRemapperNode`), and it is there before udev makes the node
+    readable. Keyd creates its output a moment before it grabs.
+  - It opens a keyboard. KMonad and xremap do that before they create an output
+    device. Neru notes its own opens, so they do not count
+    (`TestWaylandEvdevCapture_YieldsOnOpen`).
 
-  Each keyboard is ungrabbed and revoked (`EVIOCREVOKE`) once no key on it is
-  down, so a forwarded press is never separated from its release. The revoke
-  wakes its reader with ENODEV. It leaves the fd dead, not reusable, until the
-  reader closes it.
+  Neru keeps reading a keyboard it let go, without the grab. The compositor gets
+  the same keys, so Neru does not re-emit them. Hotkeys keep working until the
+  remapper grabs the keyboard (`TestEvdevProxy_SharedKeyboard`).
 
-  Kanata grabs its inputs two seconds after creating its output device (its
-  startup delay). So three seconds after yielding, the capture adopts whatever
-  is still free again, which is any keyboard the remapper did not want. The
-  initial scan runs the same yield when it finds such a device, in case a
-  remapper is still inside its delay. Keyd and `kanata --nodelay` grab the
-  moment they start, before their output device can be seen, so they get the
-  keyboards first.
+  A key can be down at that moment, and the remapper will not wait for it. So
+  the proxy releases every key that is down on that keyboard and on no other
+  (`TestEvdevProxy_LetGoReleasesKeys`). Only then does Neru press a held modifier
+  again through the keyboard's node (`TestWaylandEvdevCapture_LetGoOrder`). In the
+  other order the modifier would never seem to come up. But when two keyboards
+  hold Shift and one lets go, wlroots tells the application that no modifier is
+  down.
 
-  Any uinput keyboard from another process looks like a remapper's output. One
-  that is not (a key injector, a controller mapper) costs the same three
-  seconds once. During that time keys reach the compositor unremapped and
-  hotkeys are silent.
+  The remapper may get the real releases. So at the handover the proxy also ends a
+  held hotkey (`TestEvdevProxy_LetGoEndsHotkey`) and releases a held mouse button.
 
-  A mode never pays that cost. A keyboard is not released while a session is
-  capturing keys. The release and a session's start both happen under the
-  device lock, so neither can slip past the other. A session requested while
-  a keyboard is yielded is refused (`TestEvdevProxy_StartSessionYielded`). The
-  mode then falls back to the overlay's keyboard focus, as it does while a key
-  is held.
+  An ungrab takes the kernel around ten milliseconds. Neru writes a marker into
+  the node just before it. The keys ahead of the marker reached only Neru, and
+  the reader re-emits those and nothing after. Each keyboard is let go on its
+  own goroutine, since a remapper grabs all of them at once. A key typed inside
+  those ten milliseconds can miss a held modifier. KMonad opens and grabs
+  inside them, so its first try is mostly refused, and its service tries again.
+
+  Five seconds later Neru takes back every keyboard still free, once no key is
+  down on it. Kanata grabs two seconds after it creates its output, and KMonad's
+  service starts again three seconds after a refused grab.
+
+  Any uinput keyboard from another process looks like a remapper's output, and
+  any program that opens a keyboard looks like a remapper. One that is not costs
+  five seconds in which a hotkey chord also reaches the application and a mode
+  uses the overlay's keyboard focus.
+
+  A keyboard is not let go while a session is capturing keys. That waits for the
+  end of the session (`endSession`), so a remapper that starts inside a mode and
+  tries once misses its keyboard. A session requested while a keyboard is
+  yielded is refused (`TestEvdevProxy_StartSessionYielded`). The mode then falls
+  back to the overlay's keyboard focus.
 - A keyboard can reconnect while a remapper keeps running, for example through
-  a KVM switch. The remapper's output device never goes away, so the yield
-  above does not run. Neru and the remapper then both try to grab the new node.
-  Kanata does not retry a refused grab until another node appears.
-
-  So while Neru captures a remapper's output, it yields a new physical keyboard
-  for the same three seconds before it tries to grab it (`yieldNewKeyboard`,
-  checked by `TestEvdevProxy_NewKeyboard`). For a keyboard the remapper does not
-  want, Neru hotkeys do not work for three seconds after each plug-in.
+  a KVM switch. Neru and the remapper then both try to grab the new node. So
+  while Neru captures a remapper's output, it only reads a new physical keyboard
+  for the same five seconds (`yieldNewKeyboard`, checked by
+  `TestEvdevProxy_NewKeyboard`).
 
   A keyboard can also appear while a mode is open. Its keys would reach the
   focused application. So the mode uses the overlay's keyboard focus until it
   ends (`TestEvdevProxy_NewKeyboardInSession`).
 
-  A remapper can restart during that wait. Neru then yields the keyboard again
-  and starts a new three second wait. Only the last wait on a keyboard ends in a
-  grab.
+  Yields of one keyboard can overlap, as when a second remapper starts while it
+  is free (`TestEvdevProxy_SecondRemapper`). Only the last one takes it back.
 - A remapper that exits releases its input keyboards the moment its output
   device disappears. The released keyboards are existing nodes, so no inotify
-  event announces them. So when a captured device vanishes, Neru rescans
-  `/dev/input`, which adopts them. When the remapper's output device comes back,
-  the yield above hands them over again. After a quick restart the rescan can
-  find the new output device first, so it runs the same yield. A physical
-  keyboard that vanishes while a remapper runs starts no rescan, because the
-  scan could grab a keyboard the remapper is about to take.
+  event announces them. It may also be restarting. So when a remapper's output
+  vanishes, Neru reads the free keyboards at once and takes them after the same
+  five seconds (`awaitRemapper`). When a physical keyboard vanishes, Neru scans
+  `/dev/input` for its new node, except while a remapper runs, because the scan
+  could grab a keyboard the remapper is about to take.
 - A captured device that vanishes with a key down never reports its release.
   The kernel queues one as it unregisters the device. But a read made after
   the device is gone fails before returning it, and a reader frozen across a
@@ -253,9 +266,9 @@ without key events, so it needs none.
   the compositor, so the user's keys and remaps work. What is lost is
   capturing keys for a mode.
 
-  Failing open is the one time the proxy releases a keyboard without waiting
-  for it to be idle. So a key that is down at that moment, whose press the
-  proxy re-emitted, is first released on the proxy keyboard
+  Failing open releases the keyboards at once. So a key that is down at that
+  moment, whose press the proxy re-emitted, is first released on the proxy
+  keyboard
   (`releaseForwarded`, checked by `TestEvdevProxy_FailOpenReleasesKeys`). Its
   physical release goes to the physical device, whose libinput never saw the
   press and drops it. A key left down on the proxy would stay down for the

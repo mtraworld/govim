@@ -30,7 +30,7 @@ func TestProxyNode_HeldByAnother(t *testing.T) {
 	for node == nil && time.Now().Before(deadline) {
 		node = keyboard.node()
 		if node == nil {
-			time.Sleep(waylandEvdevIdlePollInterval)
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 

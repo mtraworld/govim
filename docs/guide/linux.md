@@ -119,43 +119,62 @@ use a tighter distro `udev` or ACL setup.
 At startup Neru logs `Evdev keyboard proxy running`. Its `forwarding` field is
 true when `/dev/uinput` is writable too.
 
-### Key remappers (kanata, keyd)
+### Key remappers
 
-A remapper's auto-detect grabs Neru's devices too, so exclude them. For kanata:
+Neru works with kanata, keyd, xremap, KMonad and input-remapper. Start, restart
+or quit them in any order. Neru leaves a keyboard the remapper holds to it, and
+reads the remapper's output keyboard instead.
 
-```lisp
-(defcfg
-  linux-dev-names-exclude ("neru-keyboard-proxy" "neru-pointer-proxy" "neru-keyboard")
-)
-```
+Some remappers take every keyboard they find, Neru's too. Exclude those:
 
-Or list your physical keyboards in `linux-dev-names-include`. For keyd, exclude
-`-1234:567a`, `-1234:567b` and `-1234:5679` under `[ids]`.
+- **kanata**, in `defcfg`. Or list your own keyboards in
+  `linux-dev-names-include`.
 
-Start order depends on the remapper:
+  ```lisp
+  (defcfg
+    linux-dev-names-exclude ("neru-keyboard-proxy" "neru-pointer-proxy" "neru-keyboard")
+  )
+  ```
 
-- **kanata**
-  - Start order does not matter. Neru leaves a keyboard kanata holds to it and
-    captures kanata's output keyboard.
-  - If kanata starts later, Neru hands it the keyboards, and takes back any it
-    has not claimed after three seconds.
-  - `kanata --nodelay` grabs at once, so start it before Neru.
-- **keyd**
-  - keyd grabs at once, so start it before Neru.
-  - If you restart keyd while Neru runs, run `keyd reload` one to two seconds
-    later. Neru has released the keyboards by then, and keyd grabs them.
+- **keyd**, when `[ids]` has `*`:
 
-With either one:
+  ```ini
+  [ids]
+  *
+  -1234:567a
+  -1234:567b
+  -1234:5679
+  ```
+
+- **xremap**, on its command line, unless you already pick keyboards with
+  `--device`:
+
+  ```bash
+  xremap --watch=device --ignore neru-keyboard-proxy --ignore neru-pointer-proxy \
+    --ignore neru-keyboard config.yml
+  ```
+
+KMonad and input-remapper only take the keyboards you name.
+
+KMonad tries to take the keyboard only once, and that usually fails when Neru
+started first. KMonad's systemd service tries again. If you start KMonad by hand
+and it quits, start it again within five seconds.
+
+What to expect:
 
 - If a remapper grabs a Neru device anyway, Neru releases every keyboard and
   logs why. Mode key capture stays off until the daemon restarts.
 - Write Neru hotkeys as the keys the remapper emits.
+- Start the remapper outside a mode. Neru keeps the keyboards until the mode
+  closes, and most remappers try only once.
+- When a remapper starts or quits, or you plug in a keyboard while one runs,
+  Neru leaves the keyboards free for five seconds. Hotkeys work in that time,
+  and the focused app sees them too.
+- Neru needs about 10 ms to let go of a keyboard when a remapper starts. A
+  letter typed in that time can lose its Shift. A Neru hotkey held on that
+  keyboard ends. So does a mouse drag, if the mouse button is on that keyboard.
 - A remapper output device that also moves the pointer is re-emitted through
   `neru-pointer-proxy`.
-- Neru takes back the keyboards if the remapper quits.
-- When you plug in or reconnect a keyboard, for example through a KVM switch,
-  Neru waits three seconds so the remapper can grab it first. If the remapper
-  does not, Neru grabs it.
 
 ### Other effects of holding the keyboards
 
