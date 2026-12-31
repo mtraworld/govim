@@ -12,10 +12,10 @@ import (
 )
 
 // The X11 hotkey backend shares one Xlib connection between two goroutines: the
-// Register/Unregister caller and the poll loop. Xlib is thread-safe only if
+// Register/Unregister caller and the event loop. Xlib is thread-safe only if
 // XInitThreads runs before the first XOpenDisplay, and Neru never calls it, so
 // the two must never be in the connection at once. Manager.mu is held only for
-// the Go maps, and the poll loop doesn't take it while reading. It takes
+// the Go maps, and the event loop doesn't take it while reading. It takes
 // displayMu.
 //
 // These tests read the sources and have no build tag, so the check runs on a
@@ -34,6 +34,7 @@ var x11DisplayCalls = map[string]struct{}{
 	"XSelectInput":         {},
 	"XUngrabKey":           {},
 	"neru_hotkeys_pending": {},
+	"neru_hotkeys_fd":      {},
 	// XkbGetMap and XkbGetNames are requests on the connection.
 	"neru_hotkeys_keycode_in_layout": {},
 	"neru_hotkeys_root_window":       {},
@@ -64,7 +65,7 @@ var x11DisplayLockHolders = map[string]string{
 	"grab":         "resolves the keycode and installs the grabs as one sequence",
 	"ungrab":       "releases one binding's grabs and flushes them",
 	"nextEvent":    "pending-then-read is one sequence; a read another thread beat it to would block holding the lock",
-	"closeDisplay": "tears the connection down after the poll loop has exited",
+	"closeDisplay": "tears the connection down after the event loop has exited",
 }
 
 // x11DisplayLockCallees are helpers that use the connection without locking
@@ -81,7 +82,7 @@ var x11DisplayLockCallees = map[string]string{
 var x11DisplayLockExemptions = map[string]string{
 	"ensureX11State": "opens the connection, asks it for detectable autorepeat " +
 		"and reads the root window before the state is published to x11States " +
-		"and before the poll loop starts, so there is no second user of the " +
+		"and before the event loop starts, so there is no second user of the " +
 		"connection yet and no lock to take",
 }
 
@@ -130,7 +131,7 @@ func TestXlibCallsHoldDisplayLock(t *testing.T) {
 				t.Errorf(
 					"%s: %s calls %s on the hotkey X11 connection without holding "+
 						"displayMu; Xlib is not thread-safe here (no XInitThreads) "+
-						"and the poll loop is on the same connection, so route the "+
+						"and the event loop is on the same connection, so route the "+
 						"call through an x11HotkeyState method that locks, or add "+
 						"an exemption saying why no other goroutine can be inside "+
 						"the connection here",

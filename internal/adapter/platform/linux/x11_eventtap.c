@@ -41,6 +41,8 @@ void neru_eventtap_ungrab_keyboard(Display *display) {
 	XSync(display, False);
 }
 
+int neru_eventtap_fd(Display *display) { return ConnectionNumber(display); }
+
 int neru_eventtap_pending(Display *display) { return XPending(display); }
 
 int neru_eventtap_next(Display *display, XEvent *event) {

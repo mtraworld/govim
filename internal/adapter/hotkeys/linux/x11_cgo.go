@@ -13,17 +13,15 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"unsafe"
 
 	eventtaplinux "github.com/y3owk1n/neru/v2/internal/adapter/eventtap/linux"
 	_ "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/keyvocab"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
-
-const x11HotkeyPollInterval = 10 * time.Millisecond
 
 // x11CoreModifierMask keeps the eight core modifier bits (Shift, Lock,
 // Control, Mod1 to Mod5).
@@ -44,7 +42,11 @@ type x11HotkeyState struct {
 	root     C.Window
 	bindings map[ports.HotkeyID]x11HotkeyBinding
 	ids      map[string]ports.HotkeyID
-	// Only the poll loop uses held. dispatch runs its callbacks in order off
+	// input signals data on the connection. requeued is sent after a grab or
+	// ungrab, whose requests can move events from the connection to Xlib's queue.
+	input    *fdwatch.Watcher
+	requeued chan struct{}
+	// Only the event loop uses held. dispatch runs its callbacks in order off
 	// that goroutine.
 	held     x11HeldHotkeys
 	dispatch *eventtaplinux.HotkeyDispatcher
@@ -64,6 +66,7 @@ func x11IgnoredModifierMasks() [4]C.uint {
 func (s *x11HotkeyState) grab(keyString string) (x11HotkeyBinding, error) {
 	s.displayMu.Lock()
 	defer s.displayMu.Unlock()
+	defer s.wakeLoop()
 
 	keycode, modifiers, err := parseX11Hotkey(s.display, keyString)
 	if err != nil {
@@ -92,6 +95,7 @@ func (s *x11HotkeyState) grab(keyString string) (x11HotkeyBinding, error) {
 func (s *x11HotkeyState) ungrab(binding x11HotkeyBinding) {
 	s.displayMu.Lock()
 	defer s.displayMu.Unlock()
+	defer s.wakeLoop()
 
 	for _, mask := range x11IgnoredModifierMasks() {
 		C.XUngrabKey(
@@ -123,7 +127,15 @@ func (s *x11HotkeyState) nextEvent() (C.XEvent, bool) {
 	return event, true
 }
 
-// closeDisplay closes the connection. Caller must stop the poll loop first.
+// wakeLoop makes the event loop check Xlib's queue again.
+func (s *x11HotkeyState) wakeLoop() {
+	select {
+	case s.requeued <- struct{}{}:
+	default:
+	}
+}
+
+// closeDisplay closes the connection. Caller must stop the event loop first.
 func (s *x11HotkeyState) closeDisplay() {
 	s.displayMu.Lock()
 	defer s.displayMu.Unlock()
@@ -173,7 +185,7 @@ func (m *Manager) unregisterX11Hotkey(hotkeyID ports.HotkeyID) {
 
 // unregisterAllX11Hotkeys releases every grab and detaches the connection.
 // Caller must hold m.mu, then call the returned func without it to stop the
-// poll loop, which takes m.mu for each key event.
+// event loop, which takes m.mu for each key event.
 func (m *Manager) unregisterAllX11Hotkeys() func() {
 	stateAny, ok := x11States.Load(m)
 	if !ok {
@@ -194,6 +206,7 @@ func (m *Manager) unregisterAllX11Hotkeys() func() {
 		// Stop the loop before closing the display to avoid a use after free.
 		close(state.stopCh)
 		<-state.doneCh
+		state.input.Close()
 
 		state.dispatch.Stop()
 		state.closeDisplay()
@@ -229,12 +242,21 @@ func (m *Manager) ensureX11State() (*x11HotkeyState, error) {
 		)
 	}
 
+	input, err := fdwatch.New(int(C.neru_hotkeys_fd(display)))
+	if err != nil {
+		C.XCloseDisplay(display)
+
+		return nil, err
+	}
+
 	state := &x11HotkeyState{
 		display:  display,
 		root:     C.neru_hotkeys_root_window(display),
 		bindings: make(map[ports.HotkeyID]x11HotkeyBinding),
 		ids:      make(map[string]ports.HotkeyID),
 		held:     make(x11HeldHotkeys),
+		input:    input,
+		requeued: make(chan struct{}, 1),
 		dispatch: eventtaplinux.NewHotkeyDispatcher(),
 		stopCh:   make(chan struct{}),
 		doneCh:   make(chan struct{}),
@@ -249,17 +271,14 @@ func (m *Manager) runX11HotkeyLoop(state *x11HotkeyState) {
 	defer close(state.doneCh)
 
 	for {
-		select {
-		case <-state.stopCh:
-			return
-		default:
-		}
-
-		// Poll so stopCh is checked each iteration and registration never
-		// waits on a keystroke.
 		event, hasEvent := state.nextEvent()
 		if !hasEvent {
-			time.Sleep(x11HotkeyPollInterval)
+			select {
+			case <-state.stopCh:
+				return
+			case <-state.requeued:
+			case <-state.input.Ready():
+			}
 
 			continue
 		}

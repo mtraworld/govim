@@ -24,11 +24,14 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 	"github.com/y3owk1n/neru/v2/internal/domain/keyvocab"
 )
 
 const (
-	x11PollingInterval = 10 * time.Millisecond
+	// x11GrabRetryInterval is how often a mode start retries the grab. The
+	// server doesn't say when the keyboard is free.
+	x11GrabRetryInterval = 10 * time.Millisecond
 
 	// x11GrabWarnAfter is how long a mode start waits for the keyboard before
 	// warning. The server returns AlreadyGrabbed while the activating hotkey
@@ -129,7 +132,7 @@ func (et *EventTap) grabX11Keyboard(display *C.Display) bool {
 			case <-et.stopCh:
 				return false
 			}
-		case <-time.After(x11PollingInterval):
+		case <-time.After(x11GrabRetryInterval):
 		}
 	}
 }
@@ -161,6 +164,14 @@ func (et *EventTap) runX11() {
 			)
 		})
 	}
+
+	input, err := fdwatch.New(int(C.neru_eventtap_fd(display)))
+	if err != nil {
+		et.logger.Error("Mode keys are unavailable", zap.Error(err))
+
+		return
+	}
+	defer input.Close()
 
 	if !et.grabX11Keyboard(display) {
 		return
@@ -199,7 +210,7 @@ func (et *EventTap) runX11() {
 				// Keys may have changed while the window had them.
 				modifiers.resync(x11QueryModifierState(display))
 				x11ForgetReleasedKeys(display, down)
-			case <-time.After(x11PollingInterval):
+			case <-input.Ready():
 			}
 
 			continue
