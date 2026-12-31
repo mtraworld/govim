@@ -123,6 +123,17 @@ func TestCaptureArea(t *testing.T) {
 			focused: true, wantScreen: other, wantRegion: image.Rect(1100, 100, 1500, 500),
 		},
 		{
+			name:  "the whole display of a window elsewhere",
+			scope: domain.CaptureScopeFocusedScreen, window: image.Rect(1100, 100, 1500, 500),
+			focused: true, wantScreen: other, wantRegion: other,
+		},
+		{
+			name:       "the focused_screen scope with nothing focused",
+			scope:      domain.CaptureScopeFocusedScreen,
+			wantScreen: pointerScreen,
+			wantRegion: pointerScreen,
+		},
+		{
 			name:  "a window off the edge is cut to its display",
 			scope: domain.CaptureScopeWindow, window: image.Rect(2800, 1500, 3400, 2000),
 			focused: true, wantScreen: other, wantRegion: image.Rect(2800, 1500, 3000, 1600),

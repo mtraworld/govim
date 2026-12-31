@@ -89,7 +89,7 @@ const (
 	msgRoleValue                = "--role requires a value (use comma-separated: --role=button,link)"
 	msgTextValue                = "--text requires a value (use comma-separated: --text=foo,bar)"
 	msgStrategyValue            = "--strategy requires axtree, vision, contour, or segment"
-	msgCaptureScopeValue        = "--capture-scope requires window or screen"
+	msgCaptureScopeValue        = "--capture-scope requires window, screen or focused_screen"
 	msgLabelDirectionValue      = "--label-direction requires normal or reverse"
 	msgTargetsValue             = `--targets requires JSON listing at least one target with a width and height, as {"hints":[{"x":10,"y":20,"width":80,"height":24}]}`
 	msgZoomToDepthValue         = "--zoom-to-depth requires a non-negative integer"
@@ -119,7 +119,7 @@ const (
 	usageRole                = "Only hint these roles, comma-separated, such as button,link (see 'neru roles'). Repeat to add more"
 	usageText                = "Only hint elements whose text contains one of these, comma-separated and case-insensitive. Repeat to add more. The contour and segment strategies read no text, so nothing in the window matches there"
 	usageStrategy            = "How hints find elements: axtree (accessibility tree), vision (OCR), contour (shape detection) or segment (controls and labels from pixels). " + usageCycle + ", as in --strategy=axtree,vision. " + usageCycleToggle
-	usageCaptureScope        = "Region to work in: window (the focused window) or screen (the whole screen). " + usageCycle + ", as in --capture-scope=window,screen. " + usageCycleToggle
+	usageCaptureScope        = "Region to work in: window (the focused window), screen (the whole screen the cursor is on) or focused_screen (the whole screen the focused window is on). " + usageCycle + ", as in --capture-scope=window,screen. " + usageCycleToggle
 	usageLabelDirection      = "Label order: normal (shorter labels first) or reverse (spread across the alphabet)"
 	usageSplitWord           = "Hint each word of detected text separately. Needs the vision strategy"
 	usageTargets             = "Label these targets instead of scanning, as JSON in the shape 'neru query hints --json' prints. Refuses the flags that decide what a scan collects, and --repeat"
@@ -636,7 +636,11 @@ func ParseStrategy(value string) (string, error) {
 // ParseCaptureScope reads a --capture-scope value. Exported for the hints
 // probe.
 func ParseCaptureScope(value string) (string, error) {
-	if value != domain.CaptureScopeWindow && value != domain.CaptureScopeScreen {
+	switch value {
+	case domain.CaptureScopeWindow,
+		domain.CaptureScopeScreen,
+		domain.CaptureScopeFocusedScreen:
+	default:
 		return "", invalid(msgCaptureScopeValue)
 	}
 

@@ -1353,7 +1353,7 @@ func TestHintService_TextFilterCaptured(t *testing.T) {
 	}
 }
 
-// The scan reads the focused window on another display.
+// The scan reads the focused window on another display, or that whole display.
 func TestHintService_ScanRegionElsewhere(t *testing.T) {
 	t.Parallel()
 
@@ -1367,8 +1367,10 @@ func TestHintService_ScanRegionElsewhere(t *testing.T) {
 		want    image.Rectangle
 	}{
 		{domain.CaptureScopeWindow, true, window},
+		{domain.CaptureScopeFocusedScreen, true, other},
 		{domain.CaptureScopeScreen, true, pointerScreen},
 		{domain.CaptureScopeWindow, false, pointerScreen},
+		{domain.CaptureScopeFocusedScreen, false, pointerScreen},
 	}
 
 	for _, test := range tests {

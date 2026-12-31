@@ -18,6 +18,17 @@ open_page() {
 # Waits until a colour is on the screen and stands still, and prints its box.
 sees() { niwa find "$m" "$1" --monitor "${2:-1}" --wait "${3:-10}" 2> /dev/null; } # COLOUR [MONITOR] [SECONDS]
 
+# Keeps the focus on the window while the pointer moves to another monitor.
+focus_stays() {
+  case $kind in
+    sway | swayfx) niwa run "$m" swaymsg focus_follows_mouse no > /dev/null ;;
+    scroll) niwa run "$m" scrollmsg focus_follows_mouse no > /dev/null ;;
+    hyprland) niwa run "$m" hyprctl keyword input:follow_mouse 0 > /dev/null ;;
+  esac
+}
+
+pointer() { niwa run "$m" neru query cursor --json | jq -c '[.x, .y]'; }
+
 gone() { # COLOUR [MONITOR]
   for _ in $(seq 25); do niwa find "$m" "$1" --monitor "${2:-1}" > /dev/null 2>&1 || return 0; sleep 0.2; done
   return 1

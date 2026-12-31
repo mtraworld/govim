@@ -251,7 +251,7 @@ func hintsCases() []hintsCase {
 		{
 			name:      "bad capture scope",
 			breakIt:   func(c *Config) { c.Hints.CaptureScope = "desk" },
-			message:   "[INVALID_CONFIG] hints.capture_scope must be \"window\" or \"screen\"",
+			message:   "[INVALID_CONFIG] hints.capture_scope must be \"window\", \"screen\", or \"focused_screen\"",
 			placement: HintPlacementBottom,
 		},
 		{

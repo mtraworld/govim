@@ -114,7 +114,7 @@ text = "#E8EEFF"
 [hints]
 enabled = true
 strategy = "axtree"                         # axtree, vision, contour, segment
-capture_scope = "window"                    # window, screen
+capture_scope = "window"                    # window, screen, focused_screen
 hint_characters = "asdfghjkl"
 label_direction = "normal"                  # normal, reverse
 label_alternation = "none"                  # none, halves
@@ -256,7 +256,7 @@ enabled = false                             # Scan again while hints are open wh
 # See https://github.com/y3owk1n/neru/blob/main/docs/reference/configuration.md#grid
 [grid]
 enabled = true
-capture_scope = "screen"                    # screen, window
+capture_scope = "screen"                    # screen, window, focused_screen
 characters = "abcdefghijklmnpqrstuvwxyz"
 sublayer_keys = "abcdefghijklmnpqrstuvwxyz" # First 9 used (empty = infer from characters)
 max_label_length = 4                        # 2-4
@@ -291,7 +291,7 @@ border_width = 1
 # See https://github.com/y3owk1n/neru/blob/main/docs/reference/configuration.md#recursive_grid
 [recursive_grid]
 enabled = true
-capture_scope = "screen"                    # screen, window
+capture_scope = "screen"                    # screen, window, focused_screen
 grid_cols = 3                               # >= 1
 grid_rows = 3                               # >= 1
 keys = "rtyfghvbn"                          # grid_cols * grid_rows chars
@@ -340,7 +340,7 @@ sub_key_preview_label_char = ""             # Empty = use key
 # See https://github.com/y3owk1n/neru/blob/main/docs/reference/configuration.md#bisect
 [bisect]
 enabled = true
-capture_scope = "screen"                    # screen, window
+capture_scope = "screen"                    # screen, window, focused_screen
 
 [bisect.animation]
 enabled = true
@@ -391,7 +391,7 @@ sub_key_preview_label_char = ""
 # See https://github.com/y3owk1n/neru/blob/main/docs/reference/configuration.md#vim
 [vim]
 enabled = true
-capture_scope = "window"                    # window | screen
+capture_scope = "window"                    # window, screen, focused_screen
 
 [vim.ui]
 font_size = 13

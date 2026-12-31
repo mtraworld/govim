@@ -407,14 +407,9 @@ func (c *Config) validateHintVocabulary() error {
 		)
 	}
 
-	switch c.Hints.CaptureScope {
-	case domain.CaptureScopeWindow, domain.CaptureScopeScreen, "":
-	default:
-		return derrors.Newf(
-			derrors.CodeInvalidConfig,
-			"hints.capture_scope must be %q or %q",
-			domain.CaptureScopeWindow, domain.CaptureScopeScreen,
-		)
+	scopeErr := validateCaptureScope("hints.capture_scope", c.Hints.CaptureScope)
+	if scopeErr != nil {
+		return scopeErr
 	}
 
 	switch c.Hints.LabelDirection {

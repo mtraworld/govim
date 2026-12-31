@@ -61,7 +61,9 @@ func (h *handlerState) resolveCaptureScope(
 func (h *handlerState) captureArea(mode, scope string) (image.Rectangle, image.Rectangle) {
 	pointerScreen := h.pointerScreen(h.ctx)
 
-	if scope != domain.CaptureScopeWindow || h.system == nil {
+	followsWindow := scope == domain.CaptureScopeWindow ||
+		scope == domain.CaptureScopeFocusedScreen
+	if !followsWindow || h.system == nil {
 		return pointerScreen, pointerScreen
 	}
 
@@ -70,6 +72,10 @@ func (h *handlerState) captureArea(mode, scope string) (image.Rectangle, image.R
 		h.warnWindowUnreported(mode, err)
 
 		return pointerScreen, pointerScreen
+	}
+
+	if scope == domain.CaptureScopeFocusedScreen {
+		return area.Screen, area.Screen
 	}
 
 	if area.Window.Empty() {
