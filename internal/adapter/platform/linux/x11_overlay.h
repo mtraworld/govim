@@ -61,6 +61,9 @@ void neru_x11_overlay_resize(NeruX11Overlay *overlay);
 // Multiplies every coordinate a caller gives by pixels. For GNOME, where a
 // scaled display makes Xwayland's root larger than the desktop.
 void neru_x11_overlay_set_pixels(NeruX11Overlay *overlay, int pixels);
+// Keeps drawing inside a box until the matching unclip.
+void neru_x11_overlay_clip(NeruX11Overlay *overlay, double x, double y, double width, double height);
+void neru_x11_overlay_unclip(NeruX11Overlay *overlay);
 void neru_x11_overlay_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, unsigned int fill, unsigned int stroke,
     double stroke_width);
