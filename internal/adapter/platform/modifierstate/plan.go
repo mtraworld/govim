@@ -32,6 +32,12 @@ type Edit struct {
 	Physical bool
 }
 
+// LetGo reports whether the user let go of a marked key, given the keycodes real
+// keyboards hold now.
+func (e Edit) LetGo(physical []uint32) bool {
+	return e.Physical && !slices.Contains(physical, e.Keycode)
+}
+
 // Plan is the pair of edits that make the keyboard present exactly the
 // requested modifiers for the length of one injection.
 type Plan struct {
@@ -121,7 +127,7 @@ func (p Plan) WithoutReleased(physical []uint32) Plan {
 	var kept []Edit
 
 	for _, edit := range p.Suppress {
-		if !edit.Physical || slices.Contains(physical, edit.Keycode) {
+		if !edit.LetGo(physical) {
 			kept = append(kept, edit)
 		}
 	}

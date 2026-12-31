@@ -72,6 +72,10 @@ func x11HoldModifiersFor(
 
 	if len(hold.plan.Suppress) > 0 {
 		physical, _ := x11PhysicalKeycodes(display)
+
+		// Plan again after asking the keyboards. A key let go of in between would
+		// look like one that a program holds.
+		hold.plan = modifierstate.PlanFor(x11ModifierKeys(display), modifiers)
 		hold.plan.MarkPhysical(physical)
 	}
 
@@ -96,6 +100,11 @@ func (h x11ModifierHold) inject(edit modifierstate.Edit, pressed bool) {
 		recordSyntheticModifier(edit.Modifier, pressed)
 	}
 
+	h.send(edit, pressed)
+}
+
+// send presses or releases one plan key without announcing it.
+func (h x11ModifierHold) send(edit modifierstate.Edit, pressed bool) {
 	state := C.int(0)
 	if pressed {
 		state = 1
@@ -120,8 +129,23 @@ func (h x11ModifierHold) release() {
 		plan = plan.WithoutReleased(physical)
 	}
 
-	for _, edit := range plan.Restore(x11HeldModifierKeycodes(h.display)) {
+	restored := plan.Restore(x11HeldModifierKeycodes(h.display))
+	if len(restored) == 0 {
+		return
+	}
+
+	for _, edit := range restored {
 		h.inject(edit, true)
+	}
+
+	// The user may have let go just before that press. The release isn't
+	// announced, since the tap should take it as the user's.
+	if physical, ok := x11PhysicalKeycodes(h.display); ok {
+		for _, edit := range restored {
+			if edit.LetGo(physical) {
+				h.send(edit, false)
+			}
+		}
 	}
 }
 
