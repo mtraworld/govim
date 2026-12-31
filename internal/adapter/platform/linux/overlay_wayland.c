@@ -1337,6 +1337,11 @@ void neru_wayland_overlay_rect(
 		double scr_x = x - scr->x;
 		double scr_y = y - scr->y;
 
+		// A cell on the next output only touches this one. Its outline is
+		// centered on the edge, so half of it would show here.
+		if (scr_x >= scr->width || scr_y >= scr->height || scr_x + width <= 0 || scr_y + height <= 0)
+			continue;
+
 		cairo_t *cr = scr->cr;
 		cairo_save(cr);
 		cairo_rectangle(cr, scr_x, scr_y, width, height);

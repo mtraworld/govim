@@ -173,6 +173,17 @@ func (o *x11Overlay) rectPrim(
 	bounds image.Rectangle,
 	fill, border uint32, lineWidth float64,
 ) {
+	// One window covers every monitor, so half of a line on the active screen's
+	// edge would show on the next one.
+	if clip := o.activeScreen; bounds.Overlaps(clip) {
+		C.neru_x11_overlay_clip(
+			o.raw,
+			C.double(clip.Min.X), C.double(clip.Min.Y),
+			C.double(clip.Dx()), C.double(clip.Dy()),
+		)
+		defer C.neru_x11_overlay_unclip(o.raw)
+	}
+
 	C.neru_x11_overlay_rect(
 		o.raw,
 		C.double(bounds.Min.X), C.double(bounds.Min.Y),

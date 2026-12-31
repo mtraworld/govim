@@ -473,6 +473,14 @@ static void neru_x11_overlay_mark_shape(
 	neru_x11_overlay_mark(overlay, left + outer_width - corner, top + outer_height - corner, corner, corner);
 }
 
+void neru_x11_overlay_clip(NeruX11Overlay *overlay, double x, double y, double width, double height) {
+	cairo_save(overlay->cr);
+	cairo_rectangle(overlay->cr, x, y, width, height);
+	cairo_clip(overlay->cr);
+}
+
+void neru_x11_overlay_unclip(NeruX11Overlay *overlay) { cairo_restore(overlay->cr); }
+
 void neru_x11_overlay_rect(
     NeruX11Overlay *overlay, double x, double y, double width, double height, unsigned int fill, unsigned int stroke,
     double stroke_width) {
