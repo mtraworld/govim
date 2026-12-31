@@ -34,7 +34,7 @@ func TestManager_UnregisterAllDuringPress(t *testing.T) {
 		t.Fatalf("registering %s: %v", key, err)
 	}
 
-	// Hold UnregisterAll at the lock, so the press below reaches the poll loop
+	// Hold UnregisterAll at the lock, so the press below reaches the event loop
 	// just before UnregisterAll takes it.
 	manager.mu.RLock()
 
@@ -53,7 +53,7 @@ func TestManager_UnregisterAllDuringPress(t *testing.T) {
 
 	feedErr := inject.FeedKeyX11(key)
 
-	time.Sleep(10 * x11HotkeyPollInterval)
+	time.Sleep(100 * time.Millisecond)
 	manager.mu.RUnlock()
 
 	if feedErr != nil {

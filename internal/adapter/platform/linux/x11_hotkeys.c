@@ -16,6 +16,8 @@ int neru_hotkeys_set_detectable_autorepeat(Display *display) {
 	return supported ? 1 : 0;
 }
 
+int neru_hotkeys_fd(Display *display) { return ConnectionNumber(display); }
+
 int neru_hotkeys_pending(Display *display) { return XPending(display); }
 
 int neru_xevent_type(XEvent *ev) { return ev->type; }
