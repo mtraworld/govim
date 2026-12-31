@@ -8,6 +8,7 @@ package linux
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -41,6 +42,7 @@ func newTestProxy() *evdevProxy {
 	proxy.bindings.Store(&empty)
 	proxy.heldHotkeys = make(map[uint16]func())
 	proxy.lifted = make(map[uint16]bool)
+	proxy.sharedDown = make(map[uint16]bool)
 	proxy.dispatch = NewHotkeyDispatcher()
 
 	return proxy
@@ -1103,35 +1105,44 @@ func TestEvdevProxy_LetGoReleasesKeys(t *testing.T) {
 	}
 }
 
-// The remapper that takes the keyboard gets the releases of a held hotkey.
+// The remapper that takes the keyboard gets the releases of a held hotkey. One
+// pressed again before the handover is done stays held.
 func TestEvdevProxy_LetGoEndsHotkey(t *testing.T) {
 	t.Parallel()
 
-	proxy := newTestProxy()
-	released := make(chan struct{}, 1)
+	for _, pressedAgain := range []bool{false, true} {
+		t.Run(fmt.Sprintf("pressed again %v", pressedAgain), func(t *testing.T) {
+			t.Parallel()
 
-	proxy.setBindings(map[string]hotkeyBinding{
-		canonicalChordSignature("Cmd+j"): {
-			press:   func() {},
-			release: func() { released <- struct{}{} },
-		},
-	})
+			proxy := newTestProxy()
+			proxy.setBindings(map[string]hotkeyBinding{
+				canonicalChordSignature("Cmd+j"): {press: func() {}, release: func() {}},
+			})
 
-	proxy.handle(keyEvent(evdevKeyLeftMeta, evdevValuePress))
-	proxy.handle(keyEvent(evdevKeyJ, evdevValuePress))
-	proxy.handle(waylandEvdevEvent{letGo: &keyboardLetGo{
-		keys:     []uint16{evdevKeyLeftMeta, evdevKeyJ},
-		released: make(chan struct{}),
-	}})
+			proxy.handle(keyEvent(evdevKeyLeftMeta, evdevValuePress))
+			proxy.handle(keyEvent(evdevKeyJ, evdevValuePress))
 
-	select {
-	case <-released:
-	case <-time.After(time.Second):
-		t.Error("the hotkey still counts as held")
-	}
+			if pressedAgain {
+				for _, value := range []int32{evdevValueRelease, evdevValuePress} {
+					event := keyEvent(evdevKeyJ, value)
+					event.shared = true
+					proxy.handle(event)
+				}
+			}
 
-	if !proxy.global.modifiers.allZero() {
-		t.Error("a modifier still counts as held")
+			proxy.handle(waylandEvdevEvent{letGo: &keyboardLetGo{
+				keys:     []uint16{evdevKeyLeftMeta, evdevKeyJ},
+				released: make(chan struct{}),
+			}})
+
+			if _, held := proxy.heldHotkeys[evdevKeyJ]; held != pressedAgain {
+				t.Errorf("the hotkey counts as held = %v, want %v", held, pressedAgain)
+			}
+
+			if !proxy.global.modifiers.allZero() {
+				t.Error("a modifier still counts as held")
+			}
+		})
 	}
 }
 

@@ -48,6 +48,10 @@ type evdevProxy struct {
 	// them (liftHeldModifiers). Their physical release is swallowed.
 	lifted map[uint16]bool
 
+	// sharedDown is the keys down on the keyboards Neru let go of. releaseLetGo
+	// doesn't release these.
+	sharedDown map[uint16]bool
+
 	// pointerFrame is whether the current frame wrote to the pointer proxy, so
 	// its sync report goes there too.
 	pointerFrame bool
@@ -167,6 +171,7 @@ func newEvdevProxy(logger *zap.Logger) (*evdevProxy, error) {
 		heldByAnother: (*proxyNode).heldByAnother,
 		heldHotkeys:   make(map[uint16]func()),
 		lifted:        make(map[uint16]bool),
+		sharedDown:    make(map[uint16]bool),
 		dispatch:      NewHotkeyDispatcher(),
 	}
 
@@ -399,6 +404,7 @@ func (p *evdevProxy) handleShared(event waylandEvdevEvent) {
 
 	isDown := event.value == evdevValuePress
 
+	p.sharedDown[event.code] = isDown
 	p.capture.feedKey(event.code, isDown)
 	p.trackGlobal(event.code, isDown)
 
@@ -704,7 +710,7 @@ func (p *evdevProxy) releaseLetGo(codes []uint16) {
 			forwarded = append(forwarded, code)
 		}
 
-		if p.rule.isDown(code) {
+		if p.rule.isDown(code) || p.sharedDown[code] {
 			continue
 		}
 
