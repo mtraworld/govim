@@ -122,7 +122,7 @@ typedef struct {
 	struct wl_surface *keyboard_focus;
 	int focus_lost;
 
-	int event_fd;
+	int event_fd;  // eventfd that wakes the keyboard poller
 	int running;
 
 	NeruWaylandKeyRing key_ring;
@@ -184,6 +184,9 @@ int neru_wayland_overlay_badge(NeruWaylandOverlay *overlay, int slot, int x, int
 // Takes badge slot off the screen.
 void neru_wayland_overlay_hide_badge(NeruWaylandOverlay *overlay, int slot);
 int neru_wayland_overlay_poll(NeruWaylandOverlay *overlay);
+// Readable when neru_wayland_overlay_poll has work. The overlay owns both.
+int neru_wayland_overlay_display_fd(NeruWaylandOverlay *overlay);
+int neru_wayland_overlay_event_fd(NeruWaylandOverlay *overlay);
 const char *neru_wayland_overlay_get_key(NeruWaylandOverlay *overlay);
 // The typed character of the key neru_wayland_overlay_get_key last returned,
 // "" for none.

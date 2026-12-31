@@ -19,6 +19,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/manager"
 	"github.com/y3owk1n/neru/v2/internal/adapter/overlay/render/badge"
 	_ "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 	_ "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/wlr_protocol"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
@@ -126,18 +127,30 @@ func (o *wlrootsOverlay) setKeyboardCaptureEnabled(enabled bool) {
 	C.neru_wayland_overlay_set_keyboard_capture(o.raw, cEnabled)
 }
 
-// keyboardPoller pumps the wl_display for keyboard events and forwards decoded
-// keys to wlrootsKeyboardCh, taking the render mutex around every native call.
+// keyboardPoller waits for the wl_display, pumps it for keyboard events and
+// forwards decoded keys to wlrootsKeyboardCh, taking the render mutex around
+// every native call.
 func (o *wlrootsOverlay) keyboardPoller() {
 	defer close(o.doneCh)
 
-	const pollInterval = 5 * time.Millisecond
+	input, err := fdwatch.New(
+		int(C.neru_wayland_overlay_display_fd(o.raw)),
+		int(C.neru_wayland_overlay_event_fd(o.raw)),
+	)
+	if err != nil {
+		if o.logger != nil {
+			o.logger.Error("Wayland overlay keyboard reader did not start", zap.Error(err))
+		}
+
+		return
+	}
+	defer input.Close()
 
 	for {
 		select {
 		case <-o.stopCh:
 			return
-		default:
+		case <-input.Ready():
 		}
 
 		var keys []manager.TypedKey
@@ -176,15 +189,11 @@ func (o *wlrootsOverlay) keyboardPoller() {
 			o.renderMu.Unlock()
 		}
 
-		if len(keys) > 0 {
-			for _, k := range keys {
-				select {
-				case wlrootsKeyboardCh <- k:
-				default:
-				}
+		for _, k := range keys {
+			select {
+			case wlrootsKeyboardCh <- k:
+			default:
 			}
-		} else {
-			time.Sleep(pollInterval)
 		}
 	}
 }
