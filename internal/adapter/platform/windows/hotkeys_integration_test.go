@@ -48,6 +48,11 @@ func TestHotkeyRegistry_RealPress(t *testing.T) {
 		t.Fatalf("RegisterWithRelease: %v", err)
 	}
 
+	t.Cleanup(func() {
+		sendPhysicalKey(t, vkF20, true)
+		registry.Unregister(first)
+	})
+
 	sendPhysicalKey(t, vkF20, false)
 	expect("press")
 	sendPhysicalKey(t, vkF20, true)
@@ -69,4 +74,10 @@ func TestHotkeyRegistry_RealPress(t *testing.T) {
 	}
 
 	expect("second")
+
+	select {
+	case got := <-events:
+		t.Fatalf("a hotkey reported %q once more", got)
+	case <-time.After(100 * time.Millisecond):
+	}
 }
