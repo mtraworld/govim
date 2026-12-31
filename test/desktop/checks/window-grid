@@ -1,0 +1,14 @@
+#!/bin/bash
+# With the window scope, the grid covers the focused window, not the monitor.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_neru; open_page
+page=$(sees $purple)
+niwa key "$m" ctrl+shift+w
+grid=$(sees $orange) || fail "the hotkey shows no grid"
+echo "the page is at $page, the grid at $grid"
+# The page ends where its window does, except for the scroll bar of Edge and a border.
+# Openbox draws one of 5 px, and half of the outline is outside of that.
+awk '{ left = $1 - $5; right = $5 + $7 - $1 - $3; bottom = $6 + $8 - $2 - $4
+  exit left < -8 || left > 8 || right < -8 || right > 25 || bottom < -8 || bottom > 8 }' <<< "$page $grid" ||
+  fail "the grid does not end where the window does"

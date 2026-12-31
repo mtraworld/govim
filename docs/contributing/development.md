@@ -236,27 +236,28 @@ and resets the machine before each check.
 | ----- | ------------ |
 | `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
 | `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
+| `window-grid` | Opens the recursive grid with `--capture-scope window`. It must end where the window does. |
 | `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
 | `second-monitor` | Opens the page on the second monitor. The label must be drawn in the middle of the button there, and typing it must click the button. |
 | `focused-monitor` | Puts the page on the second monitor and the pointer on the first. Hints and a `focused_screen` grid must open on the second, and the pointer must stay where it was. |
 | `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
 | `compositor` | Runs `integration` and `hints` again on X11 with picom. The other X11 checks have no compositor. |
 
-CI runs all of them on GNOME, KDE Plasma, Hyprland, Sway, and X11 with Openbox,
+CI runs all of them on GNOME, KDE Plasma, Hyprland, niri, Sway, and X11 with Openbox,
 in one job each. A failed job fails the run, but the ruleset does not require these
 jobs, so it does not block a merge. A failed job uploads `desktop-MACHINE`, with
 the steps of the check, a screenshot from before each one, and the log of Neru.
 
 To run them on your computer, install niwa and name the machines, or none for
-all five. The first run builds the machines, which takes minutes:
+all six. The first run builds the machines, which takes minutes:
 
 ```bash
 cd test/desktop && niwa check sway gnome
 ```
 
-`hints`, `grid`, `scroll`, `second-monitor` and `focused-monitor` also run on
-Windows 11, with Edge and the x86-64 build. CI cannot do that, since the machine
-needs an ARM computer such as a Mac. Give niwa the
+`hints`, `grid`, `window-grid`, `scroll`, `second-monitor` and `focused-monitor`
+also run on Windows 11, with Edge and the x86-64 build. CI cannot do that,
+since the machine needs an ARM computer such as a Mac. Give niwa the
 [installer](https://github.com/y3owk1n/niwa/blob/main/docs/windows.md) once, and
 name the machine:
 
