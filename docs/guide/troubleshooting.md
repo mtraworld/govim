@@ -221,6 +221,15 @@ Shortcuts** on macOS, or move Neru's binding:
 To drive Neru from another hotkey tool such as skhd, see
 [Recipes](recipes.md#leave-global-hotkeys-to-another-tool).
 
+### A remapped key does the wrong thing in Neru
+
+Write Neru's hotkeys and mode keys as the keys the remapper sends. If you map
+`caps` to `esc`, bind `Escape`.
+
+On Windows, AutoHotkey, PowerToys and kanata work with no setup, and start order
+does not matter. On Linux with Wayland, some remappers need Neru's devices
+excluded. See [Linux setup](linux.md).
+
 ### Keys type the wrong characters
 
 Neru reads keys through your OS keyboard layout. Check the layout is selected

@@ -179,24 +179,30 @@ func (h *KeyboardHook) Stop() {
 
 // keyboardHookProc is the WH_KEYBOARD_LL procedure for the installed hook.
 //
+// Every key goes down the hook chain first, and Neru handles only what comes
+// back unclaimed. Windows calls the newest hook first, and this one is as new as
+// the open mode, so it would otherwise take a key before the user's remapper
+// sees it. What the remapper sends instead arrives as a key of its own.
+//
 // lParam is an unsafe.Pointer so the KBDLLHOOKSTRUCT cast passes go vet's
 // unsafeptr check.
 func keyboardHookProc(code int, wParam uintptr, lParam unsafe.Pointer) uintptr {
-	if code < 0 {
-		ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
-
-		return ret
-	}
+	claimed, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
 
 	current := activeKeyboardHook.Load()
-	if current == nil {
-		ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
-
-		return ret
+	if code < 0 || claimed != 0 || current == nil {
+		return claimed
 	}
 
-	kbd := (*kbdLLHookStruct)(lParam)
+	if current.handle(wParam, (*kbdLLHookStruct)(lParam)) {
+		return 1
+	}
 
+	return 0
+}
+
+// handle reports whether Neru takes a key no other hook claimed.
+func (h *KeyboardHook) handle(wParam uintptr, kbd *kbdLLHookStruct) bool {
 	isUp := wParam == wmKeyUp || wParam == wmSysKeyUp || kbd.flags&llkhfUp != 0
 
 	// Skip keys Neru injected (neruInjectedTag). The modifier down and up a
@@ -210,17 +216,14 @@ func keyboardHookProc(code int, wParam uintptr, lParam unsafe.Pointer) uintptr {
 	remapped := !isUp && kbd.flags&llkhfInjected != 0 && takenKey.Load() == kbd.vkCode
 
 	if injected || remapped {
-		ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
-		if ret == 0 {
-			noteFedKeyArrived(kbd.vkCode, isUp)
-		}
+		noteFedKeyArrived(kbd.vkCode, isUp)
 
-		return ret
+		return false
 	}
 
 	// Input sent from the hook lands before the event it handles, so the mask
 	// goes in ahead of the release.
-	if isUp && current.maskModifierTaps.Load() && opensOnLoneTap(uint16(kbd.vkCode)) {
+	if isUp && h.maskModifierTaps.Load() && opensOnLoneTap(uint16(kbd.vkCode)) {
 		tapMenuMask()
 	}
 
@@ -239,13 +242,7 @@ func keyboardHookProc(code int, wParam uintptr, lParam unsafe.Pointer) uintptr {
 
 	// An unnamed key down still goes to the callback. The callback lets it
 	// through.
-	if (key != "" || !isUp) && current.callback(key, text, isUp) {
-		return 1
-	}
-
-	ret, _, _ := procCallNextHookEx.Call(0, uintptr(code), wParam, uintptr(lParam))
-
-	return ret
+	return (key != "" || !isUp) && h.callback(key, text, isUp)
 }
 
 func (h *KeyboardHook) run() {
