@@ -230,42 +230,60 @@ func TestLinuxAppWatcherWakesOnFD(t *testing.T) {
 
 // A dead focus source falls back to polling.
 func TestLinuxAppWatcherFDHangup(t *testing.T) {
-	var pipeFDs [2]int
-
-	err := unix.Pipe2(pipeFDs[:], unix.O_NONBLOCK|unix.O_CLOEXEC)
-	if err != nil {
-		t.Fatalf("unix.Pipe2: %v", err)
+	tests := []struct {
+		name    string
+		running bool
+	}{
+		{"before the start", false},
+		{"while running", true},
 	}
 
-	t.Cleanup(func() { _ = unix.Close(pipeFDs[0]) })
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			var pipeFDs [2]int
 
-	sampled := make(chan struct{}, 64)
-
-	poller := &linuxAppWatcher{
-		identity: func(string) (string, bool) {
-			select {
-			case sampled <- struct{}{}:
-			default:
+			err := unix.Pipe2(pipeFDs[:], unix.O_NONBLOCK|unix.O_CLOEXEC)
+			if err != nil {
+				t.Fatalf("unix.Pipe2: %v", err)
 			}
 
-			return "", false
-		},
-		subscribe: func(string) (int, bool) { return pipeFDs[0], true },
-		interval:  time.Millisecond,
-		watcher:   NewWatcher(nil),
-	}
+			t.Cleanup(func() { _ = unix.Close(pipeFDs[0]) })
 
-	poller.start()
-	t.Cleanup(poller.stop)
+			sampled := make(chan struct{}, 64)
 
-	_ = unix.Close(pipeFDs[1])
+			poller := &linuxAppWatcher{
+				identity: func(string) (string, bool) {
+					select {
+					case sampled <- struct{}{}:
+					default:
+					}
 
-	for range 5 {
-		select {
-		case <-sampled:
-		case <-time.After(2 * time.Second):
-			t.Fatal("the watcher stopped sampling after its fd hung up")
-		}
+					return "", false
+				},
+				subscribe: func(string) (int, bool) { return pipeFDs[0], true },
+				interval:  time.Millisecond,
+				watcher:   NewWatcher(nil),
+			}
+
+			if !testCase.running {
+				_ = unix.Close(pipeFDs[1])
+			}
+
+			poller.start()
+			t.Cleanup(poller.stop)
+
+			if testCase.running {
+				_ = unix.Close(pipeFDs[1])
+			}
+
+			for range 5 {
+				select {
+				case <-sampled:
+				case <-time.After(2 * time.Second):
+					t.Fatal("the watcher stopped sampling after its fd hung up")
+				}
+			}
+		})
 	}
 }
 
