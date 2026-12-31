@@ -222,10 +222,6 @@ func (p *evdevProxy) startSession(session *evdevSession) error {
 	}
 
 	if p.deviceCount() == 0 {
-		if p.capture.pendingCount() > 0 {
-			return errWaylandEvdevGrabPending
-		}
-
 		return errWaylandEvdevUnavailable
 	}
 
@@ -300,6 +296,9 @@ func (p *evdevProxy) run() {
 			close(cmd.ack)
 		case <-p.capture.sessionLost:
 			p.dropSession()
+		case released := <-p.capture.letGo:
+			p.releaseForwarded()
+			close(released)
 		case event, ok := <-p.capture.events:
 			if !ok {
 				return
@@ -355,6 +354,12 @@ func (p *evdevProxy) refreshKeymap() {
 // buttons go straight to the pointer proxy, unadvertised buttons are dropped
 // (isMouseButton). LED events are dropped since ledLoop writes them.
 func (p *evdevProxy) handle(event waylandEvdevEvent) {
+	if event.shared {
+		p.handleShared(event)
+
+		return
+	}
+
 	switch event.eventType {
 	case evdevEventKey:
 		if isPointerButton(event.code) {
@@ -377,6 +382,32 @@ func (p *evdevProxy) handle(event waylandEvdevEvent) {
 		}
 	case evdevEventMsc:
 		p.emit(event)
+	}
+}
+
+// handleShared matches hotkeys on a key the compositor already got. Nothing is
+// re-emitted, and the forward rule never sees it.
+func (p *evdevProxy) handleShared(event waylandEvdevEvent) {
+	if event.eventType != evdevEventKey || isPointerButton(event.code) ||
+		event.value == evdevValueRepeat {
+		return
+	}
+
+	isDown := event.value == evdevValuePress
+
+	p.capture.feedKey(event.code, isDown)
+	p.trackGlobal(event.code, isDown)
+
+	switch {
+	case !isDown:
+		p.releaseHotkey(event.code)
+
+		// Its press may have been forwarded just after releaseForwarded ran.
+		if p.rule.release(event.code) {
+			p.emitKey(event.code, evdevValueRelease)
+		}
+	case p.session == nil && p.capture.modifierName(event.code) == "":
+		p.matchHotkey(event.code)
 	}
 }
 
@@ -641,8 +672,9 @@ func (p *evdevProxy) dropSession() {
 }
 
 // releaseForwarded releases on the proxy every key the rule counts as down,
-// base keys first, then resets the rule. Without it a key held at fail open
-// stays down on the proxy (Hyprland then adds Super to every key).
+// base keys first, then resets the rule. Without it a key held when a keyboard
+// goes back to the compositor stays down on the proxy (Hyprland then adds Super
+// to every key).
 func (p *evdevProxy) releaseForwarded() {
 	var keys, modifiers []uint16
 
@@ -654,6 +686,11 @@ func (p *evdevProxy) releaseForwarded() {
 		default:
 			keys = append(keys, code)
 		}
+	}
+
+	// Else a held Super comes up alone and opens the launcher.
+	if len(modifiers) > 0 {
+		p.cancelModifierShortcut()
 	}
 
 	p.rule = forwardRule{}

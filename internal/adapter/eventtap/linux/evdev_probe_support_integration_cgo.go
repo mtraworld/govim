@@ -63,3 +63,8 @@ func grabFile(file *os.File, grab bool) error {
 
 	return err
 }
+
+// takeTestKeyboard is takeKeyboard for test files, which can't use cgo.
+func takeTestKeyboard(file *os.File) error {
+	return takeKeyboard(C.int(file.Fd()))
+}

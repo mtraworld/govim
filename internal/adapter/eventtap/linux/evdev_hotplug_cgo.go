@@ -19,6 +19,8 @@ import (
 	"unsafe"
 
 	"go.uber.org/zap"
+
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/fdwatch"
 )
 
 // startHotplugWatcher starts an inotify watch on /dev/input/ for keyboards
@@ -40,7 +42,13 @@ func (capture *waylandEvdevCapture) startHotplugWatcher() {
 		return
 	}
 
-	_, err = syscall.InotifyAddWatch(inotifyFd, "/dev/input", syscall.IN_CREATE)
+	// A node appears before udev lets us open it. IN_ATTRIB is udev doing that.
+	// IN_OPEN is how a starting remapper shows up.
+	_, err = syscall.InotifyAddWatch(
+		inotifyFd,
+		"/dev/input",
+		syscall.IN_CREATE|syscall.IN_ATTRIB|syscall.IN_OPEN,
+	)
 	if err != nil {
 		_ = syscall.Close(inotifyFd)
 
@@ -54,22 +62,39 @@ func (capture *waylandEvdevCapture) startHotplugWatcher() {
 		return
 	}
 
+	input, err := fdwatch.New(inotifyFd)
+	if err != nil {
+		_ = syscall.Close(inotifyFd)
+
+		if capture.logger != nil {
+			capture.logger.Debug(
+				"Watching inotify failed, keyboard hotplug detection disabled",
+				zap.Error(err),
+			)
+		}
+
+		return
+	}
+
 	capture.deviceMu.Lock()
 	if capture.inotifyFd != -1 {
 		// Already running.
 		capture.deviceMu.Unlock()
 
+		input.Close()
 		_ = syscall.Close(inotifyFd)
 
 		return
 	}
 
 	capture.inotifyFd = inotifyFd
+	// Opens before the watch have no event.
+	clear(capture.ownOpens)
 	capture.hotplugStopCh = make(chan struct{})
 	capture.deviceMu.Unlock()
 
 	capture.hotplugWg.Add(1)
-	go capture.hotplugLoop(inotifyFd)
+	go capture.hotplugLoop(inotifyFd, input)
 }
 
 // stopHotplugWatcher stops hotplugLoop and waits for it before closing the
@@ -93,15 +118,12 @@ func (capture *waylandEvdevCapture) stopHotplugWatcher() {
 	}
 }
 
-// hotplugLoop reads inotifyFd without blocking, with a ticker between EAGAINs.
-// hotplugStopCh ends it.
-func (capture *waylandEvdevCapture) hotplugLoop(inotifyFd int) {
+// hotplugLoop reads inotifyFd whenever input signals. hotplugStopCh ends it.
+func (capture *waylandEvdevCapture) hotplugLoop(inotifyFd int, input *fdwatch.Watcher) {
 	defer capture.hotplugWg.Done()
+	defer input.Close()
 
 	buf := make([]byte, waylandEvdevHotplugBufSize)
-
-	ticker := time.NewTicker(waylandEvdevHotplugPollInterval)
-	defer ticker.Stop()
 
 	for {
 		nread, err := syscall.Read(inotifyFd, buf)
@@ -110,7 +132,7 @@ func (capture *waylandEvdevCapture) hotplugLoop(inotifyFd int) {
 				select {
 				case <-capture.hotplugStopCh:
 					return
-				case <-ticker.C:
+				case <-input.Ready():
 				}
 
 				continue
@@ -130,12 +152,22 @@ func (capture *waylandEvdevCapture) handleInotifyEvents(buf []byte) {
 		event := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[offset]))
 		nameLen := int(event.Len)
 
-		if nameLen > 0 && event.Mask&syscall.IN_CREATE != 0 {
+		if nameLen > 0 {
 			nameStart := offset + syscall.SizeofInotifyEvent
 			nameEnd := min(nameStart+nameLen, len(buf))
 			name := strings.TrimRight(string(buf[nameStart:nameEnd]), "\x00")
 
-			if strings.HasPrefix(name, "event") {
+			switch {
+			case !strings.HasPrefix(name, "event"):
+			case event.Mask&syscall.IN_OPEN != 0:
+				capture.handleOpen(filepath.Join("/dev/input", name))
+			default:
+				// Before udev is done, since keyd grabs right after creating its output.
+				if event.Mask&syscall.IN_CREATE != 0 &&
+					isRemapperNode(sysfsRoot, filepath.Join("/dev/input", name)) {
+					capture.yieldPhysicalKeyboards()
+				}
+
 				capture.handleNewDevice(name)
 			}
 		}
@@ -147,29 +179,88 @@ func (capture *waylandEvdevCapture) handleInotifyEvents(buf []byte) {
 // handleNewDevice adopts a new /dev/input/event* keyboard. If it is another
 // process's uinput keyboard, a remapper is about to grab its inputs, so the
 // physical keyboards are yielded to it. A new physical keyboard is yielded to a
-// remapper that already runs.
+// remapper that already runs. A node udev hasn't opened up yet is left for the
+// next event.
 func (capture *waylandEvdevCapture) handleNewDevice(name string) {
-	// Give udev a moment to fill in the node.
-	time.Sleep(waylandEvdevHotplugSettleDelay)
-
 	path := filepath.Join("/dev/input", name)
 
-	if isKeyboardNode(path) && capture.yieldNewKeyboard(path) {
+	capture.deviceMu.Lock()
+	known := capture.knownLocked(path)
+	capture.deviceMu.Unlock()
+
+	if known {
 		return
 	}
 
-	adopted, virtual := capture.adopt(path, "it appeared")
-	if adopted && virtual {
+	if capture.isKeyboardNode(path) && capture.yieldNewKeyboard(path) {
+		return
+	}
+
+	adopted, virtual := capture.adopt(path, false, "it appeared")
+
+	switch {
+	case !adopted:
+	case virtual:
 		capture.yieldPhysicalKeyboards()
+	default:
+		capture.markAppeared(path)
 	}
 }
 
-// rescan looks for keyboards that are free again after a captured device goes
-// away. An exiting remapper frees its keyboards, and inotify doesn't announce
-// existing nodes. If the remapper is already back, they are yielded to it.
+// markAppeared notes that path was just plugged in.
+func (capture *waylandEvdevCapture) markAppeared(path string) {
+	capture.deviceMu.Lock()
+	defer capture.deviceMu.Unlock()
+
+	if file := capture.trackedLocked(path); file != nil {
+		capture.devices[file].appeared = time.Now()
+	}
+}
+
+// knownLocked reports whether path is read or yielded, so an attribute change on
+// it is not a new keyboard. Caller holds deviceMu.
+func (capture *waylandEvdevCapture) knownLocked(path string) bool {
+	return capture.yielded[path] > 0 || capture.trackedLocked(path) != nil
+}
+
+// handleOpen stops holding a physical keyboard another process just opened. A
+// remapper opens a keyboard and grabs it right after, most only once, so this is
+// how one that starts after Neru gets it.
+func (capture *waylandEvdevCapture) handleOpen(path string) {
+	capture.deviceMu.Lock()
+	defer capture.deviceMu.Unlock()
+
+	if _, own := capture.ownOpens[path]; own {
+		delete(capture.ownOpens, path)
+
+		return
+	}
+
+	file := capture.trackedLocked(path)
+	if !capture.grab || file == nil {
+		return
+	}
+
+	device := capture.devices[file]
+	if device.virtual || device.yielding || time.Since(device.appeared) < waylandEvdevSettle {
+		return
+	}
+
+	// At once, since the grab follows within microseconds.
+	capture.yieldLocked(file)
+
+	if capture.logger != nil {
+		capture.logger.Debug(
+			"Yielding a keyboard another process opened",
+			zap.String("device", path),
+		)
+	}
+}
+
+// rescan looks for a keyboard that is back on another node after it went away.
 func (capture *waylandEvdevCapture) rescan() {
-	// The remapper's fds close in any order, so wait a moment.
-	time.Sleep(waylandEvdevHotplugSettleDelay)
+	// The old node may go before the new one is ready.
+	time.Sleep(waylandEvdevRescanDelay)
 
 	paths, err := filepath.Glob("/dev/input/event*")
 	if err != nil {
@@ -179,7 +270,7 @@ func (capture *waylandEvdevCapture) rescan() {
 	found := false
 
 	for _, path := range paths {
-		adopted, _ := capture.adopt(path, "a remapper released it")
+		adopted, _ := capture.adopt(path, false, "it is free again")
 		found = found || adopted
 	}
 
@@ -194,10 +285,10 @@ func (capture *waylandEvdevCapture) rescan() {
 }
 
 // adopt tracks path and starts a reader if it is a new keyboard to read.
-// Returns (adopted, virtual). A busy keyboard is adopted once idle. reason is
-// for the log. Does nothing once closing. The stopCh check and reader count
-// share deviceMu so no reader outlives Close's wait.
-func (capture *waylandEvdevCapture) adopt(path string, reason string) (bool, bool) {
+// Returns (adopted, virtual). With share set it is only read for the grace, then
+// taken. reason is for the log. Does nothing once closing. The stopCh check and
+// reader count share deviceMu so no reader outlives Close's wait.
+func (capture *waylandEvdevCapture) adopt(path string, share bool, reason string) (bool, bool) {
 	capture.deviceMu.Lock()
 
 	select {
@@ -208,19 +299,15 @@ func (capture *waylandEvdevCapture) adopt(path string, reason string) (bool, boo
 	default:
 	}
 
-	file, outcome := capture.addDeviceLocked(path)
-	if outcome != deviceAdopted {
-		if outcome == deviceBusy {
-			capture.grabWhenIdleLocked(path)
-		}
-
+	file := capture.addDeviceLocked(path, share)
+	if file == nil {
 		capture.deviceMu.Unlock()
 
 		return false, false
 	}
 
-	virtual := capture.devices[file].virtual
-	capture.startReader(file)
+	device := capture.devices[file]
+	capture.startReaderLocked(file, device)
 	capture.deviceMu.Unlock()
 
 	if capture.logger != nil {
@@ -228,9 +315,9 @@ func (capture *waylandEvdevCapture) adopt(path string, reason string) (bool, boo
 			"Keyboard device captured",
 			zap.String("device", path),
 			zap.String("reason", reason),
-			zap.Bool("virtual", virtual),
+			zap.Bool("virtual", device.virtual),
 		)
 	}
 
-	return true, virtual
+	return true, device.virtual
 }

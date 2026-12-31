@@ -7,33 +7,37 @@ package linux
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
 
 const (
-	waylandEvdevEventBufferSize     = 256
-	waylandEvdevHotplugBufSize      = 4096
-	waylandEvdevHotplugSettleDelay  = 100 * time.Millisecond
-	waylandEvdevHotplugPollInterval = 500 * time.Millisecond
+	waylandEvdevEventBufferSize = 256
+	waylandEvdevHotplugBufSize  = 4096
+	waylandEvdevRescanDelay     = 100 * time.Millisecond
 
 	// waylandEvdevKeymapPollInterval is how often the proxy checks for a new
 	// compositor keymap. Every mode start also checks.
 	waylandEvdevKeymapPollInterval = 2 * time.Second
 
-	// waylandEvdevIdlePollInterval is how often waitIdle checks a keyboard with
-	// a key down before grabbing it. Paid once per device.
-	waylandEvdevIdlePollInterval = 10 * time.Millisecond
+	// waylandEvdevTakeAttempts bounds the rounds of takeKeyboard.
+	waylandEvdevTakeAttempts = 5
 
 	// waylandEvdevProxyProbeInterval is how often probeOwnDevices checks for
 	// another process grabbing a proxy device. It bounds how long the keyboard
 	// is dead when a remapper closes the loop.
 	waylandEvdevProxyProbeInterval = 500 * time.Millisecond
 
-	// waylandEvdevYieldGrace is how long a keyboard yielded to a starting
-	// remapper waits before the proxy takes it back if unclaimed. Kanata grabs
-	// 2s after creating its output device, plus its idle wait.
-	waylandEvdevYieldGrace = 3 * time.Second
+	// waylandEvdevSettle is how long the compositor may take to open a keyboard
+	// that was just plugged in.
+	waylandEvdevSettle = 2 * time.Second
+
+	// waylandEvdevYieldGrace is how long a keyboard is left free for a remapper.
+	// Kanata grabs 2s after creating its output device, plus its idle wait.
+	// KMonad's service starts again 3s after a refused grab.
+	waylandEvdevYieldGrace = 5 * time.Second
+
+	// waylandEvdevIdleLimit is how long waitIdle waits for a key to come up.
+	waylandEvdevIdleLimit = time.Second
 )
 
 var (
@@ -48,22 +52,11 @@ var (
 		"wayland evdev proxy has yielded a keyboard to a remapper, " +
 			"and takes it back in a moment if the remapper does not claim it",
 	)
-	errWaylandEvdevGrabPending = errors.New(
-		"wayland evdev proxy holds no keyboard yet: every keyboard has a key down, " +
-			"and each is held once its key is released",
-	)
+	errWaylandEvdevOwned   = errors.New("another process holds the keyboard")
+	errWaylandEvdevKeyDown = errors.New("a key stayed down on the keyboard")
 )
 
 const waylandEvdevDeviceNameSize = 256
-
-// neruInjectionDevicePrefix names Neru's uinput devices ("neru-keyboard",
-// "neru-scroll"). Never grab these. Grabbing the proxy loops every key back
-// into the reader, and grabbing the feed keyboard swallows fed keys.
-const neruInjectionDevicePrefix = "neru-"
-
-func isNeruInjectionDevice(name string) bool {
-	return strings.HasPrefix(strings.ToLower(name), neruInjectionDevicePrefix)
-}
 
 const (
 	evdevEventSyn uint16 = 0x00
@@ -78,6 +71,8 @@ type waylandEvdevEvent struct {
 	eventType uint16
 	code      uint16
 	value     int32
+	// shared is set when the compositor gets the event too.
+	shared bool
 }
 
 // waylandEvdevKeyState tracks which keys and modifiers are down. Feed it every

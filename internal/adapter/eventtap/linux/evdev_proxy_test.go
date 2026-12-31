@@ -901,24 +901,23 @@ func TestEvdevProxy_StartSessionYielded(t *testing.T) {
 	}
 }
 
-// A new keyboard is yielded only while a remapper runs, and a yield refuses
-// sessions.
+// A new keyboard is yielded only while a remapper runs.
 func TestEvdevProxy_NewKeyboard(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name    string
-		devices map[*os.File]trackedDevice
+		devices map[*os.File]*trackedDevice
 		yields  bool
 	}{
 		{
 			name:    "a remapper runs",
-			devices: map[*os.File]trackedDevice{{}: {virtual: true}},
+			devices: map[*os.File]*trackedDevice{{}: {virtual: true}},
 			yields:  true,
 		},
 		{
 			name:    "only physical keyboards",
-			devices: map[*os.File]trackedDevice{{}: {}},
+			devices: map[*os.File]*trackedDevice{{}: {}},
 		},
 	}
 
@@ -937,12 +936,79 @@ func TestEvdevProxy_NewKeyboard(t *testing.T) {
 			if got := proxy.capture.yieldNewKeyboard("/dev/input/none"); got != testCase.yields {
 				t.Errorf("yieldNewKeyboard = %v, want %v", got, testCase.yields)
 			}
-
-			refused := errors.Is(proxy.capture.beginSession(), errWaylandEvdevYielded)
-			if refused != testCase.yields {
-				t.Errorf("session refused = %v, want %v", refused, testCase.yields)
-			}
 		})
+	}
+}
+
+// A keyboard read without a grab already reaches the compositor, so its keys fire
+// hotkeys and are not typed twice.
+func TestEvdevProxy_SharedKeyboard(t *testing.T) {
+	t.Parallel()
+
+	proxy := newTestProxy()
+	proxy.emitted = func(code uint16, _ int32) { t.Errorf("emitted key %d", code) }
+
+	fired := make(chan string, 4)
+	proxy.setBindings(map[string]hotkeyBinding{
+		canonicalChordSignature("Cmd+j"): {
+			press:   func() { fired <- "press" },
+			release: func() { fired <- "release" },
+		},
+	})
+
+	for _, event := range []waylandEvdevEvent{
+		keyEvent(evdevKeyLeftMeta, evdevValuePress),
+		keyEvent(evdevKeyJ, evdevValuePress),
+		keyEvent(evdevKeyJ, evdevValueRepeat),
+		keyEvent(evdevKeyJ, evdevValueRelease),
+		keyEvent(evdevKeyLeftMeta, evdevValueRelease),
+	} {
+		event.shared = true
+		proxy.handle(event)
+
+		if proxy.rule.isDown(event.code) {
+			t.Errorf("key %d counts as forwarded", event.code)
+		}
+	}
+
+	for _, want := range []string{"press", "release"} {
+		select {
+		case got := <-fired:
+			if got != want {
+				t.Fatalf("hotkey fired %q, want %q", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("the hotkey's %s never fired", want)
+		}
+	}
+
+	if !proxy.global.modifiers.allZero() {
+		t.Error("a modifier still counts as held")
+	}
+}
+
+// A keyboard can go back to the compositor with a key down, whose release then
+// never reaches the proxy.
+func TestEvdevProxy_LetGoReleasesKeys(t *testing.T) {
+	t.Parallel()
+
+	proxy := newTestProxy()
+	proxy.capture.letGo = make(chan chan struct{})
+	proxy.capture.events = make(chan waylandEvdevEvent)
+
+	go proxy.run()
+
+	proxy.capture.events <- keyEvent(evdevKeyJ, evdevValuePress)
+
+	released := make(chan struct{})
+	proxy.capture.letGo <- released
+
+	<-released
+	close(proxy.capture.events)
+	<-proxy.done
+
+	if proxy.rule.isDown(evdevKeyJ) {
+		t.Error("a key is still down on the proxy after its keyboard was let go")
 	}
 }
 
@@ -954,8 +1020,16 @@ func TestEvdevProxy_NewKeyboardInSession(t *testing.T) {
 	proxy := newTestProxy()
 	proxy.forwarding.Store(true)
 	proxy.capture.grab = true
-	proxy.capture.files = []*os.File{nil}
-	proxy.capture.devices = map[*os.File]trackedDevice{{}: {virtual: true}}
+
+	remapper, unplug, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		t.Fatalf("os.Pipe() error = %v", pipeErr)
+	}
+
+	defer func() { _, _ = remapper.Close(), unplug.Close() }()
+
+	proxy.capture.files = []*os.File{remapper}
+	proxy.capture.devices = map[*os.File]*trackedDevice{remapper: {virtual: true}}
 	proxy.capture.sessionLost = make(chan struct{}, 1)
 	proxy.capture.events = make(chan waylandEvdevEvent)
 	// Closed, so nothing is grabbed after the wait.
@@ -1215,12 +1289,9 @@ func TestEvdevProxy_KeyboardGone(t *testing.T) {
 	capture := proxy.capture
 	capture.events = make(chan waylandEvdevEvent, 8)
 	capture.stopCh = make(chan struct{})
-	// Mark it as released on purpose so its reader doesn't rescan /dev/input on
-	// exit.
-	capture.devices = map[*os.File]trackedDevice{device: {released: true}}
-	capture.files = []*os.File{device}
 
-	capture.startReader(device)
+	// Not in capture.devices, so its reader doesn't rescan /dev/input on exit.
+	capture.startReader(device, &trackedDevice{})
 	writeInputEvent(t, unplug, evdevEventKey, evdevKeyLeftMeta, evdevValuePress)
 	_ = unplug.Close()
 

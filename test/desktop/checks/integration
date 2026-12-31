@@ -16,7 +16,7 @@ for test in build/tests/*; do
   name=$(basename "$test")
   # The other tests of a package read the source code, and run without a display.
   tests=$(sed -nE 's/^func (Test[A-Za-z0-9_]+)\(.*/\1/p' "$root/internal/${name//-//}"/*_integration*_test.go | paste -sd '|' -)
-  log=$(niwa run "$m" env NERU_DESKTOP_TESTS=1 "/opt/neru/tests/$name" -test.v -test.run "^($tests)\$" 2>&1 < /dev/null) || { tail -n 60 <<< "$log"; fail "$name failed"; }
+  log=$(niwa run "$m" env NERU_DESKTOP_TESTS=1 "/opt/neru/tests/$name" -test.v -test.run "^($tests)\$" 2>&1 < /dev/null) || { grep -v '^ *=== ' <<< "$log" | tail -n 60; fail "$name failed"; }
   skipped=$(grep -B1 -E '^ *--- SKIP' <<< "$log" | grep '_test.go:' | grep -vE "$other" || true)
   [ -z "$skipped" ] || fail "$name skipped a test: $skipped"
   grep -q '^=== RUN' <<< "$log" || fail "$name ran no test"
