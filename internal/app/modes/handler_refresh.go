@@ -211,11 +211,12 @@ func (h *Handler) RefreshActiveModeForScreenChange(ctx context.Context) bool {
 	}
 
 	refresher, ok := activeModeEffect[screenRefresher](&h.handlerState, extensionScreenRefresh)
-	if !ok {
-		return true
+	if ok && refresher.RefreshForScreenChange(ctx) {
+		return false
 	}
 
-	overlayResized := refresher.RefreshForScreenChange(ctx)
+	// The caller resizes the overlay to this screen.
+	h.setScreenBounds(h.pointerScreen(ctx))
 
-	return !overlayResized
+	return true
 }

@@ -40,6 +40,8 @@ type recordingWindow struct {
 	scale float64
 	// clears counts Clear calls.
 	clears int
+	// screens is the screen of every ResizeToScreen call, in order.
+	screens []image.Rectangle
 }
 
 func (w *recordingWindow) HWND() windows.HWND { return 0 }
@@ -67,7 +69,11 @@ func (w *recordingWindow) Hide() {}
 
 func (w *recordingWindow) Clear() { w.clears++ }
 
-func (w *recordingWindow) ResizeToActiveScreen() error { return nil }
+func (w *recordingWindow) ResizeToScreen(screen image.Rectangle) error {
+	w.screens = append(w.screens, screen)
+
+	return nil
+}
 
 func (w *recordingWindow) Destroy() {}
 
@@ -296,5 +302,33 @@ func TestWindowsOverlayManager_SubgridFill(t *testing.T) {
 		if !slices.Contains(window.fills, subCell) {
 			t.Errorf("sub-cell %v was not filled, fills = %v", subCell, window.fills)
 		}
+	}
+}
+
+// The window goes to the display the mode chose, on opening and on a redraw,
+// even once the pointer has moved to another one.
+func TestManager_ActiveScreen(t *testing.T) {
+	t.Parallel()
+
+	window := &recordingWindow{}
+	overlayManager := &Manager{Base: manager.NewBase(zap.NewNop())}
+	overlayManager.win = &winOverlay{window: window, renderMu: &overlayManager.renderMu}
+
+	chosen := image.Rect(1920, 0, 3840, 1080)
+
+	overlayManager.SetActiveScreen(chosen)
+	overlayManager.ResizeToActiveScreen()
+
+	err := overlayManager.DrawGrid(
+		domainGrid.NewGrid("asdf", image.Rect(0, 0, 800, 600), zap.NewNop()),
+		"",
+		gridcomponent.BuildStyle(config.DefaultConfig().Grid, fixedTheme(false)),
+	)
+	if err != nil {
+		t.Fatalf("DrawGrid() error = %v", err)
+	}
+
+	if want := []image.Rectangle{chosen, chosen}; !slices.Equal(window.screens, want) {
+		t.Errorf("window put on %v, want %v", window.screens, want)
 	}
 }

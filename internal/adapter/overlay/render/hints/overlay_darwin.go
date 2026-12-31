@@ -6,9 +6,6 @@ package hints
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #include "../../../platform/darwin/overlay.h"
 #include <stdlib.h>
-
-// Callback function that Go can reference.
-extern void resizeHintCompletionCallback(void* context);
 */
 import "C"
 
@@ -28,16 +25,6 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
-
-//export resizeHintCompletionCallback
-func resizeHintCompletionCallback(context unsafe.Pointer) {
-	ctx := *(*overlayutil.CallbackContext)(context)
-
-	// Copied, so free the C heap context.
-	overlayutil.FreeCallbackContext(context)
-
-	overlayutil.CompleteGlobalCallback(ctx.CallbackID, ctx.Generation)
-}
 
 var (
 	hintDataPool sync.Pool
@@ -98,8 +85,6 @@ type Overlay struct {
 	// draws skip that native call.
 	pointerShown atomic.Bool
 
-	callbackManager *overlayutil.CallbackManager
-
 	// Cached C strings for style properties.
 	styleCache *overlayutil.StyleCache
 
@@ -137,15 +122,13 @@ func NewOverlayWithWindow(
 	windowPtr unsafe.Pointer,
 ) (*Overlay, error) {
 	initPools()
-	base := overlayutil.NewBaseOverlayWithWindow(logger, windowPtr)
-	base.CallbackManager.SetComponent("hints")
+	base := overlayutil.NewBaseOverlayWithWindow(windowPtr)
 
 	return &Overlay{
-		window:          C.OverlayWindow(base.Window),
-		config:          config,
-		logger:          logger,
-		callbackManager: base.CallbackManager,
-		styleCache:      base.StyleCache,
+		window:     C.OverlayWindow(base.Window),
+		config:     config,
+		logger:     logger,
+		styleCache: base.StyleCache,
 	}, nil
 }
 
@@ -184,26 +167,6 @@ func (o *Overlay) Clear() {
 	o.previousInput = ""
 	o.previousStyle = StyleMode{}
 	o.hintStateMu.Unlock()
-}
-
-// ResizeToActiveScreen resizes the overlay window with callback notification.
-// Falls back to a non-callback resize if the callback ID pool is exhausted.
-func (o *Overlay) ResizeToActiveScreen() {
-	started := o.callbackManager.StartResizeOperation(func(callbackID uint64, generation uint64) {
-		// CallbackIDToPointer packs the ID and generation in a form go vet
-		// accepts.
-		contextPtr := overlayutil.CallbackIDToPointer(callbackID, generation)
-
-		C.NeruResizeOverlayToActiveScreenWithCallback(
-			o.window,
-			C.ResizeCompletionCallback(C.resizeHintCompletionCallback),
-			contextPtr,
-		)
-	})
-	if !started {
-		// Pool exhausted. Still move the overlay to the right screen.
-		C.NeruResizeOverlayToActiveScreen(o.window)
-	}
 }
 
 // DrawHintsWithStyle draws hints with style. A placement this overlay can't
@@ -308,12 +271,9 @@ func (o *Overlay) HideVirtualPointer() {
 	}
 }
 
-// Cleanup frees Go resources (callbackManager, styleCache, labels) but keeps
-// the native window. Use it for overlays sharing the Manager's window.
+// Cleanup frees Go resources (styleCache, labels) but keeps the native window.
+// Use it for overlays sharing the Manager's window.
 func (o *Overlay) Cleanup() {
-	if o.callbackManager != nil {
-		o.callbackManager.Cleanup()
-	}
 	o.freeAllCaches()
 }
 

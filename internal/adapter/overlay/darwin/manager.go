@@ -12,6 +12,7 @@ import "C"
 import (
 	"image"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"go.uber.org/zap"
@@ -59,6 +60,10 @@ type Manager struct {
 	// Destroy makes sync calls, so it must run on the main thread.
 	shareMu           sync.RWMutex
 	hideInScreenShare bool
+
+	// activeScreen is the display the window is sized to. nil or empty means
+	// the pointer's.
+	activeScreen atomic.Pointer[image.Rectangle]
 }
 
 var (
@@ -204,9 +209,15 @@ func (m *Manager) Clear() {
 // keeps no cache across modes.
 func (m *Manager) ClearCache() {}
 
-// ResizeToActiveScreen resizes the overlay window to the active screen.
+// ResizeToActiveScreen resizes the overlay window to the active screen, or to
+// the pointer's display when none was set.
 func (m *Manager) ResizeToActiveScreen() {
-	C.NeruResizeOverlayToActiveScreen(m.window)
+	var screen image.Rectangle
+	if active := m.activeScreen.Load(); active != nil {
+		screen = *active
+	}
+
+	C.NeruResizeOverlayToScreen(m.window, cRect(screen))
 
 	if m.ModeIndicatorOverlay() != nil {
 		m.ModeIndicatorOverlay().ResizeToActiveScreen()
@@ -220,9 +231,10 @@ func (m *Manager) ResizeToActiveScreen() {
 // SetKeyboardCaptureEnabled is a no-op on Darwin.
 func (m *Manager) SetKeyboardCaptureEnabled(_ bool) {}
 
-// SetActiveScreen is a no-op on Darwin. The overlay window sits at the
-// screen origin, so content is already window local.
-func (m *Manager) SetActiveScreen(_ image.Rectangle) {}
+// SetActiveScreen records the display the next resize puts the window on.
+func (m *Manager) SetActiveScreen(screen image.Rectangle) {
+	m.activeScreen.Store(&screen)
+}
 
 // Destroy releases the overlay window and every render overlay. It holds
 // shareMu so a running SetSharingType can't overlap it.

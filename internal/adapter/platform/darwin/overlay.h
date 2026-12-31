@@ -143,10 +143,6 @@ typedef struct {
 	int hideInScreenShare;  ///< Hide panel from screen sharing (1 = hidden, 0 = visible)
 } MouseActionIndicatorStyle;
 
-/// Callback type for async operations
-/// @param context Context pointer
-typedef void (*ResizeCompletionCallback)(void *context);
-
 #pragma mark - Overlay Window Functions
 
 /// Create overlay window
@@ -219,20 +215,11 @@ void NeruSetOverlayLevel(OverlayWindow window, int level);
 /// @param sharingType Sharing type: 0 = NSWindowSharingNone (hidden), 1 = NSWindowSharingReadOnly (visible)
 void NeruSetOverlaySharingType(OverlayWindow window, int sharingType);
 
-/// Resize overlay to main screen
+/// Resize overlay to the display showing screen, and order it in
 /// @param window Overlay window handle
-void NeruResizeOverlayToMainScreen(OverlayWindow window);
-
-/// Resize overlay to active screen
-/// @param window Overlay window handle
-void NeruResizeOverlayToActiveScreen(OverlayWindow window);
-
-/// Resize overlay to active screen with callback
-/// @param window Overlay window handle
-/// @param callback Completion callback
-/// @param context Callback context
-void NeruResizeOverlayToActiveScreenWithCallback(
-    OverlayWindow window, ResizeCompletionCallback callback, void *context);
+/// @param screen Display bounds in Quartz coordinates. Empty means the
+/// pointer's display. A display that is gone gives the nearest one.
+void NeruResizeOverlayToScreen(OverlayWindow window, CGRect screen);
 
 #pragma mark - Grid Functions
 

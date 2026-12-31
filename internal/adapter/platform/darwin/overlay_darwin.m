@@ -2457,7 +2457,7 @@ static BOOL NeruWindowIsOnscreenPerWindowServer(NSInteger windowNumber);
 
 - (void)createWindow {
 	// Start at 1x1 to keep the backing store tiny. Full-screen overlays resize
-	// via NeruResizeOverlayToActiveScreen before Show, and indicators via
+	// via NeruResizeOverlayToScreen before Show, and indicators via
 	// NeruPositionOverlayRelative.
 	self.window = [self makePanelWithFrame:NSMakeRect(0, 0, 1, 1)];
 	[self applyOverlayCollectionBehavior];
@@ -2693,20 +2693,25 @@ void NeruClearOverlay(OverlayWindow window) {
 	}
 }
 
-/// Resize overlay to main screen
+/// Resize overlay to the display showing screen, and order it in
 /// @param window Overlay window handle
-void NeruResizeOverlayToMainScreen(OverlayWindow window) {
+/// @param screen Display bounds in Quartz coordinates. Empty means the
+/// pointer's display. A display that is gone gives the nearest one.
+void NeruResizeOverlayToScreen(OverlayWindow window, CGRect screen) {
 	if (!window)
 		return;
 
 	OverlayWindowController *controller = (__bridge OverlayWindowController *)window;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		@autoreleasepool {
-			NSScreen *mainScreen = [NSScreen mainScreen];
-			if (!mainScreen)
+			CGPoint point = CGRectIsEmpty(screen) ? NeruGetCurrentCursorPosition()
+			                                      : CGPointMake(CGRectGetMidX(screen), CGRectGetMidY(screen));
+
+			NSScreen *target = NeruScreenContainingQuartzPoint(point);
+			if (!target)
 				return;
 
-			NSRect screenFrame = [mainScreen frame];
+			NSRect screenFrame = [target frame];
 			[controller.window setFrame:screenFrame display:YES];
 
 			NSRect viewFrame = NSMakeRect(0, 0, screenFrame.size.width, screenFrame.size.height);
@@ -2715,70 +2720,6 @@ void NeruResizeOverlayToMainScreen(OverlayWindow window) {
 
 			[controller.window setLevel:kCGMaximumWindowLevel];
 			NeruOrderOverlayWindowIfDrawable(controller, NO);
-		}
-	});
-}
-
-/// Resize overlay to active screen
-/// @param window Overlay window handle
-void NeruResizeOverlayToActiveScreen(OverlayWindow window) {
-	if (!window)
-		return;
-
-	OverlayWindowController *controller = (__bridge OverlayWindowController *)window;
-	dispatch_async(dispatch_get_main_queue(), ^{
-		@autoreleasepool {
-			NSScreen *activeScreen = NeruScreenContainingQuartzPoint(NeruGetCurrentCursorPosition());
-			if (!activeScreen)
-				return;
-
-			NSRect screenFrame = [activeScreen frame];
-			[controller.window setFrame:screenFrame display:YES];
-
-			NSRect viewFrame = NSMakeRect(0, 0, screenFrame.size.width, screenFrame.size.height);
-			[controller.overlayView setFrame:viewFrame];
-			[controller.overlayView setNeedsDisplay:YES];
-
-			[controller.window setLevel:kCGMaximumWindowLevel];
-			NeruOrderOverlayWindowIfDrawable(controller, NO);
-		}
-	});
-}
-
-/// Resize overlay to active screen with callback
-/// @param window Overlay window handle
-/// @param callback Completion callback
-/// @param context Callback context
-void NeruResizeOverlayToActiveScreenWithCallback(
-    OverlayWindow window, ResizeCompletionCallback callback, void *context) {
-	if (!window) {
-		if (callback)
-			callback(context);
-		return;
-	}
-
-	OverlayWindowController *controller = (__bridge OverlayWindowController *)window;
-	dispatch_async(dispatch_get_main_queue(), ^{
-		@autoreleasepool {
-			NSScreen *activeScreen = NeruScreenContainingQuartzPoint(NeruGetCurrentCursorPosition());
-			if (!activeScreen) {
-				if (callback)
-					callback(context);
-				return;
-			}
-
-			NSRect screenFrame = [activeScreen frame];
-			[controller.window setFrame:screenFrame display:YES];
-
-			NSRect viewFrame = NSMakeRect(0, 0, screenFrame.size.width, screenFrame.size.height);
-			[controller.overlayView setFrame:viewFrame];
-			[controller.overlayView setNeedsDisplay:YES];
-
-			[controller.window setLevel:kCGMaximumWindowLevel];
-			NeruOrderOverlayWindowIfDrawable(controller, NO);
-
-			if (callback)
-				callback(context);
 		}
 	});
 }

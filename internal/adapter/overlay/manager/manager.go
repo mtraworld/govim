@@ -260,8 +260,8 @@ type Interface interface {
 	ResizeToActiveScreen()
 	// SetActiveScreen sets the active screen in global coordinates. Linux uses
 	// it to place screen local content on a desktop spanning surface and to
-	// keep indicators on it. A no-op on macOS, where each screen has its own
-	// window.
+	// keep indicators on it. macOS and Windows put their window on it at the
+	// next resize.
 	SetActiveScreen(screen image.Rectangle)
 	SwitchTo(next Mode)
 	Subscribe(fn func(StateChange)) uint64

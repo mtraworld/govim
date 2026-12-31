@@ -6,9 +6,6 @@ package grid
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #include "../../../platform/darwin/overlay.h"
 #include <stdlib.h>
-
-// Callback function that Go can reference.
-extern void gridResizeCompletionCallback(void* context);
 */
 import "C"
 
@@ -41,16 +38,6 @@ const (
 	NSWindowSharingReadOnly = 1
 )
 
-//export gridResizeCompletionCallback
-func gridResizeCompletionCallback(context unsafe.Pointer) {
-	ctx := *(*overlayutil.CallbackContext)(context)
-
-	// Copied, so free the C heap context.
-	overlayutil.FreeCallbackContext(context)
-
-	overlayutil.CompleteGlobalCallback(ctx.CallbackID, ctx.Generation)
-}
-
 var (
 	gridCellSlicePool     sync.Pool
 	gridLabelSlicePool    sync.Pool
@@ -67,8 +54,6 @@ type Overlay struct {
 
 	// configMu protects config from concurrent read/write.
 	configMu sync.RWMutex
-
-	callbackManager *overlayutil.CallbackManager
 
 	// Cached C strings for style properties.
 	styleCache *overlayutil.StyleCache
@@ -157,15 +142,13 @@ func NewOverlayWithWindow(
 ) *Overlay {
 	initGridPools()
 	prewarm(config)
-	base := overlayutil.NewBaseOverlayWithWindow(logger, windowPtr)
-	base.CallbackManager.SetComponent("grid")
+	base := overlayutil.NewBaseOverlayWithWindow(windowPtr)
 
 	return &Overlay{
-		window:          C.OverlayWindow(base.Window),
-		config:          config,
-		logger:          logger,
-		callbackManager: base.CallbackManager,
-		styleCache:      base.StyleCache,
+		window:     C.OverlayWindow(base.Window),
+		config:     config,
+		logger:     logger,
+		styleCache: base.StyleCache,
 	}
 }
 
@@ -256,12 +239,9 @@ func (o *Overlay) Clear() {
 	o.gridStateMu.Unlock()
 }
 
-// Cleanup frees Go resources (callbackManager, styleCache, labels) but keeps
-// the native window. Use it for overlays sharing the Manager's window.
+// Cleanup frees Go resources (styleCache, labels) but keeps the native window.
+// Use it for overlays sharing the Manager's window.
 func (o *Overlay) Cleanup() {
-	if o.callbackManager != nil {
-		o.callbackManager.Cleanup()
-	}
 	o.freeAllCaches()
 }
 
@@ -272,31 +252,6 @@ func (o *Overlay) Destroy() {
 	if o.window != nil {
 		C.NeruDestroyOverlayWindow(o.window)
 		o.window = nil
-	}
-}
-
-// ResizeToMainScreen resizes the overlay window to the current main screen.
-func (o *Overlay) ResizeToMainScreen() {
-	C.NeruResizeOverlayToMainScreen(o.window)
-}
-
-// ResizeToActiveScreen resizes the overlay window with callback notification.
-// Falls back to a non-callback resize if the callback ID pool is exhausted.
-func (o *Overlay) ResizeToActiveScreen() {
-	started := o.callbackManager.StartResizeOperation(func(callbackID uint64, generation uint64) {
-		// CallbackIDToPointer packs the ID and generation in a form go vet
-		// accepts.
-		contextPtr := overlayutil.CallbackIDToPointer(callbackID, generation)
-
-		C.NeruResizeOverlayToActiveScreenWithCallback(
-			o.window,
-			C.ResizeCompletionCallback(C.gridResizeCompletionCallback),
-			contextPtr,
-		)
-	})
-	if !started {
-		// Pool exhausted. Still move the overlay to the right screen.
-		C.NeruResizeOverlayToActiveScreen(o.window)
 	}
 }
 

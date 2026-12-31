@@ -67,6 +67,9 @@ shape, and the *Bridge* entry in `CONTEXT.md` is written for both.
   tool that does not fit their case, and invite the wrong reuse. Instead the
   contract is restated as two named idioms, each with its stated domain.
 
+  **Amended.** The callback resize and `overlayutil.CallbackManager` are gone.
+  Nothing called them.
+
   The fifteen figure counts the packages that include a bridge header. Six
   already import the bridge directly and could use an exported `cgoSlot`
   today. None of them wants it, which is the point.
@@ -141,6 +144,8 @@ shape, and the *Bridge* entry in `CONTEXT.md` is written for both.
   shared manager. That is internal to `overlayutil` and does not touch this
   boundary. It belongs with the architecture review's candidate 8, which
   already describes the same shape for `adapter/systray/adapter.go:14`.
+
+  **Amended.** The registry was deleted with the callback resize, its only user.
 
   It should not be "fixed" until someone finds out whether one global ID space
   is deliberate. A design where any manager rejects a stale callback from any

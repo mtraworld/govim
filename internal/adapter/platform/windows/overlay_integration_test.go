@@ -3,12 +3,15 @@
 package windows_test
 
 import (
+	"context"
 	"image"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	winplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/windows"
+	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
 // Real Win32 overlay integration tests. Not run in default CI, run them in a
@@ -62,9 +65,49 @@ func TestOverlayWindowLifecycle(t *testing.T) {
 	overlay.Show()
 	overlay.Hide()
 
-	err = overlay.ResizeToActiveScreen()
+	err = overlay.ResizeToScreen(image.Rectangle{})
 	if err != nil {
-		t.Fatalf("ResizeToActiveScreen: %v", err)
+		t.Fatalf("ResizeToScreen: %v", err)
+	}
+}
+
+// A chosen display beats the pointer's, and one that is gone gives the nearest.
+func TestOverlayWindow_ResizeToScreen(t *testing.T) {
+	overlay, err := winplatform.NewOverlayWindowAt(0, 0, 64, 64)
+	skipIfOverlayUnavailable(t, err)
+
+	if err != nil {
+		t.Fatalf("NewOverlayWindowAt: %v", err)
+	}
+
+	defer overlay.Destroy()
+
+	screens, err := winplatform.NewSystemAdapter().Screens(context.Background())
+	if err != nil {
+		t.Fatalf("Screens: %v", err)
+	}
+
+	for _, screen := range screens {
+		err = overlay.ResizeToScreen(screen.Bounds)
+		if err != nil {
+			t.Fatalf("ResizeToScreen(%v): %v", screen.Bounds, err)
+		}
+
+		if got := overlay.Bounds(); got != screen.Bounds {
+			t.Errorf("bounds = %v, want the chosen display %v", got, screen.Bounds)
+		}
+	}
+
+	err = overlay.ResizeToScreen(image.Rect(90000, 0, 91920, 1080))
+	if err != nil {
+		t.Fatalf("ResizeToScreen of a display that is gone: %v", err)
+	}
+
+	onScreen := slices.ContainsFunc(screens, func(screen ports.Screen) bool {
+		return screen.Bounds == overlay.Bounds()
+	})
+	if !onScreen {
+		t.Errorf("bounds = %v, want one of the connected displays", overlay.Bounds())
 	}
 }
 

@@ -6,9 +6,6 @@ package recursivegrid
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #include "../../../platform/darwin/overlay.h"
 #include <stdlib.h>
-
-// Callback function that Go can reference.
-extern void recursiveGridResizeCompletionCallback(void* context);
 */
 import "C"
 
@@ -27,13 +24,6 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/recursivegrid"
 )
-
-//export recursiveGridResizeCompletionCallback
-func recursiveGridResizeCompletionCallback(context unsafe.Pointer) {
-	ctx := *(*overlayutil.CallbackContext)(context)
-	overlayutil.FreeCallbackContext(context)
-	overlayutil.CompleteGlobalCallback(ctx.CallbackID, ctx.Generation)
-}
 
 const (
 	// NSWindowSharingNone hides the window from screen sharing.
@@ -59,7 +49,6 @@ type Overlay struct {
 	// configMu protects config from concurrent read/write.
 	configMu sync.RWMutex
 
-	callbackManager     *overlayutil.CallbackManager
 	styleCache          *overlayutil.StyleCache
 	labels              overlayutil.LabelCache
 	virtualPointerCfg   config.VirtualPointerUI
@@ -76,15 +65,13 @@ func NewOverlayWithWindow(
 	logger *zap.Logger,
 	windowPtr unsafe.Pointer,
 ) *Overlay {
-	base := overlayutil.NewBaseOverlayWithWindow(logger, windowPtr)
-	base.CallbackManager.SetComponent("recursivegrid")
+	base := overlayutil.NewBaseOverlayWithWindow(windowPtr)
 
 	return &Overlay{
-		window:          C.OverlayWindow(base.Window),
-		config:          cfg,
-		logger:          logger,
-		callbackManager: base.CallbackManager,
-		styleCache:      base.StyleCache,
+		window:     C.OverlayWindow(base.Window),
+		config:     cfg,
+		logger:     logger,
+		styleCache: base.StyleCache,
 	}
 }
 
@@ -167,9 +154,6 @@ func (o *Overlay) HideVirtualPointer() {
 // Cleanup frees the Go side resources but keeps the native window. Use it for
 // overlays sharing the Manager's window.
 func (o *Overlay) Cleanup() {
-	if o.callbackManager != nil {
-		o.callbackManager.Cleanup()
-	}
 	o.freeAllCaches()
 }
 
@@ -180,27 +164,6 @@ func (o *Overlay) Destroy() {
 	if o.window != nil {
 		C.NeruDestroyOverlayWindow(o.window)
 		o.window = nil
-	}
-}
-
-// ResizeToMainScreen resizes the overlay window to the current main screen.
-func (o *Overlay) ResizeToMainScreen() {
-	C.NeruResizeOverlayToMainScreen(o.window)
-}
-
-// ResizeToActiveScreen resizes the overlay window with callback notification.
-// Falls back to a non-callback resize if the callback ID pool is exhausted.
-func (o *Overlay) ResizeToActiveScreen() {
-	started := o.callbackManager.StartResizeOperation(func(callbackID uint64, generation uint64) {
-		contextPtr := overlayutil.CallbackIDToPointer(callbackID, generation)
-		C.NeruResizeOverlayToActiveScreenWithCallback(
-			o.window,
-			C.ResizeCompletionCallback(C.recursiveGridResizeCompletionCallback),
-			contextPtr,
-		)
-	})
-	if !started {
-		C.NeruResizeOverlayToActiveScreen(o.window)
 	}
 }
 

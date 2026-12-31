@@ -40,8 +40,8 @@ func (m *ScrollMode) HandleKey(key string) {
 
 // RefreshForMonitorMove switches the overlay back to scroll on the new
 // display. On Linux the mode indicators show only while the surface is up.
-func (m *ScrollMode) RefreshForMonitorMove(_ context.Context, _ image.Rectangle) {
-	m.handler.refreshScrollForMonitorMove()
+func (m *ScrollMode) RefreshForMonitorMove(_ context.Context, targetBounds image.Rectangle) {
+	m.handler.refreshScrollForMonitorMove(targetBounds)
 }
 
 // Exit tears scroll mode down.

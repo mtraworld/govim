@@ -377,9 +377,9 @@ type OverlayPort interface {
 	// (#1492), so modes don't reset them on exit.
 	ClearFrame(ctx context.Context) error
 
-	// SetActiveScreen sets the display that screen-local content belongs to.
-	// Backends with one desktop-wide surface use it to pick the monitor.
-	// Backends with a window per display ignore it.
+	// SetActiveScreen sets the display that screen-local content belongs to,
+	// in global coordinates. The next ShowFrame draws there, wherever the
+	// pointer is. Empty means the pointer's display.
 	SetActiveScreen(screen image.Rectangle)
 
 	// DrawHintSearch draws the hint search input over the hints frame, on

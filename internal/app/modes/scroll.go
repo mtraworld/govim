@@ -5,7 +5,6 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/state"
 	"github.com/y3owk1n/neru/v2/internal/ports"
@@ -25,16 +24,9 @@ func (h *handlerState) startInteractiveScroll() {
 
 	h.enterMode(domain.ModeScroll)
 
-	// The Linux overlay keeps the indicator badges on the screen it was last
-	// told about, which may be another mode's or none at all.
-	if h.system != nil {
-		bounds, err := h.system.ScreenBounds(h.ctx)
-		if err == nil {
-			h.setScreenBounds(bounds)
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for scroll", zap.Error(err))
-		}
-	}
+	// The overlay stays on the screen it was last told about, which may be
+	// another mode's or none at all.
+	h.setScreenBounds(h.pointerScreen(h.ctx))
 
 	// Scroll draws nothing, but the frame clears the previous mode's drawing
 	// and tells the overlay which mode the indicators name.
