@@ -40,6 +40,7 @@ const (
 const (
 	stepScroll            = "scroll"
 	stepGrid              = "grid"
+	stepContourHints      = "hints --strategy contour"
 	stepHintsRepeatClicks = "hints left_click --repeat"
 )
 
@@ -3072,7 +3073,7 @@ func TestSimulation_MonitorMoveCaptureHints(t *testing.T) {
 	const contourHintsHotkey = "Primary+Shift+O"
 
 	cfg := simConfig()
-	cfg.Hotkeys.Bindings[contourHintsHotkey] = []string{"hints --strategy contour"}
+	cfg.Hotkeys.Bindings[contourHintsHotkey] = []string{stepContourHints}
 	cfg.Hotkeys.Bindings[moveMonitorHotkey] = []string{
 		"action move_monitor --name " + secondDisplayName,
 	}

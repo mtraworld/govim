@@ -8,7 +8,6 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/app/components"
 	componentrecursivegrid "github.com/y3owk1n/neru/v2/internal/app/components/recursivegrid"
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/geometry"
@@ -50,30 +49,17 @@ func (h *handlerState) activateRecursiveGridModeWithAction(activation modecmd.Ac
 		defer h.exitModeForTransition()()
 	}
 
-	var screenBounds image.Rectangle
-
-	if h.system != nil {
-		b, err := h.system.ScreenBounds(h.ctx)
-		if err == nil {
-			screenBounds = b
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for recursive grid", zap.Error(err))
-		}
-	}
-
-	h.setScreenBounds(screenBounds)
-
 	scope := h.resolveCaptureScope(
 		domain.ModeNameRecursiveGrid,
 		activation,
 		&h.config.RecursiveGrid,
 	)
 
-	// The region is global. The overlay draws in screen local space.
-	region := h.captureStart(domain.ModeNameRecursiveGrid, screenBounds, scope).
-		Sub(screenBounds.Min)
+	screen, region := h.captureArea(domain.ModeNameRecursiveGrid, scope)
+	h.setScreenBounds(screen)
 
-	h.initializeRecursiveGridManager(region)
+	// The region is global. The overlay draws in screen local space.
+	h.initializeRecursiveGridManager(region.Sub(screen.Min))
 
 	var cursorShouldFollow bool
 	if isRefresh && activation.CursorFollowSelection == nil && h.recursiveGrid.Context != nil {
@@ -84,16 +70,20 @@ func (h *handlerState) activateRecursiveGridModeWithAction(activation modecmd.Ac
 
 	// Zoom from the user's cursor, read before it moves to the grid center.
 	// Skipped on refresh, so a repeat or screen change doesn't drag the user
-	// back down a level they left.
+	// back down a level they left. A cursor outside the grid is in no cell.
 	if activation.ZoomToDepth != nil && *activation.ZoomToDepth > 0 &&
 		h.recursiveGrid.Manager != nil &&
 		!isRefresh {
 		cursorPos, posErr := h.actionService.CursorPosition(h.ctx)
-		if posErr == nil {
+
+		switch {
+		case posErr != nil:
+			h.logger.Warn("Failed to get cursor position for zoom", zap.Error(posErr))
+		case !cursorPos.In(region):
+			h.logger.Debug("Cursor is outside the recursive grid; not zooming")
+		default:
 			localCursorPos := geometry.ConvertToLocalCoordinates(cursorPos, h.screenBounds)
 			h.recursiveGrid.Manager.ZoomToPoint(localCursorPos, *activation.ZoomToDepth)
-		} else {
-			h.logger.Warn("Failed to get cursor position for zoom", zap.Error(posErr))
 		}
 	}
 

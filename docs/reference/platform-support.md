@@ -231,7 +231,8 @@ These are boundaries, not gaps:
 - On wlroots compositors other than Sway, scroll, Hyprland, niri and Umbriel,
   such as River, Wayfire and labwc, the compositor does not report where the focused
   window is on its monitor. Hints in native apps are offset there, and
-  `--capture-scope window` covers the whole screen, see
+  `--capture-scope window` covers the window's whole monitor. niri 26.04 and
+  earlier do the same for tiled windows. See
   [wlroots compositors](../guide/linux-desktops.md#wlroots-compositors).
 - A Wayland compositor does not pass on the clicks it binds. Umbriel moves a
   window on Super+click, so `left_click --modifier cmd` never reaches the app

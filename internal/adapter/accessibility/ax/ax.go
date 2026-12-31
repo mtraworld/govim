@@ -2,6 +2,7 @@ package ax
 
 import (
 	"context"
+	"image"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/element"
 )
@@ -27,15 +28,22 @@ type Client interface {
 	// ClickableNodes returns the clickable elements under root. readState asks
 	// for each element's identifier and focused state (see
 	// ports.ElementFilter.ReadElementState). These methods release every native
-	// handle before they return and drop elements with no area.
+	// handle before they return and drop elements with no area. display is the
+	// screen for the menu bar and for a root without a frame. Empty means the
+	// pointer's.
 	ClickableNodes(
 		ctx context.Context,
 		root Element,
 		roles []string,
 		maxDepth int,
 		readState bool,
+		display image.Rectangle,
 	) ([]*element.Element, error)
-	MenuBarClickableElements(ctx context.Context, maxDepth int) ([]*element.Element, error)
+	MenuBarClickableElements(
+		ctx context.Context,
+		maxDepth int,
+		display image.Rectangle,
+	) ([]*element.Element, error)
 	// MissionControlClickableNodes returns the hintable nodes Mission Control
 	// shows: the current desktop's windows, and the Spaces bar while expanded.
 	// CodeNotSupported off macOS.
@@ -45,6 +53,7 @@ type Client interface {
 		bundleID string,
 		roles []string,
 		maxDepth int,
+		display image.Rectangle,
 	) ([]*element.Element, error)
 
 	// System

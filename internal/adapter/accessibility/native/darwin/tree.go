@@ -44,14 +44,20 @@ func rectFromInfo(info *ElementInfo) image.Rectangle {
 	)
 }
 
-// screenBoundsOrRect returns r, or the active screen bounds when r is empty
-// (an AXApplication root has no frame).
-func screenBoundsOrRect(r image.Rectangle) image.Rectangle {
-	if r.Empty() {
+// rootBounds returns the area to read under a root with info. An AXApplication
+// has no frame, and the menus of an AXMenuBar drop below it, so both get the
+// whole display, or the pointer's when display is empty.
+func rootBounds(info *ElementInfo, display image.Rectangle) image.Rectangle {
+	frame := rectFromInfo(info)
+	if !frame.Empty() && info.Role() != string(element.RoleMenuBar) {
+		return frame
+	}
+
+	if display.Empty() {
 		return PlatformActiveScreenBounds()
 	}
 
-	return r
+	return display
 }
 
 // treeNodePool recycles TreeNodes. An activation allocates hundreds and frees
@@ -148,6 +154,7 @@ type TreeOptions struct {
 	stats          *treeStats
 	settingsSource ax.SettingsSource // Per-app clickable and visible checks
 	bundleType     string            // "electron", "chromium", "firefox", "webkit", or ""
+	display        image.Rectangle   // see SetDisplay
 }
 
 // Logger returns the logger.
@@ -172,6 +179,10 @@ func (o *TreeOptions) SetRoles(_ map[string]struct{}) {}
 // SetReadState does nothing on macOS. Every element's batched read already
 // includes identifier and focus.
 func (o *TreeOptions) SetReadState(_ bool) {}
+
+// SetDisplay sets the screen for the menu bar and for a root without a frame.
+// Empty means the pointer's.
+func (o *TreeOptions) SetDisplay(display image.Rectangle) { o.display = display }
 
 // SetMaxDepth sets the max depth for tree traversal.
 func (o *TreeOptions) SetMaxDepth(depth int) {
@@ -249,12 +260,7 @@ func BuildTree(ctx context.Context, root *Element, opts TreeOptions) (*TreeNode,
 
 	buildStart := time.Now()
 
-	// Bounds for spatial filtering. AXMenuBar uses the screen, since its menus
-	// drop below the bar.
-	windowBounds := screenBoundsOrRect(rectFromInfo(info))
-	if info.Role() == string(element.RoleMenuBar) {
-		windowBounds = PlatformActiveScreenBounds()
-	}
+	windowBounds := rootBounds(info, opts.display)
 
 	// Chromium and Electron get strict filtering.
 	bundleID := root.BundleIdentifier()

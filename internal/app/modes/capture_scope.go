@@ -7,6 +7,8 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/y3owk1n/neru/v2/internal/app/services"
+	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
 )
@@ -53,37 +55,65 @@ func (h *handlerState) resolveCaptureScope(
 	return section.CaptureScopeForApp(bundleID)
 }
 
-// captureStart returns the starting region in global coordinates. That is
-// the focused window, clipped to screen, when the scope is window and one is
-// focused. Otherwise the screen. mode is for the log.
-func (h *handlerState) captureStart(
-	mode string,
-	screen image.Rectangle,
-	scope string,
-) image.Rectangle {
+// captureArea returns the display a session opens on and the region it starts
+// from, both in global coordinates. With the screen scope, or no reported
+// window, both are the pointer's display. mode is for the log.
+func (h *handlerState) captureArea(mode, scope string) (image.Rectangle, image.Rectangle) {
+	pointerScreen := h.pointerScreen(h.ctx)
+
 	if scope != domain.CaptureScopeWindow || h.system == nil {
-		return screen
+		return pointerScreen, pointerScreen
 	}
 
-	window, focused, err := h.system.FocusedWindowBounds(h.ctx)
-	if err != nil {
-		// Warn even on CodeNotSupported. The user asked for a window.
-		h.logger.Warn("Failed to get the focused window; using the screen",
-			zap.String("mode", mode), zap.Error(err))
+	area, err := services.FocusedWindow(h.ctx, h.system, pointerScreen)
+	if area.Screen.Empty() {
+		h.warnWindowUnreported(mode, err)
 
-		return screen
+		return pointerScreen, pointerScreen
 	}
 
-	if !focused || window.Empty() {
-		h.logger.Debug("No focused window; using the screen", zap.String("mode", mode))
+	if area.Window.Empty() {
+		h.logger.Warn("The focused window's position is not reported; using its whole display",
+			zap.String("mode", mode))
 
-		return screen
+		return area.Screen, area.Screen
 	}
 
-	clipped := window.Intersect(screen)
-	if clipped.Empty() {
-		return screen
+	return area.Screen, area.Window.Intersect(area.Screen)
+}
+
+// warnWindowUnreported says that a session opened on the pointer's display
+// because no focused window was reported. With several displays it also
+// notifies, once per reason, since the user may be looking at another one. err
+// is nil when nothing has focus.
+func (h *handlerState) warnWindowUnreported(mode string, err error) {
+	h.logger.Warn("No focused window reported; using the pointer's display",
+		zap.String("mode", mode), zap.Error(err))
+
+	if !h.severalDisplays(h.ctx) {
+		return
 	}
 
-	return clipped
+	reason := "No focused window was reported"
+
+	switch {
+	case derrors.IsNotSupported(err):
+		reason = "This desktop does not report the focused window"
+	case err != nil:
+		reason = "The focused window could not be read"
+	}
+
+	if h.windowNotice == reason {
+		return
+	}
+
+	h.windowNotice = reason
+	h.notifyUser("neru", reason+", so Neru opened on the display under the pointer.")
+}
+
+// severalDisplays reports whether there is more than one display to open on.
+func (h *handlerState) severalDisplays(ctx context.Context) bool {
+	screens, err := h.system.Screens(ctx)
+
+	return err == nil && len(distinctScreens(screens)) > 1
 }

@@ -120,7 +120,7 @@ func (h *Handler) moveCursorToMonitor(
 	err := h.actionService.MoveCursorToPointAndWait(ctx, center, true)
 	if err != nil {
 		if hasActiveOverlay {
-			h.refreshActiveModeForMonitorMove(ctx, sourceBounds)
+			h.redrawAfterFailedMove(ctx, sourceBounds)
 		}
 
 		return err
@@ -156,7 +156,7 @@ func (h *handlerState) publishMonitorMove(
 }
 
 // resolveMonitorTarget returns the bounds and name of the monitor after the
-// one under the cursor, in direction.
+// one the open mode is drawn on, or else the one under the cursor, in direction.
 func (h *Handler) resolveMonitorTarget(
 	ctx context.Context,
 	direction MonitorDirection,
@@ -183,9 +183,12 @@ func (h *Handler) resolveMonitorTarget(
 		)
 	}
 
-	active, err := h.system.ScreenBounds(ctx)
-	if err != nil {
-		return image.Rectangle{}, "", err
+	active, drawn := h.drawnScreen()
+	if !drawn {
+		active, err = h.system.ScreenBounds(ctx)
+		if err != nil {
+			return image.Rectangle{}, "", err
+		}
 	}
 
 	step := int(direction)
@@ -199,6 +202,17 @@ func (h *Handler) resolveMonitorTarget(
 	next := screens[nextIdx]
 
 	return next.Bounds, next.Name, nil
+}
+
+// drawnScreen returns the display the open mode is drawn on, and false when no
+// mode has drawn anything.
+func (h *Handler) drawnScreen() (image.Rectangle, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	_, draws := activeModeExtension[screenRefresher](&h.handlerState)
+
+	return h.screenBounds, draws
 }
 
 // indexOfScreen returns the index of the screen with bounds active, or 0.
@@ -247,6 +261,23 @@ func (h *Handler) refreshActiveModeForMonitorMove(
 	mode.RefreshForMonitorMove(ctx, targetBounds)
 }
 
+// redrawAfterFailedMove puts back the frame cleared for a move that failed. The
+// session keeps its capture scope, since it stays where it was.
+func (h *Handler) redrawAfterFailedMove(ctx context.Context, sourceBounds image.Rectangle) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	mode, exists := h.modes[h.appState.CurrentMode()]
+	if !exists {
+		return
+	}
+
+	refresher, draws := activeModeExtension[screenRefresher](&h.handlerState)
+	if !draws || !refresher.RefreshForScreenChange(ctx) {
+		mode.RefreshForMonitorMove(ctx, sourceBounds)
+	}
+}
+
 // refreshScrollForMonitorMove draws nothing but switches the overlay back to
 // scroll mode for the indicators.
 func (h *handlerState) refreshScrollForMonitorMove(targetBounds image.Rectangle) {
@@ -274,6 +305,9 @@ func (h *handlerState) refreshGridForMonitorMove(targetBounds image.Rectangle) {
 		h.gridOptionsFor(targetBounds), normalizedBounds, h.logger,
 	)
 	h.grid.Context.SetGridInstanceValue(gridInstance)
+	// No longer the window's scope, so --repeat and a display change stay on
+	// this display.
+	h.grid.Context.SetCaptureScope(domain.CaptureScopeScreen)
 
 	if h.grid.Manager != nil {
 		h.grid.Manager.UpdateGrid(gridInstance)
@@ -303,6 +337,7 @@ func (h *handlerState) refreshRecursiveGridForMonitorMove(targetBounds image.Rec
 	}
 
 	if h.recursiveGrid != nil && h.recursiveGrid.Context != nil {
+		h.recursiveGrid.Context.SetCaptureScope(domain.CaptureScopeScreen)
 		h.recursiveGrid.Context.ClearSelectionPoint()
 	}
 

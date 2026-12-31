@@ -9,8 +9,8 @@ binding, or `neru action <name>` in a shell. See
 [action names](../reference/cli.md#action-names).
 
 **Active screen.** The display holding the cursor, or the nearest one when
-the cursor sits in a gap between displays. Modes and actions without a target
-work on it.
+the cursor sits in a gap between displays. Actions without a target work on it,
+and so do modes with the `screen` capture scope.
 
 **App identity.** How Neru names an app in `app_configs` and `excluded_apps`:
 the bundle ID on macOS, `WM_CLASS` or `app_id` on Linux, and the executable
@@ -21,8 +21,8 @@ path on Windows. Written as `bundle_id` on every platform. See
 table, such as `"Primary+Shift+Space" = "hints"`. See
 [How bindings work](bindings.md).
 
-**Capture scope.** The region a mode works in: the focused `window`, or the
-whole `screen`. Set with `capture_scope` or `--capture-scope`.
+**Capture scope.** The region a mode works in. `window` is the focused window,
+on whichever display it is, and `screen` is the whole active display. Set with `capture_scope` or `--capture-scope`.
 
 **Daemon.** The background process `neru launch` starts. It registers the
 hotkeys and draws the overlays. Other `neru` commands send it a request, so

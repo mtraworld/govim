@@ -271,6 +271,24 @@ func ScreenAt(screens []Screen, point image.Point) (Screen, bool) {
 	return nearest, distance >= 0
 }
 
+// ScreenShowing finds the screen showing the most of rect. False when rect is
+// on none.
+func ScreenShowing(screens []Screen, rect image.Rectangle) (Screen, bool) {
+	var (
+		showing Screen
+		largest int
+	)
+
+	for _, screen := range screens {
+		shown := rect.Intersect(screen.Bounds)
+		if area := shown.Dx() * shown.Dy(); area > largest {
+			showing, largest = screen, area
+		}
+	}
+
+	return showing, largest > 0
+}
+
 // ScreenByName finds the screen whose name matches, case-insensitively.
 // NameScreens makes names unique, so at most one matches.
 func ScreenByName(screens []Screen, name string) (Screen, bool) {
@@ -291,6 +309,16 @@ func ScreenNames(screens []Screen) []string {
 	}
 
 	return names
+}
+
+// FocusedScreenReporter is an optional SystemPort extension for a platform that
+// can say which screen the focused window is on without knowing where on it.
+// Some wlroots compositors do. Ask it only after FocusedWindowBounds found
+// nothing.
+type FocusedScreenReporter interface {
+	// FocusedWindowScreen returns the bounds of the screen the focused window
+	// is on, and false when that isn't known.
+	FocusedWindowScreen(ctx context.Context) (image.Rectangle, bool)
 }
 
 // SystemCursorHider is an optional SystemPort extension for hiding the system

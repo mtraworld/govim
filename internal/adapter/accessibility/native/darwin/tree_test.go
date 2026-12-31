@@ -5,6 +5,8 @@ package darwin
 import (
 	"image"
 	"testing"
+
+	"github.com/y3owk1n/neru/v2/internal/domain/element"
 )
 
 func TestClipFrame(t *testing.T) {
@@ -45,6 +47,41 @@ func TestClipFrame(t *testing.T) {
 
 			if got := rectFromInfo(&info); got != testCase.want {
 				t.Errorf("frame = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestRootBounds(t *testing.T) {
+	t.Parallel()
+
+	display := image.Rect(1920, 0, 3840, 1080)
+	window := image.Rect(2000, 100, 2800, 600)
+	bar := image.Rect(1920, 0, 3840, 30)
+
+	tests := []struct {
+		name  string
+		role  element.Role
+		frame image.Rectangle
+		want  image.Rectangle
+	}{
+		{"window", element.RoleWindow, window, window},
+		{"application without a frame", element.RoleApplication, image.Rectangle{}, display},
+		{"menu bar", element.RoleMenuBar, bar, display},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			info := &ElementInfo{
+				role:     string(testCase.role),
+				position: testCase.frame.Min,
+				size:     testCase.frame.Size(),
+			}
+
+			if got := rootBounds(info, display); got != testCase.want {
+				t.Errorf("rootBounds() = %v, want %v", got, testCase.want)
 			}
 		})
 	}

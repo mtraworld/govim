@@ -28,7 +28,7 @@ func (h *Handler) ProbeHints(
 	// ScreenBounds picks the monitor under the cached cursor on Wayland.
 	h.syncCursorPosition(ctx)
 
-	screenBounds, boundsErr := h.actionService.ScreenBounds(ctx)
+	pointerScreen, boundsErr := h.actionService.ScreenBounds(ctx)
 	if boundsErr != nil {
 		return nil, boundsErr
 	}
@@ -47,5 +47,19 @@ func (h *Handler) ProbeHints(
 		return nil, genErr
 	}
 
-	return filterHintsForScreen(generated, screenBounds), nil
+	if captureScope == "" {
+		captureScope = h.hintScopeForApp(bundleID)
+	}
+
+	screen := h.hintScreen(ctx, generated, captureScope, pointerScreen)
+
+	return filterHintsForScreen(generated, screen), nil
+}
+
+// hintScopeForApp returns the configured hints scope for bundleID.
+func (h *Handler) hintScopeForApp(bundleID string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.config.Hints.CaptureScopeForApp(bundleID)
 }

@@ -50,6 +50,8 @@ type MockAXClient struct {
 	LastClickableNodesRoles    []string
 	LastBundleRoles            []string
 	ClickableNodesRolesHistory [][]string
+	// Displays is the display each read was asked for, in call order.
+	Displays []image.Rectangle
 }
 
 // FrontmostWindow returns the configured frontmost window or error.
@@ -89,9 +91,11 @@ func (m *MockAXClient) ClickableNodes(
 	roles []string,
 	_ int,
 	_ bool,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	m.mu.Lock()
 	m.LastClickableNodesRoles = roles
+	m.Displays = append(m.Displays, display)
 	m.ClickableNodesRolesHistory = append(m.ClickableNodesRolesHistory, roles)
 	m.mu.Unlock()
 
@@ -102,9 +106,11 @@ func (m *MockAXClient) ClickableNodes(
 func (m *MockAXClient) MenuBarClickableElements(
 	_ context.Context,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	m.mu.Lock()
 	m.LastCalledMaxDepth = maxDepth
+	m.Displays = append(m.Displays, display)
 	m.mu.Unlock()
 
 	if m.OnMenuBarRead != nil {
@@ -132,11 +138,13 @@ func (m *MockAXClient) ClickableElementsFromBundleID(
 	bundleID string,
 	roles []string,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	m.mu.Lock()
 	m.LastCalledBundleID = bundleID
 	m.LastCalledMaxDepth = maxDepth
 	m.LastBundleRoles = roles
+	m.Displays = append(m.Displays, display)
 	m.mu.Unlock()
 
 	if m.OnBundleRead != nil {

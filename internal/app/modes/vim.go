@@ -182,11 +182,10 @@ func (h *handlerState) startVim(activation modecmd.Activation) {
 		return
 	}
 
-	screen := h.vimScreen()
+	scope := h.resolveCaptureScope(domain.ModeNameVim, activation, &h.config.Vim)
+	screen, shown := h.captureArea(domain.ModeNameVim, scope)
 	h.setScreenBounds(screen)
 
-	scope := h.resolveCaptureScope(domain.ModeNameVim, activation, &h.config.Vim)
-	shown := h.captureStart(domain.ModeNameVim, screen, scope)
 	region := h.vimReadRegion(shown)
 
 	if isRefresh {
@@ -273,25 +272,6 @@ func (h *handlerState) abandonVim(isRefresh bool) {
 	if h.vision != nil {
 		h.vision.ForgetLastRead()
 	}
-}
-
-// vimScreen returns the active screen, or the stored bounds if the platform
-// can't say.
-func (h *handlerState) vimScreen() image.Rectangle {
-	if h.system == nil {
-		return h.screenBounds
-	}
-
-	bounds, err := h.system.ScreenBounds(h.ctx)
-	if err != nil {
-		if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for vim", zap.Error(err))
-		}
-
-		return h.screenBounds
-	}
-
-	return bounds
 }
 
 // vimReadRegion returns shown minus the status bar strip. The bar hides that

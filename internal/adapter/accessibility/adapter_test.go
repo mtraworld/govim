@@ -2,6 +2,7 @@ package accessibility_test
 
 import (
 	"context"
+	"image"
 	"slices"
 	"sync"
 	"testing"
@@ -225,6 +226,28 @@ func TestAdapter_RolePassing(t *testing.T) {
 				"Expected ClickableNodesRolesHistory to contain roles with AXDockItem, got: %v",
 				mockClient.ClickableNodesRolesHistory,
 			)
+		}
+	})
+
+	t.Run("Supplementary Display", func(t *testing.T) {
+		display := image.Rect(1920, 0, 3840, 1080)
+		mockClient.Displays = nil
+
+		_, _ = adapter.ClickableElements(ctx, ports.ElementFilter{
+			SkipWindowElements:        true,
+			IncludeMenubar:            true,
+			AdditionalMenubarTargets:  []string{"com.example.app"},
+			IncludeDock:               true,
+			IncludeNotificationCenter: true,
+			IncludeStageManager:       true,
+			IncludePIP:                true,
+			IncludeScreenCapture:      true,
+			Display:                   display,
+		})
+
+		want := slices.Repeat([]image.Rectangle{display}, 7)
+		if !slices.Equal(mockClient.Displays, want) {
+			t.Errorf("read on %v, want %v", mockClient.Displays, want)
 		}
 	})
 

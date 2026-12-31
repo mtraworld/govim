@@ -43,6 +43,15 @@ type AccessibilityPort interface {
 	PrimeApplication(ctx context.Context, bundleID string) (bool, error)
 }
 
+// MissionControlReporter is an optional AccessibilityPort extension for
+// platforms with Mission Control. A missing implementation means it is never
+// open.
+type MissionControlReporter interface {
+	// MissionControlActive reports whether Mission Control is open, as a scan
+	// would see it. False while hints.detect_mission_control is off.
+	MissionControlActive() bool
+}
+
 // ElementFilter defines criteria for filtering UI elements.
 type ElementFilter struct {
 	// Roles specifies which accessibility roles to include.
@@ -52,6 +61,10 @@ type ElementFilter struct {
 	// NC, etc.). The vision strategy sets it, since it reads the frontmost
 	// window off the screen.
 	SkipWindowElements bool
+
+	// Display is the screen the menubar, dock and other supplementary elements
+	// are read on. Empty means the pointer's.
+	Display image.Rectangle
 
 	// MinSize specifies the minimum element size to include.
 	MinSize image.Point

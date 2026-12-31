@@ -10,7 +10,6 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/app/components"
 	componentbisect "github.com/y3owk1n/neru/v2/internal/app/components/bisect"
 	configpkg "github.com/y3owk1n/neru/v2/internal/config"
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/bisect"
@@ -46,10 +45,9 @@ func (h *handlerState) startBisect(activation modecmd.Activation) {
 		defer h.exitModeForTransition()()
 	}
 
-	screen := h.bisectScreen()
-	h.setScreenBounds(screen)
-
 	scope := h.resolveCaptureScope(domain.ModeNameBisect, activation, &h.config.Bisect)
+	screen, region := h.captureArea(domain.ModeNameBisect, scope)
+	h.setScreenBounds(screen)
 
 	var cursorShouldFollow bool
 	if isRefresh && activation.CursorFollowSelection == nil && h.bisect != nil &&
@@ -60,7 +58,7 @@ func (h *handlerState) startBisect(activation modecmd.Activation) {
 	}
 
 	// The start region is global. The overlay draws screen local.
-	h.initializeBisectRegion(h.captureStart(domain.ModeNameBisect, screen, scope).Sub(screen.Min))
+	h.initializeBisectRegion(region.Sub(screen.Min))
 	h.bisect.Context.SetCursorFollowSelection(cursorShouldFollow)
 	h.bisect.Context.SetCaptureScope(scope)
 
@@ -77,25 +75,6 @@ func (h *handlerState) startBisect(activation modecmd.Activation) {
 	h.logger.Info("Bisect mode activated", zap.String("scope", scope))
 
 	h.startIndicatorPolling(domain.ModeBisect)
-}
-
-// bisectScreen returns the active screen, or the held bounds if the platform
-// can't say.
-func (h *handlerState) bisectScreen() image.Rectangle {
-	if h.system == nil {
-		return h.screenBounds
-	}
-
-	bounds, err := h.system.ScreenBounds(h.ctx)
-	if err != nil {
-		if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for bisect", zap.Error(err))
-		}
-
-		return h.screenBounds
-	}
-
-	return bounds
 }
 
 // initializeBisectRegion builds a fresh session over start, in screen local
@@ -265,6 +244,11 @@ func bisectCutOfBinding(step string) (bisect.Cut, bool) {
 // shows it there.
 func (h *handlerState) refreshBisectForMonitorMove(targetBounds image.Rectangle) {
 	h.setScreenBounds(targetBounds)
+
+	if h.bisect != nil && h.bisect.Context != nil {
+		h.bisect.Context.SetCaptureScope(domain.CaptureScopeScreen)
+	}
+
 	h.remapBisect(geometry.NormalizeToLocalCoordinates(targetBounds))
 	h.showFrame(h.bisectFrame(), "refresh bisect after monitor move")
 }
@@ -272,8 +256,14 @@ func (h *handlerState) refreshBisectForMonitorMove(targetBounds image.Rectangle)
 // refreshBisectForScreenChange remaps the region onto the changed display.
 // Caller holds h.mu (ADR 0004).
 func (h *handlerState) refreshBisectForScreenChange() {
-	h.setScreenBounds(h.bisectScreen())
-	h.remapBisect(geometry.NormalizeToLocalCoordinates(h.screenBounds))
+	scope := ""
+	if h.bisect != nil && h.bisect.Context != nil {
+		scope = h.bisect.Context.CaptureScope()
+	}
+
+	screen, region := h.captureArea(domain.ModeNameBisect, scope)
+	h.setScreenBounds(screen)
+	h.remapBisect(region.Sub(screen.Min))
 
 	if h.bisect != nil && h.bisect.Region != nil {
 		h.showFrame(h.bisectFrame(), "refresh bisect after screen change")

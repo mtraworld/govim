@@ -193,9 +193,25 @@ func drawTestBadge(mgr *Manager, center image.Point) {
 
 	switch {
 	case mgr.x11 != nil:
-		mgr.x11.DrawBadge(modeIndicatorBadgeSlot, center.X, center.Y, "MM", colors, style)
+		mgr.x11.DrawBadge(
+			modeIndicatorBadgeSlot,
+			center.X,
+			center.Y,
+			"MM",
+			colors,
+			style,
+			mgr.activeScreen,
+		)
 	case mgr.wlroots != nil:
-		mgr.wlroots.DrawBadge(modeIndicatorBadgeSlot, center.X, center.Y, "MM", colors, style)
+		mgr.wlroots.DrawBadge(
+			modeIndicatorBadgeSlot,
+			center.X,
+			center.Y,
+			"MM",
+			colors,
+			style,
+			mgr.activeScreen,
+		)
 	}
 
 	mgr.modeIndicatorBadgeRect = badgeBounds(

@@ -76,10 +76,7 @@ func (a *Adapter) ClickableElements(
 	adapterStart := time.Now()
 
 	// Check Mission Control once so every source sees the same answer.
-	var missionControlActive bool
-	if a.detectMissionControl.Load() {
-		missionControlActive = a.client.IsMissionControlActive()
-	}
+	missionControlActive := a.MissionControlActive()
 
 	collector := newElementCollector(a.logger)
 
@@ -172,6 +169,11 @@ func (a *Adapter) Health(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// MissionControlActive implements ports.MissionControlReporter.
+func (a *Adapter) MissionControlActive() bool {
+	return a.detectMissionControl.Load() && a.client.IsMissionControlActive()
 }
 
 // UpdateMissionControlDetection turns the Mission Control check on or off.

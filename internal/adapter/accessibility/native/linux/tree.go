@@ -62,6 +62,9 @@ func (o *TreeOptions) SetRoles(roles map[string]struct{}) {}
 // SetReadState does nothing. Linux hints read elements through AT-SPI.
 func (o *TreeOptions) SetReadState(_ bool) {}
 
+// SetDisplay is a Linux stub.
+func (o *TreeOptions) SetDisplay(_ image.Rectangle) {}
+
 // BuildTree builds the accessibility tree for the specified root element (Linux stub).
 func BuildTree(_ context.Context, _ *Element, _ TreeOptions) (*TreeNode, error) {
 	return &TreeNode{}, nil

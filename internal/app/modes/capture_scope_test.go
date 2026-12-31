@@ -12,6 +12,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
+	"github.com/y3owk1n/neru/v2/internal/ports"
 	portmocks "github.com/y3owk1n/neru/v2/internal/ports/mocks"
 )
 
@@ -93,41 +94,53 @@ func TestResolveCaptureScope_Precedence(t *testing.T) {
 	}
 }
 
-func TestCaptureStart_WindowScope(t *testing.T) {
-	screen := image.Rect(0, 0, 1000, 800)
+func TestCaptureArea(t *testing.T) {
+	pointerScreen := image.Rect(0, 0, 1000, 800)
+	other := image.Rect(1000, 0, 3000, 1600)
 
 	tests := []struct {
-		name    string
-		scope   string
-		window  image.Rectangle
-		focused bool
-		err     error
-		want    image.Rectangle
+		name       string
+		scope      string
+		window     image.Rectangle
+		focused    bool
+		err        error
+		wantScreen image.Rectangle
+		wantRegion image.Rectangle
 	}{
 		{
 			name:  "the screen scope ignores the window",
-			scope: domain.CaptureScopeScreen, window: image.Rect(100, 100, 500, 500),
-			focused: true, want: screen,
+			scope: domain.CaptureScopeScreen, window: image.Rect(1100, 100, 1500, 500),
+			focused: true, wantScreen: pointerScreen, wantRegion: pointerScreen,
 		},
 		{
-			name:  "the focused window, where it is",
+			name:  "the focused window under the pointer, where it is",
 			scope: domain.CaptureScopeWindow, window: image.Rect(100, 100, 500, 500),
-			focused: true, want: image.Rect(100, 100, 500, 500),
+			focused: true, wantScreen: pointerScreen, wantRegion: image.Rect(100, 100, 500, 500),
 		},
 		{
-			name:  "a window off the edge is cut to the screen",
-			scope: domain.CaptureScopeWindow, window: image.Rect(800, 600, 1400, 1000),
-			focused: true, want: image.Rect(800, 600, 1000, 800),
+			name:  "the focused window on another display",
+			scope: domain.CaptureScopeWindow, window: image.Rect(1100, 100, 1500, 500),
+			focused: true, wantScreen: other, wantRegion: image.Rect(1100, 100, 1500, 500),
 		},
 		{
-			name:  "nothing focused falls back to the screen",
-			scope: domain.CaptureScopeWindow, focused: false, want: screen,
+			name:  "a window off the edge is cut to its display",
+			scope: domain.CaptureScopeWindow, window: image.Rect(2800, 1500, 3400, 2000),
+			focused: true, wantScreen: other, wantRegion: image.Rect(2800, 1500, 3000, 1600),
 		},
 		{
-			name:  "a platform without a window source falls back to the screen",
+			name:  "a window on no display falls back to the pointer's",
+			scope: domain.CaptureScopeWindow, window: image.Rect(5000, 0, 5500, 500),
+			focused: true, wantScreen: pointerScreen, wantRegion: pointerScreen,
+		},
+		{
+			name:  "nothing focused falls back to the pointer's display",
+			scope: domain.CaptureScopeWindow, wantScreen: pointerScreen, wantRegion: pointerScreen,
+		},
+		{
+			name:  "a platform without a window source falls back to the pointer's display",
 			scope: domain.CaptureScopeWindow, focused: true,
-			err:  derrors.New(derrors.CodeNotSupported, "no window source"),
-			want: screen,
+			err:        derrors.New(derrors.CodeNotSupported, "no window source"),
+			wantScreen: pointerScreen, wantRegion: pointerScreen,
 		},
 	}
 
@@ -137,15 +150,22 @@ func TestCaptureStart_WindowScope(t *testing.T) {
 				ctx:    context.Background(),
 				logger: zap.NewNop(),
 				system: &portmocks.MockSystemPort{
+					ScreenBoundsFunc: func(context.Context) (image.Rectangle, error) {
+						return pointerScreen, nil
+					},
+					ScreensFunc: func(context.Context) ([]ports.Screen, error) {
+						return []ports.Screen{{Bounds: pointerScreen}, {Bounds: other}}, nil
+					},
 					FocusedWindowBoundsFunc: func(context.Context) (image.Rectangle, bool, error) {
 						return test.window, test.focused, test.err
 					},
 				},
 			}
 
-			got := handler.captureStart(domain.ModeNameGrid, screen, test.scope)
-			if !got.Eq(test.want) {
-				t.Fatalf("start region = %v, want %v", got, test.want)
+			screen, region := handler.captureArea(domain.ModeNameGrid, test.scope)
+			if screen != test.wantScreen || region != test.wantRegion {
+				t.Fatalf("captureArea() = %v, %v, want %v, %v",
+					screen, region, test.wantScreen, test.wantRegion)
 			}
 		})
 	}

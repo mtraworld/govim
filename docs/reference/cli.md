@@ -561,8 +561,8 @@ neru query hints --json | jq '.hints |= map(select(.width > 20))' \
   | neru hints --targets - --action left_click
 ```
 
-- Targets whose center is off the active display are dropped, as scanned
-  elements are.
+- Hints show on one display. That is the active one, or the one with the most
+  targets when none is centered on it. Targets on other displays are dropped.
 - A target has no accessibility handle, so every action works at its
   coordinates, as it does on what the `vision` strategy finds.
 - `--targets` refuses `--role`, `--text`, `--strategy`, `--capture-scope`,
@@ -890,9 +890,9 @@ neru action move_monitor [--name <name>] [--previous]
 
 Move the cursor to the next display, in
 [`monitor_select`](configuration.md#monitor_select)'s order: top to bottom,
-then left to right. An active mode overlay follows it. With one display
-connected, the action fails with `ERR_ACTION_FAILED`. `--name` and `--previous`
-cannot be combined.
+then left to right. An active mode overlay follows it, and the next display is
+counted from the one the overlay is on. With one display connected, the action
+fails with `ERR_ACTION_FAILED`. `--name` and `--previous` cannot be combined.
 
 | Flag         | Type   | Default | Description                                                            |
 | ------------ | ------ | ------- | ---------------------------------------------------------------------- |
@@ -925,8 +925,8 @@ mode. It prints the cursor's new position and the element's role.
 | `--bare`      | bool   | `false` | Ignore the mode's region and search the active screen from the cursor. |
 | `--json`      | bool   | `false` | Print the answer as the `action_snap` object of the [IPC schema](ipc.md#schemas). |
 
-- Outside a mode, and in a mode that has not narrowed anything yet, it
-  searches the active screen from the cursor.
+- Outside a mode it searches the active screen from the cursor. In a mode that
+  has not narrowed anything yet, it searches the display the mode is on.
 - Once grid has a subgrid open, recursive_grid has zoomed in, or bisect has
   cut, it searches that region from the selection. The cursor moves onto the
   element and the mode's selection moves with it, as with `move_mouse`. The

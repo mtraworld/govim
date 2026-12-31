@@ -5,7 +5,6 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	domainHint "github.com/y3owk1n/neru/v2/internal/domain/hint"
 	"github.com/y3owk1n/neru/v2/internal/ports"
@@ -16,16 +15,6 @@ import (
 // reached the screen, and every false path has exited the mode. Caller holds
 // h.mu, so no re-check (ADR 0004).
 func (h *handlerState) refreshHintsForScreenChange(ctx context.Context) bool {
-	// Re-read bounds so onUpdate matches the resized overlay.
-	if h.system != nil {
-		b, err := h.system.ScreenBounds(ctx)
-		if err == nil {
-			h.setScreenBounds(b)
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to refresh screen bounds after screen change", zap.Error(err))
-		}
-	}
-
 	// The open search belongs to the old screen.
 	if h.hints.Context.SearchActive() {
 		h.cancelHintSearch()
@@ -54,6 +43,9 @@ func (h *handlerState) refreshHintsForScreenChange(ctx context.Context) bool {
 	generateCtx, cancelGenerate := context.WithTimeout(ctx, HintTimeout)
 	defer cancelGenerate()
 
+	// Read before the scan, as on activation.
+	pointerScreen := h.pointerScreen(ctx)
+
 	domainHints, showHintsErr := h.hintService.GenerateHints(
 		generateCtx,
 		filterRoles,
@@ -78,9 +70,11 @@ func (h *handlerState) refreshHintsForScreenChange(ctx context.Context) bool {
 		return false
 	}
 
-	allHints := domainHints
+	h.setScreenBounds(h.hintScreen(
+		generateCtx, domainHints, h.hints.Context.CaptureScope(), pointerScreen,
+	))
 
-	filtered := filterHintsForScreen(allHints, h.screenBounds)
+	filtered := filterHintsForScreen(domainHints, h.screenBounds)
 	if len(filtered) == 0 {
 		h.logger.Debug("No hints on active screen after filter; skipping refresh")
 		h.exitMode()
@@ -141,24 +135,16 @@ func (h *handlerState) refreshGridForScreenChange() bool {
 // display, keeping the current depth, and draws it as a transition. Caller
 // holds h.mu, so no re-check (ADR 0004).
 func (h *handlerState) refreshRecursiveGridForScreenChange() {
-	// Re-read bounds so they match the resized overlay.
-	if h.system != nil {
-		b, err := h.system.ScreenBounds(h.ctx)
-		if err == nil {
-			h.setScreenBounds(b)
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to refresh screen bounds for recursive grid", zap.Error(err))
-		}
-	}
-
-	// Screen or window, read from the new display.
 	scope := ""
 	if h.recursiveGrid != nil && h.recursiveGrid.Context != nil {
 		scope = h.recursiveGrid.Context.CaptureScope()
 	}
 
-	region := h.captureStart(domain.ModeNameRecursiveGrid, h.screenBounds, scope).
-		Sub(h.screenBounds.Min)
+	// Both read from the new layout.
+	screen, region := h.captureArea(domain.ModeNameRecursiveGrid, scope)
+	h.setScreenBounds(screen)
+
+	region = region.Sub(screen.Min)
 
 	if h.recursiveGrid != nil && h.recursiveGrid.Manager != nil {
 		// Scale history and current bounds so the zoomed region keeps its place.

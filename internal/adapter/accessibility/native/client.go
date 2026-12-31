@@ -70,13 +70,15 @@ func (c *Client) FocusedApplication(_ context.Context) (ax.App, error) {
 
 // ClickableNodes returns the clickable nodes under root. A maxDepth above 0
 // overrides the configured depth. readState also reads each node's identifier
-// and focused state.
+// and focused state. display is the screen for a root without a
+// frame. Empty means the pointer's.
 func (c *Client) ClickableNodes(
 	ctx context.Context,
 	root ax.Element,
 	roles []string,
 	maxDepth int,
 	readState bool,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	element, extractErr := c.extractElement(root)
 	if extractErr != nil {
@@ -85,6 +87,7 @@ func (c *Client) ClickableNodes(
 
 	opts, allowedRoles, ignoreClickableCheck := c.buildClickableOpts(element, roles, maxDepth)
 	opts.SetReadState(readState)
+	opts.SetDisplay(display)
 
 	tree, treeErr := BuildTree(ctx, element, opts)
 	if treeErr != nil {
@@ -117,17 +120,19 @@ func (c *Client) ApplicationByBundleID(_ context.Context, bundleID string) (ax.A
 	return &InfraApp{element: app}, nil
 }
 
-// MenuBarClickableElements returns clickable elements in the menu bar. A
-// maxDepth above 0 overrides the configured depth.
+// MenuBarClickableElements returns clickable elements in the menu bar on
+// display. A maxDepth above 0 overrides the configured depth.
 func (c *Client) MenuBarClickableElements(
 	ctx context.Context,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	nodes, nodesErr := MenuBarClickableElements(
 		ctx,
 		c.logger,
 		c.settingsSource,
 		maxDepth,
+		display,
 	)
 	if nodesErr != nil {
 		return nil, derrors.Wrap(
@@ -163,12 +168,13 @@ func (c *Client) MissionControlClickableNodes(
 }
 
 // ClickableElementsFromBundleID returns clickable elements of the app with
-// bundleID. A maxDepth above 0 overrides the configured depth.
+// bundleID on display. A maxDepth above 0 overrides the configured depth.
 func (c *Client) ClickableElementsFromBundleID(
 	ctx context.Context,
 	bundleID string,
 	roles []string,
 	maxDepth int,
+	display image.Rectangle,
 ) ([]*element.Element, error) {
 	nodes, nodesErr := ClickableElementsFromBundleID(
 		ctx,
@@ -177,6 +183,7 @@ func (c *Client) ClickableElementsFromBundleID(
 		c.logger,
 		c.settingsSource,
 		maxDepth,
+		display,
 	)
 	if nodesErr != nil {
 		return nil, derrors.Wrap(

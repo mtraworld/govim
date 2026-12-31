@@ -104,11 +104,12 @@ Hints read window positions from the compositor.
   Wayfire, add `foreign-toplevel` to `plugins` in `wayfire.ini`. Without it Neru
   finds no hints on a second monitor.
 
-On River, Wayfire, labwc, mango and Budgie, `--capture-scope window` falls back
-to the full screen. This applies to grid modes, `vision`, `contour` and
-`segment` alike.
-Neru logs a warning each time. `neru query window` and `move_mouse --window`
-refuse. Grid modes with the default screen scope are not affected. See also
+On River, Wayfire, labwc, mango and Budgie, `--capture-scope window` covers the
+window's whole monitor and logs a warning. This applies to grid modes, `vision`,
+`contour` and `segment` alike. niri 26.04 and earlier do the same for tiled
+windows. Without `foreign-toplevel` on Wayfire, it uses the display under the
+cursor, and with several displays Neru shows one notification. `neru query window` and `move_mouse --window` refuse.
+Grid modes with the default screen scope are not affected. See also
 [Known gaps](../reference/platform-support.md#known-gaps).
 
 ## X11 sessions

@@ -7,6 +7,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/y3owk1n/neru/v2/internal/app/services"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
@@ -36,12 +37,7 @@ func filterHintsForScreen(
 
 	seenPositions := make(map[image.Point]struct{}, len(allHints))
 	for _, hint := range allHints {
-		hintBounds := hint.Element().Bounds()
-
-		hintCenter := image.Point{
-			X: hintBounds.Min.X + hintBounds.Dx()/2,
-			Y: hintBounds.Min.Y + hintBounds.Dy()/2,
-		}
+		hintCenter := hint.Element().Center()
 		if !hintCenter.In(screenBounds) {
 			continue
 		}
@@ -56,6 +52,103 @@ func filterHintsForScreen(
 	}
 
 	return filtered
+}
+
+// countHintsOn counts the hints whose element center is on screen.
+func countHintsOn(allHints []*domainHint.Interface, screen image.Rectangle) int {
+	count := 0
+
+	for _, hint := range allHints {
+		if hint.Element().Center().In(screen) {
+			count++
+		}
+	}
+
+	return count
+}
+
+// hintScreen returns the display hints go on. The screen scope is always the
+// pointer's display. The others take the first with a hint: the focused
+// window's, the pointer's, then the one with the most. ProbeHints calls it
+// without h.mu, so it reads no session state.
+func (h *handlerState) hintScreen(
+	ctx context.Context,
+	allHints []*domainHint.Interface,
+	scope string,
+	pointerScreen image.Rectangle,
+) image.Rectangle {
+	// The usual case, which costs no window lookup.
+	if scope == domain.CaptureScopeScreen || h.system == nil ||
+		countHintsOn(allHints, pointerScreen) == len(allHints) {
+		return pointerScreen
+	}
+
+	// Mission Control covers the focused window with windows on every display.
+	if !h.hintService.MissionControlActive() {
+		area, _ := services.FocusedWindow(ctx, h.system, pointerScreen)
+		if countHintsOn(allHints, area.Screen) > 0 {
+			return area.Screen
+		}
+	}
+
+	return h.mostHintedScreen(ctx, allHints, pointerScreen)
+}
+
+// warnHintsWindowUnreported warns when the hints could not follow the focused
+// window because none was reported. An axtree scan that found everything on the
+// pointer's display doesn't warn.
+func (h *handlerState) warnHintsWindowUnreported(
+	ctx context.Context,
+	allHints []*domainHint.Interface,
+	strategy, scope string,
+	pointerScreen image.Rectangle,
+) {
+	if scope == domain.CaptureScopeScreen || h.system == nil ||
+		h.hintService.MissionControlActive() {
+		return
+	}
+
+	if !readsScreen(strategy) && countHintsOn(allHints, pointerScreen) == len(allHints) {
+		return
+	}
+
+	if !h.severalDisplays(ctx) {
+		return
+	}
+
+	area, err := services.FocusedWindow(ctx, h.system, pointerScreen)
+	if area.Screen.Empty() {
+		h.warnWindowUnreported(domain.ModeNameHints, err)
+	}
+}
+
+// mostHintedScreen returns the pointer's display if any hint is on it, else
+// the one with the most hints.
+func (h *handlerState) mostHintedScreen(
+	ctx context.Context,
+	allHints []*domainHint.Interface,
+	pointerScreen image.Rectangle,
+) image.Rectangle {
+	if h.system == nil || countHintsOn(allHints, pointerScreen) > 0 {
+		return pointerScreen
+	}
+
+	screens, err := h.system.Screens(ctx)
+	if err != nil {
+		h.logger.Debug("Could not list the displays for hints", zap.Error(err))
+
+		return pointerScreen
+	}
+
+	best, most := pointerScreen, 0
+
+	for _, screen := range screens {
+		if count := countHintsOn(allHints, screen.Bounds); count > most {
+			best, most = screen.Bounds, count
+		}
+	}
+
+	return best
 }
 
 // activateHintModeWithAction activates hints mode with the activation's flags.
@@ -126,20 +219,6 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		return
 	}
 
-	// Read the screen under the mouse first, or the overlay opens on the one it
-	// just left.
-	var activeScreenBounds image.Rectangle
-
-	if h.system != nil {
-		b, err := h.system.ScreenBounds(h.ctx)
-		if err == nil {
-			activeScreenBounds = b
-		} else if !derrors.IsNotSupported(err) {
-			h.logger.Warn("Failed to get screen bounds for hints", zap.Error(err))
-		}
-	}
-
-	h.setScreenBounds(activeScreenBounds)
 	// Entering from idle, clear any leftover frame. A mode switch already did
 	// and a refresh keeps its labels until the redraw.
 	if !isRefresh {
@@ -148,12 +227,6 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 
 	if h.hints != nil && h.hints.Context != nil {
 		applyHintFlags(h.hints.Context, activation, isRefresh)
-
-		// A selection left on another display is not on the new labels.
-		if point, ok := h.hints.Context.SelectionPoint(); ok &&
-			!activeScreenBounds.Empty() && !point.In(activeScreenBounds) {
-			h.hints.Context.ClearSelectionPoint()
-		}
 	}
 
 	// A separate short timeout so slow AX doesn't eat the generation budget.
@@ -188,12 +261,12 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		return
 	}
 
-	if h.hints != nil && h.hints.Context != nil {
-		captureScope := h.config.Hints.CaptureScopeForApp(bundleID)
-		if overrides.captureScope != "" {
-			captureScope = overrides.captureScope
-		}
+	captureScope := h.config.Hints.CaptureScopeForApp(bundleID)
+	if overrides.captureScope != "" {
+		captureScope = overrides.captureScope
+	}
 
+	if h.hints != nil && h.hints.Context != nil {
 		h.hints.Context.SetActiveScan(strategy, captureScope)
 	}
 
@@ -208,6 +281,10 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		h.hintService.CaptureShowsOwnWindows() {
 		h.clearOverlayFrameForRedraw()
 	}
+
+	// Read before the scan. A pointer that changes display during a slow scan
+	// must not filter every hint out.
+	screen := h.pointerScreen(h.ctx)
 
 	if activation.Targets != nil {
 		domainHints, domainHintsErr = h.labelTargets(
@@ -250,14 +327,24 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 	debugElapsed(h.logger, activationStart, "Hints generated",
 		zap.Int("total_hints", len(domainHints)))
 
-	filteredHints := filterHintsForScreen(domainHints, activeScreenBounds)
+	if activation.Targets != nil {
+		screen = h.mostHintedScreen(ctx, domainHints, screen)
+	} else {
+		if !isRefresh {
+			h.warnHintsWindowUnreported(ctx, domainHints, strategy, captureScope, screen)
+		}
+
+		screen = h.hintScreen(ctx, domainHints, captureScope, screen)
+	}
+
+	filteredHints := filterHintsForScreen(domainHints, screen)
 
 	h.logger.Debug("Filtered hints by screen",
 		zap.Int("total_hints", len(domainHints)),
 		zap.Int("filtered_hints", len(filteredHints)),
-		zap.String("screen_bounds", activeScreenBounds.String()))
+		zap.String("screen_bounds", screen.String()))
 
-	allOnOtherDisplay := !activeScreenBounds.Empty() &&
+	allOnOtherDisplay := !screen.Empty() &&
 		len(domainHints) > 0 && len(filteredHints) == 0
 	domainHints = filteredHints
 
@@ -285,12 +372,20 @@ func (h *handlerState) activateHintModeInternal(activation modecmd.Activation) {
 		// supplies targets reads the error itself.
 		if allOnOtherDisplay && !isRefresh && activation.Targets == nil {
 			h.notifyUser("neru hints", "Every hint is on another display. "+
-				`Run "action move_mouse --window" before hints.`)
+				`Run "hints --capture-scope window" to open there.`)
 		}
 
 		h.abandonHintActivation(isRefresh)
 
 		return
+	}
+
+	// Set this late because a failed refresh leaves the old labels up.
+	h.setScreenBounds(screen)
+
+	// A selection left on another display is not on the new labels.
+	if point, ok := h.hints.Context.SelectionPoint(); ok && !point.In(screen) {
+		h.hints.Context.ClearSelectionPoint()
 	}
 
 	hintCollection := domainHint.NewCollection(domainHints)

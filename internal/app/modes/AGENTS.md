@@ -103,6 +103,12 @@ Vim blocks under `h.mu` more than any other mode: screen reads, waits after a cl
 - **Both tables settle together, once per keystroke** (`settleKeymaps`). The global half's chords join the passthrough blacklist (`syncModifierPassthrough`).
 - `TestHandleKeyPress_GlobalChordUnbound`, `TestHandleKeyPress_ModeBeatsGlobal`, `TestHandleKeyPress_GlobalBareKey`, `TestHandleKeyPress_GlobalFunctionKey`, `TestSyncModifierPassthrough_Global`, `TestSimulation_GlobalHotkeyToggleOther` and `TestSimulation_GlobalFunctionKeyInMode` cover it. `--toggle` depends on whether the mode is active, never on how the user got there.
 
+## Displays
+
+- **`screenBounds` is the display the open mode is drawn on, not the pointer's** (#2346). Coordinates convert against it, so change it only together with a redraw, through `setScreenBounds`. `captureArea` picks it for region modes and `hintScreen` for hints. Never read `ScreenBounds` in a mode to place its drawing.
+- The indicator poller tracks the pointer's display in `indicatorScreen`. It moves `screenBounds` along only for a mode that draws nothing (one without `screenRefresher`).
+- A monitor move sets the session's scope to `screen`, so `--repeat` and a display change don't jump back to the focused window.
+
 ## Modes and the optional-extension contract
 
 The `Mode` interface is `Activate(modecmd.Activation)`, `HandleKey(string)`, `Exit()`, `RefreshForMonitorMove(context.Context, image.Rectangle)`. Each mode is a separate type that embeds `baseMode` (`base.go`) and implements all four, with no shared fallback. Add a `var _ Mode = (*XMode)(nil)` assertion and register in `newModes` (`handler.go`).
