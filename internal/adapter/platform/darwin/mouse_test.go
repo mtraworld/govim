@@ -5,6 +5,8 @@ package darwin
 import (
 	"image"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
@@ -179,5 +181,49 @@ func TestNextClickCount(t *testing.T) {
 		if got != step.want {
 			t.Errorf("%s: click count = %d, want %d", step.name, got, step.want)
 		}
+	}
+}
+
+// A posted move reaches the cursor a little later, so the first reads are old.
+func TestAwaitMove(t *testing.T) {
+	from, target := image.Pt(10, 10), image.Pt(500, 400)
+
+	tests := []struct {
+		name     string
+		move     bool
+		age      time.Duration // since the move was posted
+		arrives  int           // read that first returns target, 0 for never
+		wantWait time.Duration
+	}{
+		{name: "nothing posted"},
+		{name: "arrives late", move: true, arrives: 4, wantWait: 3 * arrivalPoll},
+		{name: "never arrives", move: true, wantWait: arrivalTimeout},
+		{name: "posted long ago", move: true, age: time.Hour},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var move *postedMove
+				if testCase.move {
+					move = &postedMove{point: target, at: time.Now().Add(-testCase.age)}
+				}
+
+				reads, start := 0, time.Now()
+
+				awaitMove(move, func() image.Point {
+					reads++
+					if testCase.arrives > 0 && reads >= testCase.arrives {
+						return target
+					}
+
+					return from
+				})
+
+				if got := time.Since(start); got != testCase.wantWait {
+					t.Errorf("waited %v, want %v", got, testCase.wantWait)
+				}
+			})
+		})
 	}
 }

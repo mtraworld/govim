@@ -9,6 +9,8 @@ import "C"
 
 import (
 	"image"
+	"sync/atomic"
+	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/cursoranim"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/mousestate"
@@ -25,10 +27,36 @@ var (
 	cursorAnimator = cursoranim.New(CursorPosition, postCursorStep)
 )
 
+const (
+	// arrivalTimeout is how long after its post a move may still be on its way.
+	arrivalTimeout = 50 * time.Millisecond
+	// arrivalPoll is the time between two reads of the cursor.
+	arrivalPoll = 500 * time.Microsecond
+)
+
+// postedMove is a cursor move and when it was posted.
+type postedMove struct {
+	point image.Point
+	at    time.Time
+}
+
+// lastMove is the last move posted, nil before the first.
+var lastMove atomic.Pointer[postedMove]
+
 // postCursorMoveEvent posts one cursor move or drag event through CoreGraphics.
 func postCursorMoveEvent(point image.Point, eventType, button uint32) {
 	pos := C.CGPoint{x: C.double(point.X), y: C.double(point.Y)}
 	C.NeruPostMouseMoveEventWithButton(pos, C.CGEventType(eventType), C.CGMouseButton(button))
+	lastMove.Store(&postedMove{point: point, at: time.Now()})
+}
+
+// awaitMove waits until read returns the point of move, since the window server
+// applies a posted move a little later. It gives up at arrivalTimeout, for a
+// cursor moved elsewhere since or held back by the screen's edge.
+func awaitMove(move *postedMove, read func() image.Point) {
+	for move != nil && time.Since(move.at) < arrivalTimeout && read() != move.point {
+		time.Sleep(arrivalPoll)
+	}
 }
 
 // cursorStep returns a glide step that posts through post, as a drag while a
