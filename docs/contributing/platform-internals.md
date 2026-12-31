@@ -327,6 +327,12 @@ through uinput or the compositor gives no sign of when it has reached the app,
 so Neru cannot release the keyboard for it. There the tap reports that keys do
 not reach the app, and vim mode refuses each edit before it clicks or types.
 
+**Key remappers on Windows.** AutoHotkey, PowerToys and kanata read keys
+through a keyboard hook too. Windows calls the newest hook first, and Neru's is
+as new as the open mode. So Neru passes each key down the hook chain before it
+looks at it, and skips a key another hook took. What the remapper sends instead
+arrives as a new key. `TestKeyboardHook_RemapperFirst` checks this.
+
 **A lone Alt or Win tap on Windows** opens the menu bar or Start. Neru taps
 the unassigned virtual key 0xE8 next to each Alt or Win press or release it
 sends, for a held modifier or a sticky one. While sticky modifiers are on, the
