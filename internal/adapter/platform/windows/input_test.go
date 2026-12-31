@@ -123,8 +123,8 @@ func TestWheelEvents_LongScrollSplit(t *testing.T) {
 		flags     uint32
 		wantUnits int32
 	}{
-		{name: "go_top", deltaY: 1_000_000, flags: mouseeventfWheel, wantUnits: 4_000_000},
-		{name: "go_bottom", deltaY: -1_000_000, flags: mouseeventfWheel, wantUnits: -4_000_000},
+		{name: "go_top", deltaY: 1_000_000, flags: mouseeventfWheel, wantUnits: maxWheelUnits},
+		{name: "go_bottom", deltaY: -1_000_000, flags: mouseeventfWheel, wantUnits: -maxWheelUnits},
 		{name: "9000 px up", deltaY: 9_000, flags: mouseeventfWheel, wantUnits: 36_000},
 		{name: "9000 px left", deltaX: 9_000, flags: mouseeventfHWheel, wantUnits: -36_000},
 		{name: "9000 px right", deltaX: -9_000, flags: mouseeventfHWheel, wantUnits: 36_000},
