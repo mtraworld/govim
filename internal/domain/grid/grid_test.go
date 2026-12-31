@@ -295,3 +295,21 @@ func TestNewGridWithOptions_BadDisplayScale(t *testing.T) {
 		}
 	}
 }
+
+// A window that moved without resizing needs its cells in the new place.
+func TestNewGridWithOptions_SameSizeMoved(t *testing.T) {
+	options := grid.Options{Characters: testCharacters}
+
+	for _, origin := range []image.Point{{X: 167, Y: 170}, {X: 300, Y: 150}} {
+		bounds := image.Rect(0, 0, 900, 600).Add(origin)
+
+		var covered image.Rectangle
+		for _, cell := range grid.NewGridWithOptions(options, bounds, nil).AllCells() {
+			covered = covered.Union(cell.Bounds())
+		}
+
+		if covered != bounds {
+			t.Errorf("cells of a grid over %v cover %v", bounds, covered)
+		}
+	}
+}
