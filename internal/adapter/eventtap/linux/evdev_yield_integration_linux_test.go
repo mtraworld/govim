@@ -4,6 +4,7 @@ package linux
 
 import (
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -99,15 +100,22 @@ func TestWaylandEvdevCapture_LetGoOrder(t *testing.T) {
 		events: make(chan waylandEvdevEvent, waylandEvdevEventBufferSize),
 		stopCh: make(chan struct{}),
 	}
-	compositor.startReader(reader, &trackedDevice{})
+	compositor.startReader(reader, newTrackedDevice(false, false))
 	capture.handleOpen(node.file.Name())
 
-	var released chan struct{}
+	var letGo *keyboardLetGo
 
-	select {
-	case released = <-capture.letGo:
-	case <-time.After(time.Second):
-		t.Fatal("the keyboard was not let go")
+	for timeout := time.After(time.Second); letGo == nil; {
+		select {
+		case event := <-capture.events:
+			letGo = event.letGo
+		case <-timeout:
+			t.Fatal("the keyboard was not let go")
+		}
+	}
+
+	if !slices.Equal(letGo.keys, []uint16{evdevKeyLeftShift}) {
+		t.Fatalf("keys down = %v, want only Shift", letGo.keys)
 	}
 
 	select {
@@ -116,7 +124,7 @@ func TestWaylandEvdevCapture_LetGoOrder(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 
-	close(released)
+	close(letGo.released)
 	waitForPress(t, compositor, evdevKeyLeftShift)
 }
 
@@ -151,7 +159,7 @@ func TestTakeKeyboard_KeyDown(t *testing.T) {
 		events: make(chan waylandEvdevEvent, waylandEvdevEventBufferSize),
 		stopCh: make(chan struct{}),
 	}
-	compositor.startReader(reader, &trackedDevice{})
+	compositor.startReader(reader, newTrackedDevice(false, false))
 
 	keyboard.key(evdevKeyLeftMeta, evdevValuePress)
 	waitForKey(t, compositor, evdevKeyLeftMeta, false)
@@ -190,7 +198,13 @@ func captureTestKeyboard(t *testing.T) (*testProxyKeyboard, *proxyNode, *wayland
 
 	keyboard, node := newTestKeyboard(t)
 
-	err := grabFile(node.file, true)
+	// Writable, like the capture opens it.
+	file, err := os.OpenFile(node.file.Name(), os.O_RDWR, 0)
+	if err != nil {
+		t.Fatalf("opening the test keyboard to write: %v", err)
+	}
+
+	err = grabFile(file, true)
 	if err != nil {
 		t.Fatalf("grabbing the test keyboard: %v", err)
 	}
@@ -200,15 +214,14 @@ func captureTestKeyboard(t *testing.T) (*testProxyKeyboard, *proxyNode, *wayland
 		grab:      true,
 		events:    make(chan waylandEvdevEvent, waylandEvdevEventBufferSize),
 		stopCh:    make(chan struct{}),
-		letGo:     make(chan chan struct{}),
 		inotifyFd: -1,
-		files:     []*os.File{node.file},
-		devices:   map[*os.File]*trackedDevice{node.file: {}},
+		files:     []*os.File{file},
+		devices:   map[*os.File]*trackedDevice{file: newTrackedDevice(false, false)},
 		yielded:   make(map[string]int),
 		ownOpens:  make(map[string]struct{}),
 	}
 
-	capture.startReader(node.file, capture.devices[node.file])
+	capture.startReader(file, capture.devices[file])
 
 	t.Cleanup(func() {
 		// The reader is blocked in a read, which the removal ends.

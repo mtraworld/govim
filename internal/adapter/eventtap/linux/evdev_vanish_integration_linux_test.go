@@ -53,7 +53,7 @@ func TestWaylandEvdevCapture_KeyboardGone(t *testing.T) {
 	}
 
 	// Not in capture.devices, so its reader doesn't rescan /dev/input on exit.
-	capture.startReader(node.file, &trackedDevice{})
+	capture.startReader(node.file, newTrackedDevice(false, false))
 	keyboard.key(evdevKeyLeftMeta, evdevValuePress)
 
 	// Take the press, then the reader blocks handing over the queued sync report.

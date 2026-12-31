@@ -296,9 +296,6 @@ func (p *evdevProxy) run() {
 			close(cmd.ack)
 		case <-p.capture.sessionLost:
 			p.dropSession()
-		case released := <-p.capture.letGo:
-			p.releaseForwarded()
-			close(released)
 		case event, ok := <-p.capture.events:
 			if !ok {
 				return
@@ -354,6 +351,13 @@ func (p *evdevProxy) refreshKeymap() {
 // buttons go straight to the pointer proxy, unadvertised buttons are dropped
 // (isMouseButton). LED events are dropped since ledLoop writes them.
 func (p *evdevProxy) handle(event waylandEvdevEvent) {
+	if event.letGo != nil {
+		p.releaseLetGo(event.letGo.keys)
+		close(event.letGo.released)
+
+		return
+	}
+
 	if event.shared {
 		p.handleShared(event)
 
@@ -401,11 +405,6 @@ func (p *evdevProxy) handleShared(event waylandEvdevEvent) {
 	switch {
 	case !isDown:
 		p.releaseHotkey(event.code)
-
-		// Its press may have been forwarded just after releaseForwarded ran.
-		if p.rule.release(event.code) {
-			p.emitKey(event.code, evdevValueRelease)
-		}
 	case p.session == nil && p.capture.modifierName(event.code) == "":
 		p.matchHotkey(event.code)
 	}
@@ -671,19 +670,39 @@ func (p *evdevProxy) dropSession() {
 	p.capture.endSession()
 }
 
-// releaseForwarded releases on the proxy every key the rule counts as down,
-// base keys first, then resets the rule. Without it a key held when a keyboard
-// goes back to the compositor stays down on the proxy (Hyprland then adds Super
-// to every key).
+// releaseForwarded releases on the proxy every key the rule counts as down, then
+// resets the rule. Without it a key held when the keyboards go back to the
+// compositor stays down on the proxy (Hyprland then adds Super to every key).
 func (p *evdevProxy) releaseForwarded() {
-	var keys, modifiers []uint16
+	var codes []uint16
 
 	for code := range uint16(evdevKeyCodeCount) {
-		switch {
-		case !p.rule.isDown(code):
-		case p.capture.modifierName(code) != "":
+		if p.rule.isDown(code) {
+			codes = append(codes, code)
+		}
+	}
+
+	p.rule = forwardRule{}
+	p.releaseKeys(codes)
+}
+
+// releaseLetGo releases on the proxy the keys that were down on one keyboard,
+// except those another keyboard still holds.
+func (p *evdevProxy) releaseLetGo(codes []uint16) {
+	p.releaseKeys(slices.DeleteFunc(codes, func(code uint16) bool {
+		return !p.rule.release(code)
+	}))
+}
+
+// releaseKeys releases codes on the proxy, base keys first. It doesn't use
+// write, which does nothing while failOpen runs.
+func (p *evdevProxy) releaseKeys(codes []uint16) {
+	var keys, modifiers []uint16
+
+	for _, code := range codes {
+		if p.capture.modifierName(code) != "" {
 			modifiers = append(modifiers, code)
-		default:
+		} else {
 			keys = append(keys, code)
 		}
 	}
@@ -693,9 +712,11 @@ func (p *evdevProxy) releaseForwarded() {
 		p.cancelModifierShortcut()
 	}
 
-	p.rule = forwardRule{}
-
 	for _, code := range append(keys, modifiers...) {
+		if p.emitted != nil {
+			p.emitted(code, evdevValueRelease)
+		}
+
 		frame := keyFrame(code, evdevValueRelease)
 		C.neru_evdev_write_events(p.uinputFd, &frame[0], C.int(len(frame)))
 	}

@@ -68,11 +68,6 @@ type waylandEvdevCapture struct {
 	// Accessed under deviceMu.
 	ownOpens map[string]struct{}
 
-	// letGo tells the run goroutine that a keyboard went back to the compositor,
-	// so it releases what the proxy still holds down. It closes the channel sent
-	// when that is done.
-	letGo chan chan struct{}
-
 	// sessionLost tells the run goroutine to end any session, since a new
 	// keyboard was yielded and its keys go to the compositor.
 	sessionLost chan struct{}
@@ -105,6 +100,10 @@ type trackedDevice struct {
 	// re-emitted.
 	shared atomic.Bool
 
+	// lastHeld gets the keys that were down when the device became free. It closes
+	// if the reader ended before that.
+	lastHeld chan []uint16
+
 	// down is how many keys the reader has down, and idle signals when it falls to
 	// none.
 	down atomic.Int32
@@ -131,7 +130,6 @@ func newWaylandEvdevCapture(logger *zap.Logger, grab bool) (*waylandEvdevCapture
 		yielded:     make(map[string]int),
 		ownOpens:    make(map[string]struct{}),
 		sessionLost: make(chan struct{}, 1),
-		letGo:       make(chan chan struct{}),
 		events:      make(chan waylandEvdevEvent, waylandEvdevEventBufferSize),
 		logger:      logger,
 		grab:        grab,
@@ -279,15 +277,21 @@ func (capture *waylandEvdevCapture) addDeviceLocked(path string, share bool) *os
 
 	capture.files = append(capture.files, file)
 
-	device := &trackedDevice{
-		virtual: isVirtualInputNode(sysfsRoot, path),
-		free:    share,
-		idle:    make(chan struct{}, 1),
-	}
-	device.shared.Store(share)
-	capture.devices[file] = device
+	capture.devices[file] = newTrackedDevice(isVirtualInputNode(sysfsRoot, path), share)
 
 	return file
+}
+
+func newTrackedDevice(virtual, free bool) *trackedDevice {
+	device := &trackedDevice{
+		virtual:  virtual,
+		free:     free,
+		lastHeld: make(chan []uint16, 1),
+		idle:     make(chan struct{}, 1),
+	}
+	device.shared.Store(free)
+
+	return device
 }
 
 // ensurePointerProxyLocked creates the pointer proxy if missing and reports
@@ -524,6 +528,13 @@ func (capture *waylandEvdevCapture) readLoop(file *os.File, device *trackedDevic
 
 	descriptor := C.int(file.Fd())
 	held := make(map[uint16]struct{})
+	shared := false
+
+	defer func() {
+		if !shared {
+			close(device.lastHeld)
+		}
+	}()
 
 	for {
 		var inputEvent C.struct_input_event
@@ -546,7 +557,7 @@ func (capture *waylandEvdevCapture) readLoop(file *os.File, device *trackedDevic
 			capture.deviceMu.Unlock()
 			_ = file.Close()
 
-			capture.releaseHeld(held, device.shared.Load())
+			capture.releaseHeld(held, shared)
 
 			// Skip the scan for a device takeBack let go of, and for a physical
 			// keyboard while a remapper runs, since the scan could take a keyboard
@@ -570,10 +581,17 @@ func (capture *waylandEvdevCapture) readLoop(file *os.File, device *trackedDevic
 			return
 		}
 
-		if inputEvent._type == C.EV_SYN && inputEvent.code == C.SYN_CONFIG {
-			// markFree wrote it.
+		// markFree wrote it.
+		marker := inputEvent._type == C.EV_SYN && inputEvent.code == C.SYN_CONFIG
+
+		if !shared && (marker || device.shared.Load()) {
 			device.shared.Store(true)
 
+			shared = true
+			device.lastHeld <- slices.Sorted(maps.Keys(held))
+		}
+
+		if marker {
 			continue
 		}
 
@@ -581,7 +599,7 @@ func (capture *waylandEvdevCapture) readLoop(file *os.File, device *trackedDevic
 			eventType: uint16(inputEvent._type),
 			code:      uint16(inputEvent.code),
 			value:     int32(inputEvent.value),
-			shared:    device.shared.Load(),
+			shared:    shared,
 		}
 
 		if event.eventType == evdevEventKey {
@@ -738,16 +756,22 @@ func (capture *waylandEvdevCapture) release(descriptor C.int, path string, devic
 
 	// Before the modifiers go down again here. While two keyboards hold one,
 	// wlroots drops it for the app as soon as either lets go.
-	released := make(chan struct{})
+	letGo := &keyboardLetGo{released: make(chan struct{})}
 
 	select {
-	case capture.letGo <- released:
+	case letGo.keys = <-device.lastHeld:
 	case <-capture.stopCh:
 		return
 	}
 
 	select {
-	case <-released:
+	case capture.events <- waylandEvdevEvent{letGo: letGo}:
+	case <-capture.stopCh:
+		return
+	}
+
+	select {
+	case <-letGo.released:
 	case <-capture.stopCh:
 		return
 	}

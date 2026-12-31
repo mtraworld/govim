@@ -73,6 +73,16 @@ type waylandEvdevEvent struct {
 	value     int32
 	// shared is set when the compositor gets the event too.
 	shared bool
+	// letGo is set, and nothing else, once a keyboard went back to the
+	// compositor.
+	letGo *keyboardLetGo
+}
+
+// keyboardLetGo lists the keys that were down on a keyboard when it was let go.
+// The proxy releases them, then closes released.
+type keyboardLetGo struct {
+	keys     []uint16
+	released chan struct{}
 }
 
 // waylandEvdevKeyState tracks which keys and modifiers are down. Feed it every

@@ -190,11 +190,12 @@ without key events, so it needs none.
   remapper grabs the keyboard (`TestEvdevProxy_SharedKeyboard`).
 
   A key can be down at that moment, and the remapper will not wait for it. So
-  the proxy releases every key it holds (`TestEvdevProxy_LetGoReleasesKeys`).
-  Only then does Neru press a held modifier again through the keyboard's node
-  (`TestWaylandEvdevCapture_LetGoOrder`). In the other order the
-  modifier would never seem to come up. But when two keyboards hold Shift and one
-  lets go, wlroots tells the application that no modifier is down.
+  the proxy releases every key that is down on that keyboard and on no other
+  (`TestEvdevProxy_LetGoReleasesKeys`). Only then does Neru press a held modifier
+  again through the keyboard's node (`TestWaylandEvdevCapture_LetGoOrder`). In the
+  other order the modifier would never seem to come up. But when two keyboards
+  hold Shift and one lets go, wlroots tells the application that no modifier is
+  down.
 
   An ungrab takes the kernel around ten milliseconds. Neru writes a marker into
   the node just before it. The keys ahead of the marker reached only Neru, and
