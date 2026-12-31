@@ -1,0 +1,28 @@
+#!/bin/bash
+# A scroll with Ctrl arrives as a zoom. Super tapped in a mode opens nothing, and after
+# the mode no modifier stays down.
+set -euo pipefail
+m=$1; . ./lib.sh
+# GNOME and KDE open their launcher with Super. These two get such a key here.
+case $kind in
+  hyprland) niwa run "$m" hyprctl eval 'hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd("touch /tmp/launcher"), { release = true })' > /dev/null ;;
+  sway) niwa run "$m" swaymsg -- bindsym --release Super_L exec touch /tmp/launcher > /dev/null ;;
+esac
+start_neru; open_page
+niwa click "$m" 500 700 # the page gets the keys and the pointer
+before=$(sees $magenta)
+niwa key "$m" ctrl+shift+z; sleep 1
+after=$(sees $magenta) || fail "the page scrolled away instead of zooming"
+echo "the button was at $before, and is at $after"
+awk '{ exit $7 >= $3 }' <<< "$before $after" || fail "the page did not zoom out"
+
+niwa key "$m" ctrl+shift+c
+sees $orange > /dev/null || fail "no grid"
+niwa key "$m" super; sleep 0.5
+niwa key "$m" shift; sleep 0.5
+sees $orange > /dev/null || fail "Super closed the grid"
+niwa key "$m" escape
+gone $orange || fail "the grid stays after Escape"
+! niwa run --wait 1 "$m" test -e /tmp/launcher 2> /dev/null || fail "Super opened the launcher"
+niwa key "$m" j
+sees $cyan > /dev/null || fail "the page did not get the key j"

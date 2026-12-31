@@ -1,0 +1,14 @@
+#!/bin/bash
+# When the monitor gets another size and scale while Neru runs, the next grid fills it,
+# and a label is in the middle of its button.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_neru; open_page
+# Another shape too, since some desktops stretch what does not fit.
+size=1920x1080; [ "$kind" != windows ] || size=1920x1200
+niwa screen "$m" $size 1.5 > /dev/null
+niwa key "$m" ctrl+shift+c
+grid_fills
+niwa key "$m" escape
+gone $orange || fail "the grid stays after Escape"
+click_hint

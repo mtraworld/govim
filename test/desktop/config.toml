@@ -6,6 +6,7 @@
 "Ctrl+Shift+F" = "recursive_grid --capture-scope focused_screen --cursor-selection-mode hold"
 "Ctrl+Shift+W" = "recursive_grid --capture-scope window"
 "Ctrl+Shift+S" = "scroll"
+"Ctrl+Shift+Z" = "action scroll_down --modifier ctrl" # zooms the page out
 
 [hints.ui]
 placement = "center"

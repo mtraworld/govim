@@ -1,0 +1,16 @@
+#!/bin/bash
+# Chromium places its page in other units than Firefox on a scaled monitor. The label is
+# in the middle of the button there too.
+set -euo pipefail
+m=$1; . ./lib.sh
+[ "$kind" != windows ] || { echo "the other checks use Edge, which is Chromium"; exit 77; }
+chromium=$(niwa run "$m" sh -c 'command -v chromium-browser || command -v chromium') # Fedora, Debian
+start_neru
+for scale in 1.6 2; do
+  niwa screen "$m" 1920x1200 $scale > /dev/null
+  niwa app "$m" "$chromium" --force-renderer-accessibility --no-first-run --password-store=basic file:///opt/neru/page.html
+  click_hint
+  niwa key "$m" escape
+  niwa key "$m" ctrl+w
+  gone $green || fail "Chromium did not close"
+done

@@ -1,9 +1,9 @@
 <!doctype html>
 <title>page</title>
 <!-- The checks look for these colours on the screen. A click turns the magenta button
-     green, the letter j turns the bar cyan, and only the end of the page is blue. A
-     purple line is around what the window shows of the page. One j can scroll 650 px,
-     and one Shift+G has to reach the end. -->
+     green, the letter j without Ctrl, Alt or Super turns the bar cyan, and only the end
+     of the page is blue. A purple line is around what the window shows of the page. One
+     j can scroll 650 px, and one Shift+G has to reach the end. -->
 <style>
   body { margin: 0; height: 5000px; background: #fff }
   button { position: absolute; left: 60px; top: 150px; width: 200px; height: 40px; border: 0; background: #f0f; color: #f0f }
@@ -15,4 +15,4 @@
 <div id="bar"></div>
 <div id="edge"></div>
 <div id="end"></div>
-<script>onkeydown = e => { if (e.key == 'j') bar.style.background = '#0ff' }</script>
+<script>onkeydown = e => { if (e.key == 'j' && !e.ctrlKey && !e.altKey && !e.metaKey) bar.style.background = '#0ff' }</script>

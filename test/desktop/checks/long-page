@@ -1,0 +1,18 @@
+#!/bin/bash
+# Shift+G reaches the end of a very long page, and the page takes keys right after.
+set -euo pipefail
+m=$1; . ./lib.sh
+[ "$kind" != debian-x11 ] || { echo "Neru stops after 1500 px on X11, see docs/reference/platform-support.md"; exit 77; }
+start_neru
+page=long-$m.html
+sed 's/height: 5000px/height: 30000px/; s/top: 4900px/top: 29900px/' page.html > "build/$page"
+niwa push "$m" "build/$page"
+niwa open "$m" "$page"
+sees $magenta 1 60 > /dev/null || fail "the page did not open"
+niwa click "$m" 500 700 # the page gets the keys and the pointer
+niwa key "$m" ctrl+shift+s; sleep 1
+niwa key "$m" shift+g
+sees $blue 1 4 > /dev/null || fail "Shift+G did not reach the end of the page in 4 seconds"
+niwa key "$m" escape; sleep 0.5
+niwa key "$m" j
+sees $cyan 1 4 > /dev/null || fail "the page did not get the key j in 4 seconds"
