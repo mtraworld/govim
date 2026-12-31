@@ -530,23 +530,29 @@ func (c *Client) placementFor(
 
 	if originErr != nil {
 		// No origin is routine. A source that fails to respond leaves every hint
-		// misplaced, so report it. The monitor's corner still puts them on the
-		// right monitor.
+		// misplaced, so report it.
 		c.reportOriginFailure(originErr)
-
-		origin, originKnown = c.monitorOrigin(frameRect)
 	} else {
 		// The source replied, even if with no position, so warn on the next
 		// failure.
 		c.clearOriginFailure()
+
+		if !originKnown {
+			return screen, false
+		}
 	}
 
-	if !originKnown {
-		return screen, false
+	frameInWindow, windowKnown := c.extents(ctx, conn, win.ref, atspiCoordWindow)
+
+	if originErr != nil {
+		// The monitor's corner still puts hints on the right monitor.
+		origin, originKnown = c.monitorOrigin(frameRect, frameInWindow)
+		if !originKnown {
+			return screen, false
+		}
 	}
 
-	frameInWindow, ok := c.extents(ctx, conn, win.ref, atspiCoordWindow)
-	if !ok {
+	if !windowKnown {
 		// No window coordinates, so fall back to screen coordinates.
 		offset := origin.Sub(frameRect.Min)
 

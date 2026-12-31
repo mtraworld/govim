@@ -44,7 +44,8 @@ typedef struct {
 	struct zwlr_foreign_toplevel_handle_v1 *handle;
 	struct ext_foreign_toplevel_handle_v1 *ext_handle;
 	struct zcosmic_toplevel_handle_v1 *cosmic_handle;
-	struct wl_output *output;  // the last one it entered, wlr handles only
+	struct wl_output *outputs[NERU_MAX_OUTPUTS];  // the window is on these, newest last, wlr handles only
+	int nr_outputs;
 	int has_geometry;
 	int pending_has_geometry;
 	int32_t geometry[4];          // x, y, w, h in global logical pixels

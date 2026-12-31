@@ -44,15 +44,17 @@ func (c *Client) reportOriginFailure(err error) {
 }
 
 // monitorOrigin returns the corner of the monitor the focused window is on, for
-// a window whose place on it is unknown. ok is false when frame is on that
-// monitor already, because XWayland apps report screen coordinates.
-func (c *Client) monitorOrigin(frame image.Rectangle) (image.Point, bool) {
-	monitor, ok := c.focusedMonitor()
-	if !ok || frame.Min.Add(frame.Size().Div(2)).In(monitor) { //nolint:mnd // the center
+// an app that does not know where its window is. Such an app reports the same
+// frame in screen and window coordinates. XWayland apps report the real
+// position, and Qt reports the monitor's corner.
+func (c *Client) monitorOrigin(inScreen, inWindow image.Rectangle) (image.Point, bool) {
+	if inScreen != inWindow {
 		return image.Point{}, false
 	}
 
-	return monitor.Min, true
+	monitor, ok := c.focusedMonitor()
+
+	return monitor.Min, ok
 }
 
 // clearOriginFailure forgets the last reason, so a later failure warns again.
