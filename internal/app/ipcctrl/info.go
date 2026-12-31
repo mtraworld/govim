@@ -83,9 +83,12 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		return ipc.StatusData{}, false
 	}
 
+	mode, vimMode, following := c.modeStatus()
+
 	return ipc.StatusData{
 		Enabled:              c.AppState.IsEnabled(),
-		Mode:                 c.AppState.ModeName(),
+		Mode:                 mode,
+		VimMode:              vimMode,
 		Config:               c.ResolveConfigPath(),
 		HintsEnabled:         cfg.Hints.Enabled,
 		GridEnabled:          cfg.Grid.Enabled,
@@ -97,7 +100,7 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		// Runtime toggles, named as their toggle-* commands name them.
 		ScrollInverted:        c.AppState.IsScrollInverted(),
 		HiddenForScreenShare:  c.AppState.IsHiddenForScreenShare(),
-		CursorFollowSelection: c.cursorFollowSelection(),
+		CursorFollowSelection: following,
 		SavedCursorSlots:      c.savedCursorSlots(),
 		StickyModifiers:       c.stickyModifiers(),
 	}, true
@@ -113,19 +116,14 @@ func (c *Controller) stickyModifiers() string {
 	return c.Modes.StickyModifiers().Canonical()
 }
 
-// cursorFollowSelection reports the active mode's cursor follow selection
-// setting, or nil when no mode has one. Nil means no mode, false means off.
-func (c *Controller) cursorFollowSelection() *bool {
+// modeStatus reports the mode, vim state and cursor follow preference.
+// The preference is nil when the active mode has none.
+func (c *Controller) modeStatus() (string, string, *bool) {
 	if c.Modes == nil {
-		return nil
+		return c.AppState.ModeName(), "", nil
 	}
 
-	enabled, ok := c.Modes.CursorFollowSelection()
-	if !ok {
-		return nil
-	}
-
-	return &enabled
+	return c.Modes.ModeStatus()
 }
 
 // savedCursorSlots reports the occupied cursor slots by name. Points use

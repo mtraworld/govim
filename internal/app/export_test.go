@@ -16,3 +16,8 @@ func (a *App) HandleCommand(ctx context.Context, cmd ipc.Command) ipc.Response {
 func (a *App) CheckLiveness() {
 	a.checkLiveness()
 }
+
+// Watch runs the same stream a watch command opens.
+func (a *App) Watch(ctx context.Context, cmd ipc.Command, emit func(any) error) error {
+	return a.ipcController.Streams[cmd.Action](ctx, cmd, emit)
+}

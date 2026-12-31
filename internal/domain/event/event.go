@@ -6,11 +6,13 @@ import "image"
 type Name string
 
 const (
-	// ModeEnter is a mode becoming the active one. Mode names it.
+	// ModeEnter is a mode becoming the active one. Mode names it. VimMode is set for vim.
 	ModeEnter Name = "mode_enter"
 	// ModeExit is the active mode closing. Mode and Reason say which and why.
 	// Action is the action a completed mode ran, if any.
 	ModeExit Name = "mode_exit"
+	// VimModeChange reports a new VimMode inside the open vim session.
+	VimModeChange Name = "vim_mode_change"
 	// Select is a user step that moves a mode's target: a hint label, a grid
 	// cell or subgrid key, a recursive grid level, a bisect cut. Opening,
 	// refreshing or moving a mode publishes none. Point is where the target is
@@ -88,6 +90,7 @@ type Event struct {
 
 	Name      Name
 	Mode      string
+	VimMode   string
 	Reason    ExitReason
 	Action    string
 	BundleID  string

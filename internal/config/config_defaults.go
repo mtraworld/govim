@@ -310,6 +310,7 @@ func defaultHooks() HooksConfig {
 	return HooksConfig{
 		OnModeEnter:                 nil,
 		OnModeExit:                  nil,
+		OnVimModeChange:             nil,
 		OnSelect:                    nil,
 		OnAppFocus:                  nil,
 		OnEnable:                    nil,

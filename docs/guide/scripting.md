@@ -117,6 +117,10 @@ point the bar at it:
 (deflisten neru_mode "neru-mode")
 ```
 
+To show the vim state too, add `vim_mode_change` to `--event` and handle it
+alongside `mode_enter`. Read `status.vim_mode` on snapshots and `vim_mode`
+on entry to vim and on each change.
+
 ## Ask what Neru sees
 
 [`neru query`](../reference/cli.md#neru-query) reports the displays and the

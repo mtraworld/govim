@@ -22,6 +22,7 @@ type StatusData struct {
 	SavedCursorSlots      map[string]CursorSlotData `json:"saved_cursor_slots"`     //nolint:tagliatelle // snake_case like the status keys.
 	ScrollInverted        bool                      `json:"scroll_inverted"`        //nolint:tagliatelle // snake_case like the status keys.
 	StickyModifiers       string                    `json:"sticky_modifiers"`       //nolint:tagliatelle // snake_case like the status keys.
+	VimMode               string                    `json:"vim_mode,omitempty"`     //nolint:tagliatelle // snake_case like the status keys.
 }
 
 // CursorSlotData is one saved cursor position.
@@ -52,6 +53,7 @@ type WatchLine struct {
 	Seq       uint64      `json:"seq"`
 	Event     string      `json:"event"`
 	Mode      string      `json:"mode,omitempty"`
+	VimMode   string      `json:"vim_mode,omitempty"` //nolint:tagliatelle // snake_case like the status keys.
 	Reason    string      `json:"reason,omitempty"`
 	Action    string      `json:"action,omitempty"`
 	BundleID  string      `json:"bundle_id,omitempty"` //nolint:tagliatelle // snake_case like the status keys.

@@ -65,7 +65,11 @@ func (h *Handler) CursorFollowSelection() (bool, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState)
+	return h.cursorFollowSelection()
+}
+
+func (h *handlerState) cursorFollowSelection() (bool, bool) {
+	follower, ok := activeModeExtension[cursorFollowSelector](h)
 	if !ok {
 		return false, false
 	}

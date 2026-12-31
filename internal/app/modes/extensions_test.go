@@ -121,6 +121,14 @@ var allExtensions = []extensionAxis{
 			return ok
 		},
 	},
+	{
+		name: extensionVimModeReport,
+		carried: func(mode Mode) bool {
+			_, ok := mode.(vimModeReporter)
+
+			return ok
+		},
+	},
 }
 
 // modeExtensionMatrix lists the optional extensions each mode implements. An
@@ -188,6 +196,7 @@ var modeExtensionMatrix = map[domain.Mode][]extensionName{
 		extensionThemeRefresh,
 		extensionScreenRefresh,
 		extensionScopeReport,
+		extensionVimModeReport,
 	},
 }
 
