@@ -170,6 +170,9 @@ What to expect:
 - When a remapper starts or quits, or you plug in a keyboard while one runs,
   Neru leaves the keyboards free for five seconds. Hotkeys work in that time,
   and the focused app sees them too.
+- Neru needs about 10 ms to let go of a keyboard when a remapper starts. A
+  letter typed in that time can lose its Shift. A Neru hotkey held on that
+  keyboard ends. So does a mouse drag, if the mouse button is on that keyboard.
 - A remapper output device that also moves the pointer is re-emitted through
   `neru-pointer-proxy`.
 
