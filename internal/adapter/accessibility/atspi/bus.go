@@ -3,6 +3,8 @@
 package atspi
 
 import (
+	"errors"
+
 	"github.com/godbus/dbus/v5"
 	"go.uber.org/zap"
 
@@ -11,7 +13,8 @@ import (
 )
 
 // readA11yStatus reads IsEnabled and ScreenReaderEnabled from
-// org.a11y.Status. Toolkits build their tree only once these are on.
+// org.a11y.Status. Toolkits build their tree only once these are on. A bus
+// without ScreenReaderEnabled reads as off and sets srMissing.
 func (c *Client) readA11yStatus() (bool, bool, error) {
 	conn, connErr := dbus.SessionBus()
 	if connErr != nil {
@@ -34,6 +37,12 @@ func (c *Client) readA11yStatus() (bool, bool, error) {
 
 	getErr = obj.Call("org.freedesktop.DBus.Properties.Get", 0,
 		a11yStatusIfc, a11yPropScreenReader).Store(&srVariant)
+	if isMissingProperty(getErr) {
+		c.srMissing = true
+
+		return isOn, false, nil
+	}
+
 	if getErr != nil {
 		return false, false, getErr
 	}
@@ -61,6 +70,10 @@ func (c *Client) setA11yStatus(srEnabled, isEnabled bool) error {
 	}
 
 	for _, prop := range props {
+		if prop == a11yPropScreenReader && c.srMissing {
+			continue
+		}
+
 		var propVal bool
 		switch prop {
 		case a11yPropIsEnabled:
@@ -81,6 +94,18 @@ func (c *Client) setA11yStatus(srEnabled, isEnabled bool) error {
 		zap.Bool("screen_reader_enabled", srEnabled))
 
 	return nil
+}
+
+// isMissingProperty reports whether err says that the object has no such
+// property. GDBus answers InvalidArgs for one.
+func isMissingProperty(err error) bool {
+	var dbusErr dbus.Error
+	if !errors.As(err, &dbusErr) {
+		return false
+	}
+
+	return dbusErr.Name == "org.freedesktop.DBus.Error.UnknownProperty" ||
+		dbusErr.Name == "org.freedesktop.DBus.Error.InvalidArgs"
 }
 
 // setA11yProp writes a single org.a11y.Status property.
@@ -123,7 +148,10 @@ func (c *Client) ensureA11yEnabled() error {
 		return err
 	}
 
-	err = c.setA11yProp(a11yPropScreenReader, true)
+	if !c.srMissing {
+		err = c.setA11yProp(a11yPropScreenReader, true)
+	}
+
 	if err != nil {
 		_ = c.setA11yProp(a11yPropIsEnabled, c.savedIsOn) // best-effort rollback
 
