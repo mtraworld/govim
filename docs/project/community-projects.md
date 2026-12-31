@@ -21,6 +21,9 @@ plain config files, see [Community configurations](showcases.md).
 - [mouseless-mac](https://github.com/kirat-codes/mouseless-mac): a macOS setup
   with yabai, skhd and Neru, installed by one script. It also shows how an AI
   agent can use `neru query hints` in place of screenshots.
+- [neru-manus](https://github.com/Fogggy-Chao/neru-manus): a macOS helper for
+  Manus Desktop. It uses `neru hints --targets` for conversation links and
+  question cards, and lets you switch scroll panes from the keyboard.
 - [Neru Dojo](https://github.com/bernatGene/neru-dojo): a
   [browser game](https://bernatgene.github.io/neru-dojo/) to train recursive
   grid and hints.
