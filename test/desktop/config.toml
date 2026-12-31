@@ -4,6 +4,7 @@
 "Ctrl+Shift+M" = "hints --text target" # only the button of page.html gets a label
 "Ctrl+Shift+C" = "recursive_grid"
 "Ctrl+Shift+F" = "recursive_grid --capture-scope focused_screen --cursor-selection-mode hold"
+"Ctrl+Shift+W" = "recursive_grid --capture-scope window"
 "Ctrl+Shift+S" = "scroll"
 
 [hints.ui]

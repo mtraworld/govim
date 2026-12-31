@@ -181,7 +181,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                machine: [gnome, kde, hyprland, sway, debian-x11]
+                machine: [gnome, kde, hyprland, niri, sway, debian-x11]
         runs-on: ubuntu-latest
         timeout-minutes: 25
         steps:

@@ -1,6 +1,6 @@
 # Shared by prepare and the checks. Sourced with $m set to the machine.
 kind=${NIWA_RECIPE:-$m} # a copy of a machine has another name
-magenta=ff00ff green=00ff00 blue=0000ff cyan=00ffff # page.html
+magenta=ff00ff green=00ff00 blue=0000ff cyan=00ffff purple=800080 # page.html
 yellow=ffff00 orange=ff8000                         # config.toml
 
 fail() { echo "$1"; exit 1; }
