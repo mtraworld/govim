@@ -1326,6 +1326,24 @@ static void neru_wayland_overlay_color(cairo_t *cr, unsigned int color) {
 	cairo_set_source_rgba(cr, r, g, b, a);
 }
 
+void neru_wayland_overlay_clip(NeruWaylandOverlay *overlay, double x, double y, double width, double height) {
+	for (int i = 0; i < overlay->nr_screens; i++) {
+		NeruWaylandOverlayScreen *scr = &overlay->screens[i];
+		if (!scr->cr)
+			continue;
+		cairo_save(scr->cr);
+		cairo_rectangle(scr->cr, x - scr->x, y - scr->y, width, height);
+		cairo_clip(scr->cr);
+	}
+}
+
+void neru_wayland_overlay_unclip(NeruWaylandOverlay *overlay) {
+	for (int i = 0; i < overlay->nr_screens; i++) {
+		if (overlay->screens[i].cr)
+			cairo_restore(overlay->screens[i].cr);
+	}
+}
+
 void neru_wayland_overlay_rect(
     NeruWaylandOverlay *overlay, double x, double y, double width, double height, unsigned int fill,
     unsigned int stroke, double stroke_width) {
@@ -1336,11 +1354,6 @@ void neru_wayland_overlay_rect(
 
 		double scr_x = x - scr->x;
 		double scr_y = y - scr->y;
-
-		// A cell on the next output only touches this one. Its outline is
-		// centered on the edge, so half of it would show here.
-		if (scr_x >= scr->width || scr_y >= scr->height || scr_x + width <= 0 || scr_y + height <= 0)
-			continue;
 
 		cairo_t *cr = scr->cr;
 		cairo_save(cr);

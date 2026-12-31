@@ -22,7 +22,7 @@ These rules fail silently at runtime, not at compile time. Read them before edit
 - Most promoted methods also guard with `drawable()`, which checks that a surface is wired and still `alive()`.
 - **The `!cgo` twins keep their methods per backend.** Their constructors always return nil, so every body is written to run on a nil receiver.
 - **`Get()` never returns a typed nil** (`backend_linux.go`). Otherwise every `!= nil` guard downstream passes.
-- **Nothing the mode draws may show on the next monitor.** An outline is centered on its edge, so half of it would. X11's `rectPrim` clips to the active screen, and Wayland skips an output the rectangle only touches.
+- **Nothing the mode draws may show on the next monitor.** An outline is centered on its edge, so half of it would. So `rectPrim` clips to the active screen on both backends.
 
 ## Coordinates
 

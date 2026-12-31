@@ -156,6 +156,9 @@ void neru_wayland_overlay_dispatch_pending(NeruWaylandOverlay *overlay);
 int neru_wayland_overlay_blank(
     NeruWaylandOverlay *overlay, int timeout_ms, double x, double y, double width, double height);
 void neru_wayland_overlay_unblank(NeruWaylandOverlay *overlay, int saved);
+// Keeps drawing inside a box until the matching unclip.
+void neru_wayland_overlay_clip(NeruWaylandOverlay *overlay, double x, double y, double width, double height);
+void neru_wayland_overlay_unclip(NeruWaylandOverlay *overlay);
 void neru_wayland_overlay_rect(
     NeruWaylandOverlay *overlay, double x, double y, double width, double height, unsigned int fill,
     unsigned int stroke, double stroke_width);

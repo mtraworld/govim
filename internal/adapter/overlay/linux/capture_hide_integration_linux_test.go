@@ -287,3 +287,34 @@ func TestManagerHintBadge_NoBorder(t *testing.T) {
 		t.Fatalf("only %.2f of a badge without a border shows", share)
 	}
 }
+
+// A line on the active screen's edge, or a second one beside it, must not reach
+// the next monitor.
+func TestManagerRect_InsideActiveScreen(t *testing.T) {
+	mgr := NewOverlayManager(zap.NewNop())
+	if mgr == nil {
+		t.Skip("skipping: no display")
+	}
+
+	t.Cleanup(mgr.Destroy)
+
+	screen := image.Rect(0, 0, 400, 400)
+	mgr.SetActiveScreen(screen)
+
+	paint(t, mgr, func(srf overlaySurface) {
+		srf.rectPrim(screen, 0, magenta, 40)
+		srf.rectPrim(screen.Add(image.Pt(40, 40)), 0, magenta, 40)
+	})
+
+	backend := platform.DetectLinuxBackend().String()
+
+	inside := rawCapture(t, mgr, backend, image.Rect(385, 100, 395, 200))
+	if share := magentaShare(inside); share < 0.9 {
+		t.Fatalf("only %.2f of the line inside the screen shows", share)
+	}
+
+	outside := rawCapture(t, mgr, backend, image.Rect(402, 100, 460, 200))
+	if share := magentaShare(outside); share > 0 {
+		t.Errorf("%.2f of the strip beside the screen has the line on it", share)
+	}
+}

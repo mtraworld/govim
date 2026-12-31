@@ -124,9 +124,18 @@ static void neru_x11_overlay_present(NeruX11Overlay *overlay) {
 	XFlush(overlay->display);
 }
 
+// Marks a box as painted, except for the part outside the clip.
 static void neru_x11_overlay_mark(NeruX11Overlay *overlay, double x, double y, double width, double height) {
-	if (overlay->view != NULL)
-		neru_x11_uncomposited_mark(overlay->view, x, y, width, height);
+	if (overlay->view == NULL)
+		return;
+	double left, top, right, bottom;
+	cairo_clip_extents(overlay->cr, &left, &top, &right, &bottom);
+	left = fmax(left, x);
+	top = fmax(top, y);
+	right = fmin(right, x + width);
+	bottom = fmin(bottom, y + height);
+	if (left < right && top < bottom)
+		neru_x11_uncomposited_mark(overlay->view, left, top, right - left, bottom - top);
 }
 
 // Forgets what was painted, all of it when box is NULL.
