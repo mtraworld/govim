@@ -95,6 +95,6 @@ func wlrootsScrollNotches(deltaX, deltaY int) error {
 }
 
 // liftPhysicalModifiers is a no-op. The evdev proxy needs cgo.
-func liftPhysicalModifiers() func() {
+func liftPhysicalModifiers(_ func()) func() {
 	return func() {}
 }

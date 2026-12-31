@@ -364,13 +364,16 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 		}
 
 		// Release the held chord first, or a ctrl+j scroll goes out as ctrl+scroll.
-		restore := liftPhysicalModifiers()
-		defer restore()
-
 		if !hyprlandKeepsUinputScroll() {
+			restore := liftPhysicalModifiers(waitForKeyboardRead)
+			defer restore()
+
 			// The exact distance, uncapped, unlike X11's 50 clicks.
 			return wlrootsScrollAtCursor(deltaX, deltaY, modifiers)
 		}
+
+		restore := liftPhysicalModifiers(waitForScrollDelivery)
+		defer restore()
 
 		if modifiers != 0 {
 			pressed, err := pressWaylandModifiers(modifiers)
@@ -489,6 +492,9 @@ const (
 	// modifierSyncTimeout caps how long a stalled compositor can block the
 	// press barrier.
 	modifierSyncTimeout = 100 * time.Millisecond
+	// keyboardSyncTimeout caps the wait for one answer after a lift. niri
+	// answered 400 ms late on a busy machine.
+	keyboardSyncTimeout = 500 * time.Millisecond
 	// modifierSettleDelay is the fixed wait where no barrier exists.
 	modifierSettleDelay = 5 * time.Millisecond
 )
@@ -502,6 +508,21 @@ func waitForWaylandModifierPress() {
 	}
 
 	time.Sleep(modifierSettleDelay)
+}
+
+// waitForKeyboardRead blocks until the compositor has read the keys the proxy
+// wrote. Otherwise a Shift+G scroll can arrive as Shift+scroll. The first answer
+// can come before the compositor reads them in the same turn of its loop, the
+// second can't. KWin and Mutter read keys on another thread, so there the fixed
+// delay has to do.
+func waitForKeyboardRead() {
+	time.Sleep(modifierSettleDelay)
+
+	for range 2 {
+		if !linuxplatform.WaylandSyncModifiers(keyboardSyncTimeout) {
+			return
+		}
+	}
 }
 
 // waitForScrollDelivery gives written uinput notches time to be read before

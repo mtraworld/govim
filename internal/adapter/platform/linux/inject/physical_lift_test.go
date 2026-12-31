@@ -17,7 +17,7 @@ func TestPhysicalLift_DragEndedUnderScroll(t *testing.T) {
 		{
 			name: "drag ends before the scroll",
 			run: func(lift *physicalLift) {
-				lift.acquire()
+				lift.acquire(func() {})
 				globalWlrootsPointerState.SetDown(action.ButtonLeft, image.Point{}, 0)
 				globalWlrootsPointerState.Clear(action.ButtonLeft)
 				lift.restoreUnlessHeld(action.ButtonLeft)
@@ -33,7 +33,7 @@ func TestPhysicalLift_DragEndedUnderScroll(t *testing.T) {
 			name: "scroll ends before the drag",
 			run: func(lift *physicalLift) {
 				globalWlrootsPointerState.SetDown(action.ButtonLeft, image.Point{}, 0)
-				lift.acquire()
+				lift.acquire(func() {})
 				lift.release()
 
 				if !lift.lifted {

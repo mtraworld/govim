@@ -16,10 +16,10 @@ func WaylandModifierEvent(modifier string, isDown bool) error {
 	return globalWlrootsModifierDispatcher.event(modifier, isDown)
 }
 
-// WaylandSyncModifiers waits until the compositor has handled the modifier
-// events sent so far and reports whether it answered within timeout. It orders
-// a virtual keyboard modifier before a uinput scroll. On false the caller
-// waits a fixed period. Not used on KDE, since libei has no sync request.
+// WaylandSyncModifiers waits until the compositor has handled the virtual
+// keyboard modifiers sent so far and reports whether it answered within
+// timeout. On false the caller waits a fixed period. libei events don't go over
+// this connection, so the answer doesn't cover them.
 func WaylandSyncModifiers(timeout time.Duration) bool {
 	return wlrootsSync(timeout)
 }

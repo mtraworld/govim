@@ -71,9 +71,9 @@ func restoreLiftedModifiersAfterSync() {
 	_ = eventtaplinux.RestoreLiftedModifiers()
 }
 
-// lift releases the chord on the proxy and waits the uinput settle period,
-// unless the chord was already up.
-func (l *physicalLift) lift() {
+// lift releases the chord on the proxy and calls wait, unless the chord was
+// already up. wait blocks until the release counts for what is sent next.
+func (l *physicalLift) lift(wait func()) {
 	lifted, err := l.liftHeld()
 	if err != nil || !lifted {
 		return
@@ -83,16 +83,16 @@ func (l *physicalLift) lift() {
 	l.lifted = true
 	l.mu.Unlock()
 
-	waitForScrollDelivery()
+	wait()
 }
 
 // acquire lifts the chord and counts a hold for the caller.
-func (l *physicalLift) acquire() {
+func (l *physicalLift) acquire(wait func()) {
 	l.mu.Lock()
 	l.holds++
 	l.mu.Unlock()
 
-	l.lift()
+	l.lift(wait)
 }
 
 // release drops one hold and puts the chord back when no hold or held button
@@ -149,8 +149,12 @@ func (l *physicalLift) restoreLocked() {
 // x11ClickAtPoint (footnote 6 of docs/contributing/platform-internals.md).
 // The returned restore presses them again once every overlapping action is
 // done.
-func liftPhysicalModifiers() func() {
-	globalPhysicalLift.acquire()
+//
+// An action sent over Wayland passes waitForKeyboardRead. One sent through
+// uinput passes waitForScrollDelivery, since the lift goes the same way and
+// arrives first.
+func liftPhysicalModifiers(wait func()) func() {
+	globalPhysicalLift.acquire(wait)
 
 	return globalPhysicalLift.release
 }
@@ -162,7 +166,7 @@ func wlrootsMouseDownAtPoint(
 ) error {
 	// Lifted for the whole drag, as on X11. The last release restores. A
 	// failed press restores here.
-	globalPhysicalLift.lift()
+	globalPhysicalLift.lift(waitForKeyboardRead)
 
 	err := wlrootsPressModifiers(modifiers)
 	if err != nil {
@@ -210,7 +214,7 @@ func wlrootsMouseUpAtPoint(
 	}
 
 	// A release with no press lifts and restores like a click.
-	restore := liftPhysicalModifiers()
+	restore := liftPhysicalModifiers(waitForKeyboardRead)
 	defer restore()
 
 	err := wlrootsPressModifiers(modifiers)
@@ -258,7 +262,7 @@ func wlrootsClickAtPoint(
 	button action.MouseButton,
 	modifiers action.Modifiers,
 ) error {
-	restore := liftPhysicalModifiers()
+	restore := liftPhysicalModifiers(waitForKeyboardRead)
 	defer restore()
 
 	err := wlrootsPressModifiers(modifiers)
@@ -392,7 +396,7 @@ func newWaylandScrollSession(modifiers action.Modifiers) (scrollanim.Session, er
 		return nil, err
 	}
 
-	restore := liftPhysicalModifiers()
+	restore := liftPhysicalModifiers(waitForKeyboardRead)
 
 	if modifiers != 0 {
 		pressErr := wlrootsPressModifiers(modifiers)
