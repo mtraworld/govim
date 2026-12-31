@@ -10,8 +10,10 @@ import (
 
 // setupThemeObserver follows the Windows app theme until the app context ends.
 func (a *App) setupThemeObserver() {
+	wasDark := windows.AppsUseDarkTheme()
+
 	go func() {
-		err := windows.WatchAppsTheme(a.ctx, a.HandleThemeChange)
+		err := windows.WatchAppsTheme(a.ctx, wasDark, a.HandleThemeChange)
 		if err != nil {
 			a.logger.Warn("Theme changes need a restart to show", zap.Error(err))
 		}

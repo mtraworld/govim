@@ -4,11 +4,12 @@ package windows
 
 import (
 	"context"
-	"fmt"
 	"runtime"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/y3owk1n/neru/v2/internal/derrors"
 )
 
 // Reads the Windows app theme. system.go delegates dark mode here.
@@ -36,19 +37,20 @@ func AppsUseDarkTheme() bool {
 	return value == 0
 }
 
-// WatchAppsTheme calls callback when AppsUseDarkTheme changes, until ctx ends.
-// It blocks, and returns an error if Windows refuses the registry watch.
-func WatchAppsTheme(ctx context.Context, callback func(isDark bool)) error {
+// WatchAppsTheme calls callback when AppsUseDarkTheme differs from wasDark and on
+// each change after that, until ctx ends. It blocks, and returns an error if
+// Windows refuses the registry watch.
+func WatchAppsTheme(ctx context.Context, wasDark bool, callback func(isDark bool)) error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, personalizeKey, registry.NOTIFY)
 	if err != nil {
-		return fmt.Errorf("opening the theme registry key: %w", err)
+		return derrors.Wrap(err, derrors.CodeInternal, "failed to open the theme registry key")
 	}
 
 	defer func() { _ = key.Close() }()
 
 	changed, err := windows.CreateEvent(nil, 0, 0, nil)
 	if err != nil {
-		return fmt.Errorf("CreateEvent: %w", err)
+		return derrors.Wrap(err, derrors.CodeInternal, "failed to create the theme event")
 	}
 
 	defer func() { _ = windows.CloseHandle(changed) }()
@@ -72,14 +74,12 @@ func WatchAppsTheme(ctx context.Context, callback func(isDark bool)) error {
 
 	defer runtime.UnlockOSThread()
 
-	wasDark := AppsUseDarkTheme()
-
 	for ctx.Err() == nil {
 		err = windows.RegNotifyChangeKeyValue(
 			windows.Handle(key), false, windows.REG_NOTIFY_CHANGE_LAST_SET, changed, true,
 		)
 		if err != nil {
-			return fmt.Errorf("RegNotifyChangeKeyValue: %w", err)
+			return derrors.Wrap(err, derrors.CodeInternal, "failed to watch the theme registry key")
 		}
 
 		// Read after asking, so no change falls in between.
@@ -90,7 +90,7 @@ func WatchAppsTheme(ctx context.Context, callback func(isDark bool)) error {
 
 		_, err = windows.WaitForSingleObject(changed, windows.INFINITE)
 		if err != nil {
-			return fmt.Errorf("WaitForSingleObject: %w", err)
+			return derrors.Wrap(err, derrors.CodeInternal, "failed to wait for a theme change")
 		}
 	}
 

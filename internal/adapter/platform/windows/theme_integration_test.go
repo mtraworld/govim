@@ -50,10 +50,7 @@ func TestWatchAppsTheme_Change(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	go func() { done <- WatchAppsTheme(ctx, func(dark bool) { changes <- dark }) }()
-
-	// Give the watch time to start, since it reports only later changes.
-	time.Sleep(200 * time.Millisecond)
+	go func() { done <- WatchAppsTheme(ctx, wasDark, func(dark bool) { changes <- dark }) }()
 
 	for _, dark := range []bool{!wasDark, wasDark} {
 		setDark(dark)
