@@ -12,12 +12,9 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
-	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/state"
 )
-
-const modeExitPollInterval = 10 * time.Millisecond
 
 // modeExitTimeout caps how long wait_for_mode_exit blocks, so an abandoned
 // mode doesn't leak the goroutine.
@@ -123,19 +120,12 @@ func (c *Controller) handleWaitForModeExitAction(
 		return failAction("app state not available")
 	}
 
-	deadline := time.After(modeExitTimeout)
-
-	ticker := time.NewTicker(modeExitPollInterval)
-	defer ticker.Stop()
-
-	for c.AppState.CurrentMode() != domain.ModeIdle {
-		select {
-		case <-ctx.Done():
-			return failAction("wait_for_mode_exit canceled: " + ctx.Err().Error())
-		case <-deadline:
-			return failAction("wait_for_mode_exit timed out after " + modeExitTimeout.String())
-		case <-ticker.C:
-		}
+	select {
+	case <-ctx.Done():
+		return failAction("wait_for_mode_exit canceled: " + ctx.Err().Error())
+	case <-time.After(modeExitTimeout):
+		return failAction("wait_for_mode_exit timed out after " + modeExitTimeout.String())
+	case <-c.AppState.ModeExited():
 	}
 
 	// Always consume the exit reason so a later --bail doesn't read a stale one.
