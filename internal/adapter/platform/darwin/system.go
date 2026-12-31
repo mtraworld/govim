@@ -137,9 +137,11 @@ func (s *SystemAdapter) CursorPosition(ctx context.Context) (image.Point, error)
 
 // SettleCursor stops any cursor animation and warps to its endpoint. Actions
 // call it before reading the cursor, so a click right after an animated move
-// goes where the user aimed without waiting the animation out.
+// goes where the user aimed without waiting the animation out. It returns once
+// the cursor has arrived (awaitMove).
 func (s *SystemAdapter) SettleCursor(ctx context.Context) error {
 	cursorAnimator.Settle()
+	awaitMove(lastMove.Load(), CursorPosition)
 
 	return nil
 }
