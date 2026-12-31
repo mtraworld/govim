@@ -41,7 +41,7 @@ func animatedTravel(t *testing.T, delta int) float64 {
 	session := &notchSession{done: make(chan struct{})}
 	animator := scrollanim.New(
 		func(action.Modifiers) (scrollanim.Session, error) { return session, nil },
-		maxScrollUnitsPerRequest,
+		maxScrollNotches,
 	)
 
 	defer animator.Stop()
@@ -94,6 +94,37 @@ func TestScrollNotches_Rounding(t *testing.T) {
 				t.Errorf("animated %d px travels %v, want %v (the unanimated %d notches)",
 					delta, animated, want, testCase.want)
 			}
+		}
+	}
+}
+
+// A smooth scroll and one sent at once travel the same.
+func TestWholeNotches(t *testing.T) {
+	const longest = maxScrollNotches * scrollPixelsPerNotch
+
+	tests := []struct {
+		pixels int
+		want   float64
+	}{
+		{pixels: 0, want: 0},
+		{pixels: 1, want: 30},
+		{pixels: -50, want: -60},
+		{pixels: -1_800, want: -1_800},
+		{pixels: 1_000_000, want: longest},
+		{pixels: -1_000_000, want: -longest},
+	}
+
+	for _, testCase := range tests {
+		if got := wholeNotches(testCase.pixels); got != testCase.want {
+			t.Errorf("wholeNotches(%d) = %v, want %v", testCase.pixels, got, testCase.want)
+		}
+
+		if testCase.pixels == 0 {
+			continue
+		}
+
+		if animated := animatedTravel(t, testCase.pixels); animated != testCase.want {
+			t.Errorf("animated %d px travels %v, want %v", testCase.pixels, animated, testCase.want)
 		}
 	}
 }

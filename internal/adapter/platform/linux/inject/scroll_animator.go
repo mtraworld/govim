@@ -8,9 +8,10 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// maxScrollUnitsPerRequest caps the notches one animated scroll travels on a
-// granular backend. Continuous backends (granularity 0) aren't capped.
-const maxScrollUnitsPerRequest = 50
+// maxScrollNotches caps the notches one scroll travels on X11, and one animated
+// scroll on any backend with whole notches. X11 sends a click per notch, and
+// browsers handle 1000 of them in about 200 ms.
+const maxScrollNotches = 1000
 
 // scrollBackendAvailable reports, without side effects, whether an animated
 // scroll could ever inject here. Errors on the animation goroutine can't be
@@ -55,4 +56,4 @@ func beginScrollSession(modifiers action.Modifiers) (scrollanim.Session, error) 
 }
 
 // scrollAnim runs every animated scroll on Linux.
-var scrollAnim = scrollanim.New(beginScrollSession, maxScrollUnitsPerRequest)
+var scrollAnim = scrollanim.New(beginScrollSession, maxScrollNotches)

@@ -2,7 +2,6 @@
 # Shift+G reaches the end of a very long page, and the page takes keys right after.
 set -euo pipefail
 m=$1; . ./lib.sh
-[ "$kind" != debian-x11 ] || { echo "Neru stops after 1500 px on X11, see docs/reference/platform-support.md"; exit 77; }
 start_neru
 page=long-$m.html
 sed 's/height: 5000px/height: 30000px/; s/top: 4900px/top: 29900px/' page.html > "build/$page"

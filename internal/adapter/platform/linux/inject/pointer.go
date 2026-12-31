@@ -248,6 +248,12 @@ func scrollNotches(delta int) int {
 	return max((abs(delta)+scrollPixelsPerNotch/2)/scrollPixelsPerNotch, 1)
 }
 
+// wholeNotches rounds delta pixels to the distance one scroll in whole notches
+// travels.
+func wholeNotches(delta int) float64 {
+	return float64(sign(delta) * min(scrollNotches(delta), maxScrollNotches) * scrollPixelsPerNotch)
+}
+
 // The kernel holds 256 input events for a reader, three for each wheel event,
 // and drops them all when more come.
 const (

@@ -15,7 +15,7 @@ import (
 // testNotch and testMaxUnits are the Linux X11 notch and per request cap.
 const (
 	testNotch    = 30
-	testMaxUnits = 50
+	testMaxUnits = 1000
 )
 
 // fakeScrollSession fakes a backend so the schedule runs without a compositor.
