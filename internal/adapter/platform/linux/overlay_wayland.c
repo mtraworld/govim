@@ -150,11 +150,7 @@ static const struct zxdg_output_v1_listener xdg_output_listener = {
     .description = neru_xdg_output_description,
 };
 
-// Frees one output's wayland, cairo and shm resources on removal and leaves
-// the slot inert (pointers NULL, num_buffers 0). Not compacted, since
-// listeners hold the slot address as user_data. Loops skip inert slots
-// (wl_output or cr NULL), and a later hotplug reuses the slot.
-static void neru_overlay_release_screen(NeruWaylandOverlayScreen *scr) {
+static void neru_overlay_free_buffers(NeruWaylandOverlayScreen *scr) {
 	for (int b = 0; b < scr->num_buffers; b++) {
 		if (scr->crs[b])
 			cairo_destroy(scr->crs[b]);
@@ -178,6 +174,14 @@ static void neru_overlay_release_screen(NeruWaylandOverlayScreen *scr) {
 	scr->shm_data = NULL;
 	scr->shm_size = 0;
 	scr->current_buffer = -1;
+}
+
+// Frees one output's wayland, cairo and shm resources on removal and leaves
+// the slot inert (pointers NULL, num_buffers 0). Not compacted, since
+// listeners hold the slot address as user_data. Loops skip inert slots
+// (wl_output or cr NULL), and a later hotplug reuses the slot.
+static void neru_overlay_release_screen(NeruWaylandOverlayScreen *scr) {
+	neru_overlay_free_buffers(scr);
 	scr->width = 0;
 	scr->height = 0;
 	scr->fractional_scale_120 = 0;
@@ -632,7 +636,8 @@ void neru_wayland_overlay_setup_buffers(NeruWaylandOverlay *overlay) {
 		scr->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
 		    overlay->layer_shell, scr->wl_surface, scr->wl_output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "neru-overlay");
 
-		zwlr_layer_surface_v1_set_size(scr->layer_surface, scr->width, scr->height);
+		// 0 asks the compositor for the output's size, now and after a change.
+		zwlr_layer_surface_v1_set_size(scr->layer_surface, 0, 0);
 		zwlr_layer_surface_v1_set_anchor(
 		    scr->layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
 		                            ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT | ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
@@ -660,8 +665,6 @@ void neru_wayland_overlay_setup_buffers(NeruWaylandOverlay *overlay) {
 
 	for (int i = 0; i < overlay->nr_screens; i++) {
 		NeruWaylandOverlayScreen *scr = &overlay->screens[i];
-		if (scr->num_buffers > 0)
-			continue;
 		if (scr->layer_surface == NULL)
 			continue;  // inert slot or no size yet
 
@@ -681,6 +684,14 @@ void neru_wayland_overlay_setup_buffers(NeruWaylandOverlay *overlay) {
 			buf_width = scr->width * integer_scale;
 			buf_height = scr->height * integer_scale;
 		}
+		if (scr->num_buffers > 0 && scr->buf_width == buf_width && scr->buf_height == buf_height &&
+		    scr->buf_scale == scale_factor)
+			continue;
+
+		neru_overlay_free_buffers(scr);
+		scr->buf_width = buf_width;
+		scr->buf_height = buf_height;
+		scr->buf_scale = scale_factor;
 		size_t stride = ((size_t)buf_width) * 4u;
 
 		// Fill slots from 0, since the free loops walk only the first
@@ -761,29 +772,7 @@ void neru_wayland_overlay_hide(NeruWaylandOverlay *overlay) {
 			wl_surface_destroy(scr->wl_surface);
 			scr->wl_surface = NULL;
 		}
-		for (int b = 0; b < scr->num_buffers; b++) {
-			if (scr->crs[b])
-				cairo_destroy(scr->crs[b]);
-			if (scr->cairo_surfaces[b])
-				cairo_surface_destroy(scr->cairo_surfaces[b]);
-			if (scr->buffers[b])
-				wl_buffer_destroy(scr->buffers[b]);
-			if (scr->shm_datas[b])
-				munmap(scr->shm_datas[b], scr->shm_sizes[b]);
-			scr->crs[b] = NULL;
-			scr->cairo_surfaces[b] = NULL;
-			scr->buffers[b] = NULL;
-			scr->shm_datas[b] = NULL;
-			scr->shm_sizes[b] = 0;
-			scr->busy[b] = 0;
-		}
-		scr->num_buffers = 0;
-		scr->buffer = NULL;
-		scr->cairo_surface = NULL;
-		scr->cr = NULL;
-		scr->shm_data = NULL;
-		scr->shm_size = 0;
-		scr->current_buffer = -1;
+		neru_overlay_free_buffers(scr);
 	}
 	wl_display_flush(overlay->display);
 }

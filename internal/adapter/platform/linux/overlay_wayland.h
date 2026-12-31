@@ -43,6 +43,8 @@ typedef struct {
 	void *shm_datas[NERU_NUM_BUFFERS];
 	size_t shm_sizes[NERU_NUM_BUFFERS];
 	int busy[NERU_NUM_BUFFERS];
+	int buf_width, buf_height;  // in buffer pixels
+	double buf_scale;
 	int num_buffers;
 	int current_buffer;
 } NeruWaylandOverlayScreen;
