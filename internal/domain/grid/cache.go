@@ -21,8 +21,7 @@ type CacheKey struct {
 	colLabels      string
 	maxLabelLength int
 	displayScale   float64
-	width          int
-	height         int
+	bounds         image.Rectangle // position too, since the cells carry it
 }
 
 // CacheEntry is an entry in the grid cache.
@@ -56,8 +55,7 @@ func newCacheKey(
 		colLabels:      string(alpha.colChars),
 		maxLabelLength: maxLabelLength,
 		displayScale:   displayScale,
-		width:          bounds.Dx(),
-		height:         bounds.Dy(),
+		bounds:         bounds,
 	}
 }
 
