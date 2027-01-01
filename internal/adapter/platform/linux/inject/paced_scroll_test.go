@@ -71,13 +71,15 @@ func TestWaitForScrollers(t *testing.T) {
 // this counts the events that reach the device.
 func TestPacedScroll_SendTo(t *testing.T) {
 	tests := []struct {
-		name  string
-		delta int
-		want  int
+		name    string
+		delta   int
+		answers bool
+		want    int
 	}{
-		{"down to the end", -1_000_000, -8_333},
-		{"up to the start", 1_000_000, 8_333},
-		{"just over a page", -7_200, -60},
+		{"down to the end", -1_000_000, true, -8_333},
+		{"up to the start", 1_000_000, true, 8_333},
+		{"just over a page", -7_200, true, -60},
+		{"Hyprland reads nothing", -1_000_000, false, -4_167},
 	}
 
 	for _, testCase := range tests {
@@ -86,7 +88,10 @@ func TestPacedScroll_SendTo(t *testing.T) {
 			withUinputScrollRecorder(t, device)
 
 			pacedScroll{deltaY: testCase.delta}.sendTo(
-				&hyprlandScrollSession{restore: func() {}},
+				&hyprlandScrollSession{
+					restore: func() {},
+					answers: func(time.Duration) bool { return testCase.answers },
+				},
 				wheelFrames(abs(testCase.delta)),
 			)
 
