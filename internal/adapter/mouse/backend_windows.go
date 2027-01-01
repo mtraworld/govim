@@ -8,13 +8,13 @@ import (
 
 func platformBackend() backend {
 	return backend{
-		isDown:     windows.IsMouseButtonDown,
-		releaseAll: windows.EnsureMouseUp,
-		click:      windows.ClickAt,
-		down:       windows.MouseDown,
-		up:         windows.MouseUp,
-		move:       windows.MoveMouseTo,
-		scroll:     windows.ScrollWheel,
-		scrollDone: windows.ScrollDone,
+		heldButtons: windows.HeldMouseButtons,
+		releaseAll:  windows.EnsureMouseUp,
+		click:       windows.ClickAt,
+		down:        windows.MouseDown,
+		up:          windows.MouseUp,
+		move:        windows.MoveMouseTo,
+		scroll:      windows.ScrollWheel,
+		scrollDone:  windows.ScrollDone,
 	}
 }

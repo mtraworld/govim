@@ -29,14 +29,14 @@ func abs(v int) int {
 	return v
 }
 
-// IsMouseButtonDown returns whether the given mouse button is held down.
-func IsMouseButtonDown(button action.MouseButton) bool {
-	return linuxHeldButtons.IsDown(button)
+// HeldMouseButtons returns every button Neru is holding down.
+func HeldMouseButtons() []action.MouseButton {
+	return linuxHeldButtons.HeldButtons()
 }
 
 // EnsureMouseUp releases every mouse button Neru is holding down.
 func EnsureMouseUp() {
-	for _, button := range linuxHeldButtons.HeldButtons() {
+	for _, button := range HeldMouseButtons() {
 		_ = MouseUp(button)
 	}
 }

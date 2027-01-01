@@ -3,6 +3,7 @@ package mouse
 import (
 	"context"
 	"image"
+	"slices"
 
 	"go.uber.org/zap"
 
@@ -13,14 +14,15 @@ import (
 
 // backend is one platform's mouse injection. Each backend_<os>.go builds one.
 type backend struct {
-	isDown     func(button action.MouseButton) bool
-	releaseAll func()
-	click      func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	down       func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	up         func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	move       func(point image.Point) error
-	scroll     func(deltaX, deltaY int, modifiers action.Modifiers) error
-	scrollDone func() <-chan struct{}
+	// heldButtons snapshots the process's tracker in release order.
+	heldButtons func() []action.MouseButton
+	releaseAll  func()
+	click       func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	down        func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	up          func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	move        func(point image.Point) error
+	scroll      func(deltaX, deltaY int, modifiers action.Modifiers) error
+	scrollDone  func() <-chan struct{}
 }
 
 // Adapter implements ports.MousePort.
@@ -165,7 +167,7 @@ func (a *Adapter) performButton(
 	}
 
 	if phase == action.PhaseUp ||
-		(phase == action.PhaseToggle && a.backend.isDown(button)) {
+		(phase == action.PhaseToggle && slices.Contains(a.backend.heldButtons(), button)) {
 		return a.backend.up(point, button, modifiers)
 	}
 
@@ -179,7 +181,7 @@ func (a *Adapter) releaseForClick(
 	modifiers action.Modifiers,
 ) (bool, error) {
 	// A left click ends a left drag at the click point.
-	if button == action.ButtonLeft && a.backend.isDown(button) {
+	if button == action.ButtonLeft && slices.Contains(a.backend.heldButtons(), button) {
 		err := a.backend.up(point, button, modifiers)
 		a.backend.releaseAll()
 

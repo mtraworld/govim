@@ -17,12 +17,12 @@ func platformBackend() backend {
 	}
 
 	return backend{
-		isDown:     func(action.MouseButton) bool { return false },
-		releaseAll: func() {},
-		click:      refuse,
-		down:       refuse,
-		up:         refuse,
-		move:       func(image.Point) error { return errNotSupported() },
+		heldButtons: func() []action.MouseButton { return nil },
+		releaseAll:  func() {},
+		click:       refuse,
+		down:        refuse,
+		up:          refuse,
+		move:        func(image.Point) error { return errNotSupported() },
 		scroll: func(int, int, action.Modifiers) error {
 			return errNotSupported()
 		},

@@ -11,8 +11,8 @@ import (
 
 func platformBackend() backend {
 	return backend{
-		isDown:     darwin.IsMouseButtonDown,
-		releaseAll: darwin.EnsureMouseUp,
+		heldButtons: darwin.HeldMouseButtons,
+		releaseAll:  darwin.EnsureMouseUp,
 		click: func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error {
 			switch button {
 			case action.ButtonRight:

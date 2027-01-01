@@ -28,8 +28,8 @@ type recorder struct {
 
 func (r *recorder) backend() backend {
 	return backend{
-		isDown:     func(button action.MouseButton) bool { return slices.Contains(r.held, button) },
-		releaseAll: func() { r.calls = append(r.calls, releaseHeld) },
+		heldButtons: func() []action.MouseButton { return slices.Clone(r.held) },
+		releaseAll:  func() { r.calls = append(r.calls, releaseHeld) },
 		click: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
 			r.calls = append(r.calls, button.String()+" click at "+point.String())
 
