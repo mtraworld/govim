@@ -213,6 +213,15 @@ func (a *Adapter) releaseForClick(
 
 	a.backend.ReleaseAll()
 
+	// A click's up would end this drag without clearing the tracker.
+	if slices.Contains(a.backend.HeldButtons(), button) {
+		return false, derrors.Newf(
+			derrors.CodeActionFailed,
+			"failed to release %s before click",
+			button,
+		)
+	}
+
 	return true, nil
 }
 

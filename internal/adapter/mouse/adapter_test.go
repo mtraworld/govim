@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/mousestate"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
@@ -343,5 +344,46 @@ func TestAdapter_PressDuringClick(t *testing.T) {
 	want := []string{releaseHeld, releaseHeld, "right down at (5,7)"}
 	if !slices.Equal(rec.calls, want) {
 		t.Errorf("calls = %q, want %q", rec.calls, want)
+	}
+}
+
+func TestAdapter_ClickAfterFailedRelease(t *testing.T) {
+	t.Parallel()
+
+	var tracker mousestate.Tracker
+	tracker.SetDown(action.ButtonRight, image.Pt(1, 2), 0)
+
+	rec := &recorder{}
+	backend := rec.backend()
+	backend.HeldButtons = tracker.HeldButtons
+
+	var releases int
+
+	backend.ReleaseAll = func() {
+		releases++
+		if releases == 2 {
+			tracker.Clear(action.ButtonRight)
+		}
+	}
+
+	adapter := NewAdapterWithBackend(nil, backend)
+	point := image.Pt(5, 7)
+
+	err := adapter.PerformActionAtPoint(t.Context(), action.TypeRightClick, point, 0)
+	if !derrors.IsCode(err, derrors.CodeActionFailed) {
+		t.Errorf("click after failed release returned %v, want an action failure", err)
+	}
+
+	if releases != 1 || !tracker.IsDown(action.ButtonRight) || len(rec.calls) != 0 {
+		t.Fatalf("cleanups = %d, held = %v, calls = %q", releases, tracker.HeldButtons(), rec.calls)
+	}
+
+	err = adapter.PerformActionAtPoint(t.Context(), action.TypeRightClick, point, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if tracker.AnyDown() || !slices.Equal(rec.calls, []string{"right click at (5,7)"}) {
+		t.Errorf("held = %v, calls = %q, want only the new click", tracker.HeldButtons(), rec.calls)
 	}
 }
