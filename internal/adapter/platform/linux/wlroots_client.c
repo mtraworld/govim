@@ -1300,9 +1300,12 @@ static void *neru_wlr_dispatch_loop(void *arg) {
 	while (c->dispatch_running) {
 		pthread_mutex_lock(&c->display_mutex);
 		if (wl_display_prepare_read(c->display) < 0) {
-			wl_display_dispatch_pending(c->display);
+			// After a protocol error the queue never empties, so stop.
+			connection_lost = wl_display_dispatch_pending(c->display) < 0;
 			pthread_cond_broadcast(&c->dispatched);
 			pthread_mutex_unlock(&c->display_mutex);
+			if (connection_lost)
+				break;
 			continue;
 		}
 		pthread_mutex_unlock(&c->display_mutex);
