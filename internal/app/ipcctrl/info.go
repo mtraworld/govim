@@ -103,18 +103,8 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		HiddenForScreenShare:  c.AppState.IsHiddenForScreenShare(),
 		CursorFollowSelection: mode.CursorFollowSelection,
 		SavedCursorSlots:      c.savedCursorSlots(),
-		StickyModifiers:       c.stickyModifiers(),
+		StickyModifiers:       mode.StickyModifiers,
 	}, true
-}
-
-// stickyModifiers reports the sticky modifiers held, as the sticky_modifiers
-// event names them.
-func (c *Controller) stickyModifiers() string {
-	if c.Modes == nil {
-		return ""
-	}
-
-	return c.Modes.StickyModifiers().Canonical()
 }
 
 // modeStatus reports the active mode, or only its name before the mode handler
