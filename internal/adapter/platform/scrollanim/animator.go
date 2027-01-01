@@ -141,8 +141,8 @@ func composeUndelivered(next, inflight scrollRequest, remX, remY float64) scroll
 }
 
 // endScroll is the shortest scroll, in pixels, that counts as one to an end of
-// the page. Steps and half pages are far shorter, and scroll_step_full can be set
-// below its default.
+// the page. Steps and half pages are far shorter. A scroll_step_full below it asks
+// for a fixed distance, so it joins like a step and two opposite ones cancel out.
 const endScroll = 10_000
 
 func joinAxis(next, remainder float64) float64 {
