@@ -83,17 +83,8 @@ func wlrootsButtonRelease(button int) error {
 	)
 }
 
-func wlrootsScrollContinuous(axis int, deltas []float64) error {
-	_, _ = axis, deltas
-
-	return derrors.New(
-		derrors.CodeNotSupported,
-		"wlroots backend requires CGO-enabled Linux builds",
-	)
-}
-
-func wlrootsScrollBatch(axis int, deltas, discretes []int) error {
-	_, _, _ = axis, deltas, discretes
+func wlrootsScrollNotches(axis int, notches []int) error {
+	_, _ = axis, notches
 
 	return derrors.New(
 		derrors.CodeNotSupported,

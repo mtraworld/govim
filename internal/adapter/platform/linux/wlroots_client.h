@@ -154,7 +154,8 @@ typedef struct NeruWlrootsClient {
 	// so a waiter can't be satisfied by an earlier id.
 	unsigned int sync_issued;  // guarded by display_mutex
 	_Atomic unsigned int sync_completed;
-	int moved;  // a pointer move went out since neru_wlr_sync_move, guarded by display_mutex
+	int moved;             // a pointer move went out since neru_wlr_sync_move, guarded by display_mutex
+	uint32_t scroll_time;  // of the last notches, guarded by display_mutex
 
 	int connected;
 } NeruWlrootsClient;
@@ -168,11 +169,9 @@ int neru_wlr_move_absolute(NeruWlrootsClient *c, int x, int y);
 int neru_wlr_move_relative(NeruWlrootsClient *c, int dx, int dy);
 int neru_wlr_button(NeruWlrootsClient *c, int button, int pressed);
 int neru_wlr_click(NeruWlrootsClient *c, int button);
-int neru_wlr_scroll_batch(NeruWlrootsClient *c, int axis, int *deltas, int *discretes, int count);
-// Emits count continuous scroll events, fractional wl_fixed values with no
-// discrete count, forwarded as plain wl_pointer.axis, then flushes them all.
-// values use neru_wlr_scroll_batch's units.
-int neru_wlr_scroll_continuous(NeruWlrootsClient *c, int axis, const double *values, int count);
+// Emits count wheel events of whole notches, positive down or right, then
+// flushes them all. axis 0 is vertical, 1 horizontal.
+int neru_wlr_scroll_notches(NeruWlrootsClient *c, int axis, const int *notches, int count);
 int neru_wlr_modifier_event(NeruWlrootsClient *c, const char *modifier, int is_down);
 
 // Waits until the compositor has processed every request sent so far, or

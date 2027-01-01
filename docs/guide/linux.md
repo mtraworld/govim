@@ -196,7 +196,8 @@ What to expect:
 
 On Hyprland, Neru scrolls through a virtual wheel on `/dev/uinput`, because
 Chromium and Electron apps there ignore a scroll sent through the compositor.
-Elsewhere it scrolls through the compositor.
+On KDE it uses the same wheel for most scrolls, because Firefox scrolls too far
+otherwise. Elsewhere it scrolls through the compositor.
 
 Most distros make `/dev/uinput` root-only. The udev rule in
 [step 3](#setup-steps) opens it to the `input` group. The same device lets the
@@ -216,6 +217,7 @@ Without a writable `/dev/uinput`:
   modes get no keys.
 - On Hyprland, scrolling goes through the compositor instead, which Chromium
   and Electron apps there ignore. `neru doctor` reports this under `scroll`.
+- On KDE, Firefox scrolls 1.5 times as far.
 - Modified clicks may degrade, and `general.passthrough_unbounded_keys` does
   nothing.
 

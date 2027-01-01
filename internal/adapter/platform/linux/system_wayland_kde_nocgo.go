@@ -31,8 +31,8 @@ func libeiButton(button int, pressed bool) error {
 	)
 }
 
-func libeiScrollContinuous(axis int, delta float64) error {
-	_, _ = axis, delta
+func libeiScrollNotches(axis, notches int) error {
+	_, _ = axis, notches
 
 	return derrors.New(
 		derrors.CodeNotSupported,
@@ -40,8 +40,8 @@ func libeiScrollContinuous(axis int, delta float64) error {
 	)
 }
 
-func libeiScrollSteps(axis, value120 int) error {
-	_, _ = axis, value120
+func libeiScrollDistance(axis int, distance float64) error {
+	_, _ = axis, distance
 
 	return derrors.New(
 		derrors.CodeNotSupported,

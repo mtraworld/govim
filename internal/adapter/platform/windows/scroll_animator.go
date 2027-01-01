@@ -48,7 +48,10 @@ func (s *sendInputScrollSession) Close() {
 }
 
 // scrollAnim spreads every animated scroll over time.
-var scrollAnim = scrollanim.New(newSendInputScrollSession, maxWheelUnits)
+var scrollAnim = scrollanim.New(
+	newSendInputScrollSession,
+	func() int { return maxWheelUnits },
+)
 
 // ScrollDone returns a channel that closes once every scroll has gone out.
 func ScrollDone() <-chan struct{} {

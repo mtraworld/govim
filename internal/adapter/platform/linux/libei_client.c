@@ -350,7 +350,7 @@ int neru_ei_button(NeruEiClient *c, int button, int pressed) {
 	return 1;
 }
 
-int neru_ei_scroll(NeruEiClient *c, int axis, double delta) {
+int neru_ei_scroll_distance(NeruEiClient *c, int axis, double distance) {
 	if (!c) {
 		return 0;
 	}
@@ -359,16 +359,19 @@ int neru_ei_scroll(NeruEiClient *c, int axis, double delta) {
 		return 0;
 	}
 	if (axis == 1) {
-		ei_device_scroll_delta(c->pointer, delta, 0.0);
+		ei_device_scroll_delta(c->pointer, distance, 0.0);
 	} else {
-		ei_device_scroll_delta(c->pointer, 0.0, delta);
+		ei_device_scroll_delta(c->pointer, 0.0, distance);
 	}
 	ei_device_frame(c->pointer, ei_now(c->ei));
 	ei_dispatch(c->ei);
 	return 1;
 }
 
-int neru_ei_scroll_steps(NeruEiClient *c, int axis, int value120) {
+// NERU_EI_NOTCH is one wheel notch to libei.
+#define NERU_EI_NOTCH 120
+
+int neru_ei_scroll_notches(NeruEiClient *c, int axis, int notches) {
 	if (!c) {
 		return 0;
 	}
@@ -377,9 +380,9 @@ int neru_ei_scroll_steps(NeruEiClient *c, int axis, int value120) {
 		return 0;
 	}
 	if (axis == 1) {
-		ei_device_scroll_discrete(c->pointer, value120, 0);
+		ei_device_scroll_discrete(c->pointer, notches * NERU_EI_NOTCH, 0);
 	} else {
-		ei_device_scroll_discrete(c->pointer, 0, value120);
+		ei_device_scroll_discrete(c->pointer, 0, notches * NERU_EI_NOTCH);
 	}
 	ei_device_frame(c->pointer, ei_now(c->ei));
 	ei_dispatch(c->ei);

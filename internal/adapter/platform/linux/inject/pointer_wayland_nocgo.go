@@ -85,8 +85,8 @@ func wlrootsScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error
 	)
 }
 
-func wlrootsScrollNotches(deltaX, deltaY int) error {
-	_, _ = deltaX, deltaY
+func wlrootsScrollNotches(deltaX, deltaY, maxEvents int) error {
+	_, _, _ = deltaX, deltaY, maxEvents
 
 	return derrors.New(
 		derrors.CodeNotSupported,

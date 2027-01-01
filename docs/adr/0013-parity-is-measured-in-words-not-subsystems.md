@@ -292,9 +292,9 @@ next person loses the same day:
   with no libinput, so nothing written to a uinput device reaches the
   compositor there at all.
 - **The claim is measured on wlroots only, and on one path of it.**
-  `TestScrollAtCursor_SmoothSubNotch` maps a real xdg-shell window under
-  headless sway. It asserts that a sub-notch delta arrives with no notch count
-  attached and with axis source `continuous`.
+  A test maps a real xdg-shell window under headless sway. It asserts that a
+  sub-notch delta arrives with no notch count attached and with axis source
+  `continuous`.
 
   Three things are *not* measured, and say so wherever they are stated: the
   X11 conclusion, the KWin one (read from libei's `ei_device_scroll_delta`
@@ -307,6 +307,19 @@ next person loses the same day:
   Firefox through libei, XTest and the uinput wheel. Only the sub-notch test on
   Sway looks at single deltas. `docs/contributing/development.md` says what the
   jobs cover.
+
+## Amendment: Linux scrolls in whole notches everywhere
+
+The wlroots and libei paths no longer send fractions. Apps scale a plain
+Wayland distance their own way. On Sway a scroll of 30 px moved Firefox three
+notches of a real wheel and a GTK4 editor less than one, so no single factor
+corrects both. A whole notch moved each app as far as a real wheel did. libei can
+carry a part of a notch, but GNOME holds it back until the rest arrives.
+
+So a smooth scroll on Linux arrives in whole notches, as it did on X11.
+`TestScrollAtCursor_WheelNotches` replaces the sub-notch test. This gives up
+movement within one notch for a distance that is right in every app. Browsers
+animate the notch themselves.
 
 ## Amendment: Stable was parity restated, so it could not gate on parity
 

@@ -45,11 +45,11 @@ the footnotes below give the mechanism behind its limits.
 | **Cursor position**           | `CGEventGetLocation`  | `XQueryPointer`     | `hyprctl` on Hyprland, else `ext-image-copy-capture` or a transparent surface | transparent surface | `GetCursorPos` |
 | **Cursor move**               | `CGEventPost` | XTest (`XTestFakeMotionEvent`) | `zwlr_virtual_pointer` | libei                | `SetCursorPos`, glided while a button is held |
 | **Mouse buttons / drag**      | `CGEventPost`         | XTest ⁶             | `zwlr_virtual_pointer` ⁶  | libei ⁶              | `SendInput` ⁶             |
-| **Scroll injection**          | both axes             | both axes ⁶         | both axes, virtual pointer (uinput on Hyprland ⁸) | both axes, libei scroll delta | both axes ⁶               |
+| **Scroll injection**          | both axes             | both axes ⁶         | both axes, virtual pointer (uinput on Hyprland ⁸) | both axes, libei (uinput on KDE ⁸) | both axes ⁶               |
 | **Modified scroll (`--modifier`)** | `CGEventSetFlags` on every chunk | XTest key hold ⁶ | virtual keyboard + virtual pointer (uinput on Hyprland ⁸) | libei | `SendInput` key hold ⁶ |
 | **Smooth cursor animation**   | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in |
 | **Held-key glide (`held_repeat`)** | `CGEventPost` per tick | XTest per tick | virtual-pointer relative motion per tick | libei per tick | `SetCursorPos` per tick, one relative drag step while a button is held |
-| **Smooth scroll animation**   | continuous axis       | whole notches only ³ | continuous axis ³ (whole notches when modified on Hyprland ⁸) | libei scroll delta ³ | 120ths of a notch ³ |
+| **Smooth scroll animation**   | continuous axis       | whole notches ³     | whole notches ³                                   | whole notches ³               | 120ths of a notch ³       |
 | **Element discovery (hints)** | AXUIElement           | AT-SPI walk         | AT-SPI walk               | AT-SPI walk          | UIA, control view only    |
 | **Overlay**                   | NSPanel + CoreAnimation | X11 + Cairo       | layer-shell + Cairo       | layer-shell + Cairo  | DirectComposition + Direct2D (GDI fallback, and windows/arm64 is GDI only ⁹) |
 | **Global hotkeys**            | one shared CGEventTap | `XGrabKey`          | evdev proxy (`input` group) | evdev proxy (`input` group) | `RegisterHotKey`          |
@@ -87,17 +87,20 @@ Cairo, so it estimates.
 init systems get `ERR_NOT_SUPPORTED`
 ([Linux setup](../guide/linux.md#systemd-user-service)).
 
-³ **Smooth scroll granularity.** Every backend sends the same total distance.
-wlroots and libei send fractional deltas, Windows sends 120ths of a notch, and
-X11 sends whole notches. Linux notch paths use 30 px per notch, rounded, at
-least one. On wlroots and libei an unanimated scroll sends the same deltas,
-in 30 px events (Firefox moves at most a page per event). When a scroll would
-take more than 1000 events, or 50 in one animation frame, each event carries
-more. libei sends a scroll of more than 50 events 50 at a time, 9 ms apart.
-After a longer burst KDE delivered the next scrolls late or not at all.
-Scrolls sent meanwhile wait and run in order. One going the same way as the
-scroll waiting before it joins that one. On Linux a click waits for a long or
-smooth scroll that holds a modifier, because it would carry that modifier too.
+³ **Smooth scroll granularity.** Windows sends 120ths of a notch. Linux sends
+whole notches of 120 px, rounded, at least one, with smooth scroll on or off.
+Only whole notches scroll every app as far as a real wheel. Apps scale any
+other Wayland distance their own way (Firefox 13 times as far as asked, GTK4
+2.5 times), and GNOME holds back part of a notch until the rest arrives.
+On wlroots and libei each notch is one event (Firefox moves at most a page per
+event). When a scroll would take more than 1000 events, or 50 in one animation
+frame, each event carries more. GNOME splits such an event into one per notch,
+so there it goes out as a distance. A scroll of more than 50 events goes out 50
+at a time, 9 ms apart. After a longer burst KDE delivered the next scrolls late
+or not at all. Scrolls sent meanwhile wait and run in order. One going the same
+way as the scroll waiting before it joins that one. On Linux a click waits for a
+long or smooth scroll that holds a modifier, because it would carry that modifier
+too.
 A click with a modifier also waits for plain scrolls, because they would carry
 its modifier.
 
@@ -182,10 +185,16 @@ alerts are `MessageBoxW` and need no tray.
 
 ⁸ **Hyprland scroll** uses the uinput wheel. Chromium and Electron there
 ignore a virtual-pointer scroll, and Hyprland drops one while a modifier is
-held. A scroll over 1500 px goes out over several frames, because the kernel
+held. A scroll over 6000 px goes out over several frames, because the kernel
 drops wheel events that Hyprland has not read in time. Other compositors do not
 use the uinput wheel for scroll. The compositor would apply the user's mouse
 settings to it, and natural scrolling would reverse it.
+
+KDE is the exception, since it keeps those settings for each device. KWin does
+not tell apps that a libei notch comes from a wheel, and Firefox scrolls 1.5
+times as far for it. So a scroll without a modifier uses the uinput wheel there.
+One with a modifier goes through libei, and so does a very long one such as
+`go_bottom`. Every scroll does when `/dev/uinput` is not writable.
 
 ⁹ **windows/arm64 overlay** is GDI only, because the Direct2D binding is
 amd64-only.

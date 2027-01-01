@@ -586,11 +586,10 @@ func wlrootsButtonRelease(button int) error {
 	return nil
 }
 
-// wlrootsScrollContinuous sends scroll events of any pixel distance, one per
-// entry, flushed together. A zero delta_discrete makes the compositor forward
-// each as a wl_pointer.axis at once. deltas use wlrootsScrollBatch's units.
-func wlrootsScrollContinuous(axis int, deltas []float64) error {
-	if len(deltas) == 0 {
+// wlrootsScrollNotches sends one wheel event per entry, flushed together.
+// Positive scrolls down or right.
+func wlrootsScrollNotches(axis int, notches []int) error {
+	if len(notches) == 0 {
 		return nil
 	}
 
@@ -603,52 +602,13 @@ func wlrootsScrollContinuous(axis int, deltas []float64) error {
 	client := globalWlrootsState.client
 	defer globalWlrootsState.mu.Unlock()
 
-	res := C.neru_wlr_scroll_continuous(
-		client, C.int(axis), (*C.double)(unsafe.Pointer(&deltas[0])), C.int(len(deltas)),
-	)
-	if res == 0 {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"failed to perform wlroots continuous scroll event",
-		)
+	cNotches := make([]C.int, len(notches))
+	for i, count := range notches {
+		cNotches[i] = C.int(count)
 	}
 
-	return nil
-}
-
-func wlrootsScrollBatch(axis int, deltas, discretes []int) error {
-	if len(deltas) == 0 {
-		return nil
-	}
-
-	err := ensureWlrootsState()
-	if err != nil {
-		return err
-	}
-
-	globalWlrootsState.mu.Lock()
-	client := globalWlrootsState.client
-	defer globalWlrootsState.mu.Unlock()
-
-	cDeltas := make([]C.int, len(deltas))
-	cDiscretes := make([]C.int, len(discretes))
-	for i := range deltas {
-		cDeltas[i] = C.int(deltas[i])
-		cDiscretes[i] = C.int(discretes[i])
-	}
-
-	res := C.neru_wlr_scroll_batch(
-		client,
-		C.int(axis),
-		&cDeltas[0],
-		&cDiscretes[0],
-		C.int(len(deltas)),
-	)
-	if res == 0 {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"failed to perform wlroots batch scroll",
-		)
+	if C.neru_wlr_scroll_notches(client, C.int(axis), &cNotches[0], C.int(len(cNotches))) == 0 {
+		return derrors.New(derrors.CodeActionFailed, "failed to perform wlroots scroll")
 	}
 
 	return nil

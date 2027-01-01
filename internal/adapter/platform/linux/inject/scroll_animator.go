@@ -8,10 +8,19 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// maxScrollNotches caps the notches one scroll travels on X11, and one animated
-// scroll on any backend with whole notches. X11 sends a click per notch, and
-// browsers handle 1000 of them in about 200 ms.
+// maxScrollNotches caps the notches one scroll travels on X11, which sends a
+// click per notch. Browsers handle 1000 of them in about 200 ms.
 const maxScrollNotches = 1000
+
+// maxAnimatedNotches caps an animated scroll. Wayland events carry several
+// notches, so only X11 needs it.
+func maxAnimatedNotches() int {
+	if currentLinuxBackend() == linuxBackendX11 {
+		return maxScrollNotches
+	}
+
+	return 0
+}
 
 // scrollBackendAvailable reports, without side effects, whether an animated
 // scroll could ever inject here. Errors on the animation goroutine can't be
@@ -41,7 +50,7 @@ func beginScrollSession(modifiers action.Modifiers) (scrollanim.Session, error) 
 
 	if currentLinuxBackend() == linuxBackendWayland {
 		// Hyprland's own session is only for modified scrolls with uinput.
-		// Otherwise the virtual pointer scrolls continuously.
+		// Otherwise the virtual pointer scrolls.
 		if modifiers != 0 && scrollsOnUinputWheel() {
 			return newHyprlandScrollSession(modifiers)
 		}
@@ -56,4 +65,4 @@ func beginScrollSession(modifiers action.Modifiers) (scrollanim.Session, error) 
 }
 
 // scrollAnim runs every animated scroll on Linux.
-var scrollAnim = scrollanim.New(beginScrollSession, maxScrollNotches)
+var scrollAnim = scrollanim.New(beginScrollSession, maxAnimatedNotches)

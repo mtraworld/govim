@@ -1360,6 +1360,9 @@ invert_scroll = true
 | `scroll_step_full` | int  | `1000000` | Pixels for top/bottom jump actions, at least 1                                    |
 | `invert_scroll`    | bool | `false`   | Invert scroll direction (for tools like Mos that reverse synthetic scroll events) |
 
+Linux rounds each distance to whole notches of the mouse wheel, 120 px each and
+at least one. So `scroll_step` scrolls one notch up to 179, and two from 180.
+
 ### Scroll default hotkeys
 
 ```toml
@@ -1606,12 +1609,11 @@ enabled = true
 | `max_duration`       | int   | `180`   | Longest animation, in ms       |
 | `duration_per_pixel` | float | `1.0`   | Ms per pixel for adaptive duration |
 
-- On Hyprland, enabling it sends a continuous delta instead of wheel notches,
-  which some apps scale differently. Trim `scroll.scroll_step` if the distance
-  changes.
+- Linux animates in whole wheel notches, see
+  [Platform support](platform-support.md#notes).
 - Under [`[held_repeat]`](#held_repeat), each repeat folds in what the previous
   animation had not yet sent, so N repeats travel as far as N presses (within a
-  wheel notch per repeat on X11).
+  wheel notch per repeat on Linux).
 - A scroll with a different modifier set cancels the animation in flight and
   drops its remaining distance.
 

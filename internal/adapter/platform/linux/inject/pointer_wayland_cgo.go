@@ -4,6 +4,7 @@ package inject
 
 import (
 	"image"
+	"math"
 	"math/bits"
 	"os"
 	"sync"
@@ -62,8 +63,13 @@ var globalPhysicalLift = physicalLift{
 }
 
 // restoreLiftedModifiersAfterSync presses the lifted modifiers again once the
-// compositor has processed the action. WaylandSyncModifiers is the barrier.
+// compositor has processed the action. WaylandSyncModifiers is the barrier. KWin
+// reads the uinput wheel on another thread, which the barrier doesn't cover.
 func restoreLiftedModifiersAfterSync() {
+	if scrollsOnKDEWheel() {
+		waitForScrollDelivery()
+	}
+
 	if !linux.WaylandSyncModifiers(modifierSyncTimeout) {
 		waitForScrollDelivery()
 	}
@@ -346,32 +352,14 @@ func wlrootsScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error
 		_ = wlrootsReleaseModifiers(modifiers)
 	}()
 
-	// The exact distance, as smooth scroll sends it.
-	if deltaY != 0 {
-		// Wayland's positive axis is down, the caller's is up.
-		err := linux.WaylandScrollContinuous(0, -float64(deltaY), scrollsInSteps())
-		if err != nil {
-			return err
-		}
-	}
+	deltaX, deltaY = kdeWheelScroll(deltaX, deltaY, modifiers)
 
-	if deltaX != 0 {
-		return linux.WaylandScrollContinuous(1, float64(deltaX), scrollsInSteps())
-	}
-
-	return nil
+	return wlrootsScrollNotches(deltaX, deltaY, maxWaylandEvents)
 }
 
-// scrollsInSteps reports whether libei scrolls go out as wheel steps, see
-// linux.WaylandScrollContinuous.
-func scrollsInSteps() bool {
-	return platform.DetectLinuxBackend() == platform.BackendWaylandCOSMIC
-}
-
-// waylandScrollSession injects an animated Wayland scroll as continuous axis
-// events, with modifiers held for the animation. Compositors may hold back
-// discrete events until a whole notch adds up. linux.WaylandScrollContinuous
-// picks wlroots or libei.
+// waylandScrollSession injects an animated Wayland scroll as wheel notches, with
+// modifiers held for the animation. linux.WaylandScrollNotches picks wlroots or
+// libei.
 type waylandScrollSession struct {
 	modifiers action.Modifiers
 	restore   func()
@@ -410,23 +398,16 @@ func newWaylandScrollSession(modifiers action.Modifiers) (scrollanim.Session, er
 	return &waylandScrollSession{modifiers: modifiers, restore: restore}, nil
 }
 
-// Granularity is zero because Wayland axis values are distances.
-func (s *waylandScrollSession) Granularity() float64 { return 0 }
+func (s *waylandScrollSession) Granularity() float64 { return scrollPixelsPerNotch }
 
 func (s *waylandScrollSession) Inject(deltaX, deltaY float64) error {
-	if deltaY != 0 {
-		// Wayland's positive axis is down, the caller's is up.
-		err := linux.WaylandScrollFrame(0, -deltaY, scrollsInSteps())
-		if err != nil {
-			return err
-		}
-	}
+	restX, restY := kdeWheelScroll(
+		int(math.Round(deltaX)),
+		int(math.Round(deltaY)),
+		s.modifiers,
+	)
 
-	if deltaX != 0 {
-		return linux.WaylandScrollFrame(1, deltaX, scrollsInSteps())
-	}
-
-	return nil
+	return wlrootsScrollNotches(restX, restY, waylandPerFrame)
 }
 
 // Close releases only what this session pressed.
@@ -438,35 +419,22 @@ func (s *waylandScrollSession) Close() {
 	s.restore()
 }
 
-// wlrootsScrollNotches finishes a Hyprland uinput scroll on the virtual
-// pointer, in whole notches like the uinput wheel it stands in for.
-func wlrootsScrollNotches(deltaX, deltaY int) error {
+// wlrootsScrollNotches scrolls in whole wheel notches, in at most maxEvents
+// events an axis.
+func wlrootsScrollNotches(deltaX, deltaY, maxEvents int) error {
+	onGNOME := platform.DetectLinuxBackend() == platform.BackendWaylandGNOME
+
 	if deltaY != 0 {
-		err := wlrootsScrollAxis(0, deltaY)
+		// Wayland's positive axis is down, the caller's is up.
+		err := linux.WaylandScrollNotches(0, wheelEvents(-deltaY, maxEvents), onGNOME)
 		if err != nil {
 			return err
 		}
 	}
 
 	if deltaX != 0 {
-		return wlrootsScrollAxis(1, deltaX)
+		return linux.WaylandScrollNotches(1, wheelEvents(deltaX, maxEvents), onGNOME)
 	}
 
 	return nil
-}
-
-// wlrootsScrollAxis sends one axis as wheel notches.
-func wlrootsScrollAxis(axis int, delta int) error {
-	step, disc := wlrootsScrollNotch(axis, delta, scrollPixelsPerNotch)
-
-	events := wheelEvents(delta, maxWheelEvents)
-	deltas := make([]int, len(events))
-	discretes := make([]int, len(events))
-
-	for index, notches := range events {
-		deltas[index] = abs(notches) * step
-		discretes[index] = abs(notches) * disc
-	}
-
-	return linux.WaylandScrollBatch(axis, deltas, discretes)
 }

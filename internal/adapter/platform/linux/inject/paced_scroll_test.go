@@ -75,9 +75,9 @@ func TestPacedScroll_SendTo(t *testing.T) {
 		delta int
 		want  int
 	}{
-		{"down to the end", -1_000_000, -33_333},
-		{"up to the start", 1_000_000, 33_333},
-		{"just over a page", -1_800, -60},
+		{"down to the end", -1_000_000, -8_333},
+		{"up to the start", 1_000_000, 8_333},
+		{"just over a page", -7_200, -60},
 	}
 
 	for _, testCase := range tests {

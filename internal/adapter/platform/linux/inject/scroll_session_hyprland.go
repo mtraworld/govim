@@ -5,6 +5,7 @@ package inject
 import (
 	"math"
 
+	linuxplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
@@ -16,6 +17,8 @@ import (
 type hyprlandScrollSession struct {
 	pressed action.Modifiers
 	restore func()
+	// unread counts the wheel events sent since Hyprland last answered.
+	unread int
 }
 
 // newHyprlandScrollSession presses the modifiers and holds them for the whole
@@ -36,6 +39,7 @@ func newHyprlandScrollSession(modifiers action.Modifiers) (scrollanim.Session, e
 	}
 
 	waitForWaylandModifierPress()
+	waitForPointerMove()
 
 	return &hyprlandScrollSession{pressed: pressed, restore: restore}, nil
 }
@@ -71,5 +75,17 @@ func (s *hyprlandScrollSession) notchAxis(axis int, delta float64) error {
 		return nil
 	}
 
-	return uinputScrollBatch(axis, wheelEvents(int(math.Round(delta)), wheelPerFrame))
+	events := wheelEvents(int(math.Round(delta)), wheelPerFrame)
+
+	// Hyprland reads input and answers on one thread, so an answer means that it
+	// has read the earlier events.
+	if s.unread+len(events) > maxUnreadWheelEvents {
+		linuxplatform.WaylandSyncModifiers(inputSyncTimeout)
+
+		s.unread = 0
+	}
+
+	s.unread += len(events)
+
+	return uinputScrollBatch(axis, events)
 }
