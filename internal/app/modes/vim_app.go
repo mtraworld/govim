@@ -22,8 +22,8 @@ import (
 const (
 	// vimClipboardTimeout bounds a yank's clipboard write, which runs off h.mu.
 	vimClipboardTimeout = 2 * time.Second
-	// vimScrollSettle is the shortest time between two scrolls, so a held key
-	// doesn't outrun the app. It limits keys. The read waits for the screen to
+	// vimScrollSettle is the shortest wait after a scroll went out, so a held
+	// key doesn't outrun the app. It limits keys. The read waits for the screen to
 	// stop moving.
 	vimScrollSettle = 150 * time.Millisecond
 	// vimParkedSlack is how far a parked pointer may be from where it was put,
@@ -632,7 +632,6 @@ func (h *handlerState) vimScroll(scroll vimScrollKey) {
 		return
 	}
 
-	session.scrolled = time.Now()
 	session.afterScroll = ""
 
 	point := h.vimCursorPoint()
@@ -664,6 +663,9 @@ func (h *handlerState) vimScroll(scroll vimScrollKey) {
 	if err != nil {
 		h.logger.Warn("Vim scroll failed", zap.Error(err))
 	}
+
+	// A long scroll can take longer than vimScrollSettle to go out.
+	session.scrolled = time.Now()
 
 	if !session.follow && heldErr == nil {
 		h.returnVimPointer(vimParkedPointer{at: point, home: held})

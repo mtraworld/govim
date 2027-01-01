@@ -94,7 +94,7 @@ type vimSession struct {
 	refineCancel  context.CancelFunc
 	refineStarted time.Time
 
-	// scrolled is when the last scroll started. stale is set from a scroll
+	// scrolled is when the last scroll went out. stale is set from a scroll
 	// until the re-read, and staleNear is where the cursor's text went.
 	// afterScroll is an edge j or k still owed a cursor move. scrollSeq tells
 	// a scrolled read whether a newer scroll came, readCancel stops it, and

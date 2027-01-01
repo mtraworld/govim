@@ -6253,24 +6253,40 @@ const vimScrollSettleForTest = 200 * time.Millisecond
 // scrolling after release. Repeats that come before a scroll finishes are
 // dropped, and a later press scrolls again.
 func TestSimulation_VimFastScrollRepeat(t *testing.T) {
-	sim := vimHarness(t, map[string]image.Rectangle{vimWordFile: image.Rect(100, 100, 160, 130)})
-
-	sim.pressHotkey(vimHotkey)
-	sim.waitMode(domain.ModeVim)
-
-	sim.press("Ctrl+d", "Ctrl+d", "Ctrl+d", "Ctrl+d", "Ctrl+d")
-	sim.waitFor("one scroll", func() bool { return len(sim.ax.recordedScrolls()) >= 1 })
-
-	if scrolls := sim.ax.recordedScrolls(); len(scrolls) != 1 {
-		t.Fatalf("five repeats in a row scrolled %d times, want 1", len(scrolls))
+	tests := []struct {
+		name  string
+		takes time.Duration
+	}{
+		{name: "scroll goes out at once"},
+		{name: "scroll goes out slowly", takes: vimScrollSettleForTest},
 	}
 
-	time.Sleep(vimScrollSettleForTest)
-	sim.press("Ctrl+d")
-	sim.waitFor(
-		"a later press scrolling again",
-		func() bool { return len(sim.ax.recordedScrolls()) == 2 },
-	)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			sim := vimHarness(
+				t,
+				map[string]image.Rectangle{vimWordFile: image.Rect(100, 100, 160, 130)},
+			)
+			sim.ax.scrollTakes = test.takes
+
+			sim.pressHotkey(vimHotkey)
+			sim.waitMode(domain.ModeVim)
+
+			sim.press("Ctrl+d", "Ctrl+d", "Ctrl+d", "Ctrl+d", "Ctrl+d")
+			sim.waitFor("one scroll", func() bool { return len(sim.ax.recordedScrolls()) >= 1 })
+
+			if scrolls := sim.ax.recordedScrolls(); len(scrolls) != 1 {
+				t.Fatalf("five repeats in a row scrolled %d times, want 1", len(scrolls))
+			}
+
+			time.Sleep(vimScrollSettleForTest)
+			sim.press("Ctrl+d")
+			sim.waitFor(
+				"a later press scrolling again",
+				func() bool { return len(sim.ax.recordedScrolls()) == 2 },
+			)
+		})
+	}
 }
 
 // vimScrollGapForTest paces scroll keys just slower than the fastest scroll
