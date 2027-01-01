@@ -100,7 +100,7 @@ stderr with a non-zero exit status.
 | ------------------------------------------------------- | ------ | -------------------------------------------------------- |
 | `enabled`                                               | bool   | `false` after `neru stop`, `true` after `neru start`.     |
 | `mode`                                                  | string | The active mode, same values as `Mode`.                   |
-| `vim_mode`                                              | string | Only while `mode` is `vim`. One of `normal`, `insert`, `replace`, `visual`, `visual_line`, `visual_block`, `command` or `jump`. A pending operator such as `d` stays in `normal`. |
+| `vim_state`                                             | string | Only while `mode` is `vim`. One of `normal`, `insert`, `replace`, `visual`, `visual_line`, `visual_block`, `command` or `jump`. It stays `normal` while an operator such as `d` waits for its motion. |
 | `config`                                                | string | Path of the config file in use, or `using default config` without one. |
 | `hints_enabled`, `grid_enabled`, `recursive_grid_enabled`, `bisect_enabled` | bool | Whether each mode is enabled in the config. |
 | `scroll_inverted`                                       | bool   | Set by [`toggle-scroll-invert`](#neru-toggle-scroll-invert). |
@@ -147,8 +147,8 @@ each snapshot as the whole state and each event as a change to it.
 | `seq`       | every line                     | Rises by one with each event. On a snapshot, the `seq` of the last event it includes. With `--event`, it skips the events left out. |
 | `event`     | every line                     | `snapshot`, or the event, such as `mode_enter`                        |
 | `status`    | `snapshot`                     | The `neru status --json` object                                       |
-| `mode`      | `mode_enter`, `mode_exit`, `vim_mode_change`, `select` | The mode, named as `neru status` names it                        |
-| `vim_mode`  | `mode_enter` for vim, `vim_mode_change` | The [vim state](#neru-status) on entry and after each change within vim. A mapping reports only its final state. Discard it on `mode_exit`. |
+| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `select` | The mode, named as `neru status` names it                        |
+| `vim_state` | `mode_enter` for vim, `vim_state_change` | Vim mode's state now, one of the values [`neru status`](#neru-status) lists. A key or mapping that passes through several states reports only the last. |
 | `reason`    | `mode_exit`                    | `completed`, `switched` or `canceled`, as `NERU_REASON` has them. A `mode_exit` with `switched` is always followed by the next mode's `mode_enter`. A switch whose next mode fails to open, such as hints finding nothing to label, reports `canceled` |
 | `action`    | `select`, and `mode_exit` when `completed` | The action the selection ran, such as `left_click`, or `snap` for a [snap](#neru-action-snap). Absent when it ran none, such as for a binding with no `--action` |
 | `bundle_id` | `app_focus`                    | The application, as [`bundle_id`](configuration.md#app-identity-across-platforms-bundle_id) names it |

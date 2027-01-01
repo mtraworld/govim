@@ -347,7 +347,7 @@ type CustomModeConfig struct {
 type HooksConfig struct {
 	OnModeEnter                 StringOrStringArray `json:"onModeEnter"                 toml:"on_mode_enter"`
 	OnModeExit                  StringOrStringArray `json:"onModeExit"                  toml:"on_mode_exit"`
-	OnVimModeChange             StringOrStringArray `json:"onVimModeChange"             toml:"on_vim_mode_change"`
+	OnVimStateChange            StringOrStringArray `json:"onVimStateChange"            toml:"on_vim_state_change"`
 	OnSelect                    StringOrStringArray `json:"onSelect"                    toml:"on_select"`
 	OnAppFocus                  StringOrStringArray `json:"onAppFocus"                  toml:"on_app_focus"`
 	OnEnable                    StringOrStringArray `json:"onEnable"                    toml:"on_enable"`
@@ -373,8 +373,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnModeEnter
 	case event.ModeExit:
 		return h.OnModeExit
-	case event.VimModeChange:
-		return h.OnVimModeChange
+	case event.VimStateChange:
+		return h.OnVimStateChange
 	case event.Select:
 		return h.OnSelect
 	case event.AppFocus:

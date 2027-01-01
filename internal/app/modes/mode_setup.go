@@ -26,23 +26,23 @@ func (h *Handler) ModeStatus() (string, string, *bool) {
 		following = &enabled
 	}
 
-	return h.appState.ModeName(), h.activeVimMode(), following
+	return h.appState.ModeName(), h.activeVimState(), following
 }
 
-func (h *handlerState) activeVimMode() string {
-	reporter, ok := activeModeExtension[vimModeReporter](h)
+func (h *handlerState) activeVimState() string {
+	reporter, ok := activeModeExtension[vimStateReporter](h)
 	if !ok {
 		return ""
 	}
 
-	return reporter.ActiveVimMode()
+	return reporter.ActiveVimState()
 }
 
 func (h *handlerState) publishModeEnter(current string) {
 	h.events.Publish(event.Event{
 		Name:    event.ModeEnter,
 		Mode:    current,
-		VimMode: h.activeVimMode(),
+		VimState: h.activeVimState(),
 	})
 }
 

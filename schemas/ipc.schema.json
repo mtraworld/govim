@@ -632,7 +632,7 @@
         "sticky_modifiers": {
           "type": "string"
         },
-        "vim_mode": {
+        "vim_state": {
           "type": "string"
         }
       },
@@ -797,7 +797,7 @@
             "sticky_modifiers": {
               "type": "string"
             },
-            "vim_mode": {
+            "vim_state": {
               "type": "string"
             }
           },
@@ -819,7 +819,7 @@
           ],
           "type": "object"
         },
-        "vim_mode": {
+        "vim_state": {
           "type": "string"
         },
         "x": {

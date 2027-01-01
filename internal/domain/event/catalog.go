@@ -44,10 +44,11 @@ var (
 		Value: "The mode, named as `neru status` names it",
 		read:  func(evt Event) (string, bool) { return evt.Mode, evt.Mode != "" },
 	}
-	varVimMode = Variable{
-		Name:  "NERU_VIM_MODE",
-		Value: "The vim state, as `vim_mode` in `neru status --json`. Set only in vim",
-		read:  func(evt Event) (string, bool) { return evt.VimMode, evt.VimMode != "" },
+	varVimState = Variable{
+		Name: "NERU_VIM_STATE",
+		Value: "Vim mode's state, such as `normal` or `visual`, as `vim_state` in " +
+			"`neru status --json`. Unset in other modes",
+		read: func(evt Event) (string, bool) { return evt.VimState, evt.VimState != "" },
 	}
 	varReason = Variable{
 		Name: "NERU_REASON",
@@ -111,7 +112,7 @@ var catalog = []Spec{
 	{
 		Name:        ModeEnter,
 		Description: "A mode opens",
-		Variables:   []Variable{varMode, varVimMode},
+		Variables:   []Variable{varMode, varVimState},
 	},
 	{
 		Name:        ModeExit,
@@ -119,9 +120,9 @@ var catalog = []Spec{
 		Variables:   []Variable{varMode, varReason, varAction},
 	},
 	{
-		Name:        VimModeChange,
-		Description: "The state changes inside vim, such as from normal to visual",
-		Variables:   []Variable{varMode, varVimMode},
+		Name:        VimStateChange,
+		Description: "Vim mode changes state, such as from `normal` to `visual`",
+		Variables:   []Variable{varMode, varVimState},
 	},
 	{
 		Name: Select,
@@ -200,7 +201,7 @@ func Catalog() []Spec {
 // first, in hooks reference order.
 func Variables() []Variable {
 	return []Variable{
-		varEvent, varMode, varVimMode, varReason, varAction, varBundleID, varOK, varOn,
+		varEvent, varMode, varVimState, varReason, varAction, varBundleID, varOK, varOn,
 		varSlot, varX, varY, varModifiers, varMonitor,
 	}
 }

@@ -322,17 +322,17 @@ func TestController_WatchEventFields(t *testing.T) {
 	}{
 		{
 			name: "entering vim includes its initial state",
-			evt:  event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimMode: "normal"},
-			want: map[string]any{keyMode: domain.ModeNameVim, "vim_mode": "normal"},
+			evt:  event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimState: "normal"},
+			want: map[string]any{keyMode: domain.ModeNameVim, "vim_state": "normal"},
 		},
 		{
 			name: "only the vim state changed",
 			evt: event.Event{
-				Name:    event.VimModeChange,
-				Mode:    domain.ModeNameVim,
-				VimMode: "visual",
+				Name:     event.VimStateChange,
+				Mode:     domain.ModeNameVim,
+				VimState: "visual",
 			},
-			want: map[string]any{keyMode: domain.ModeNameVim, "vim_mode": "visual"},
+			want: map[string]any{keyMode: domain.ModeNameVim, "vim_state": "visual"},
 		},
 		{
 			name: "completed exit names its action",

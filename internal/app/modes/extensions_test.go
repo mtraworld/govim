@@ -122,9 +122,9 @@ var allExtensions = []extensionAxis{
 		},
 	},
 	{
-		name: extensionVimModeReport,
+		name: extensionVimStateReport,
 		carried: func(mode Mode) bool {
-			_, ok := mode.(vimModeReporter)
+			_, ok := mode.(vimStateReporter)
 
 			return ok
 		},
@@ -196,7 +196,7 @@ var modeExtensionMatrix = map[domain.Mode][]extensionName{
 		extensionThemeRefresh,
 		extensionScreenRefresh,
 		extensionScopeReport,
-		extensionVimModeReport,
+		extensionVimStateReport,
 	},
 }
 

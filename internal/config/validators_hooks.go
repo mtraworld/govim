@@ -10,8 +10,8 @@ func HookField(name event.Name) string {
 	return "hooks.on_" + string(name)
 }
 
-// ValidateHooks checks hook steps and warns about hooks disabled by other settings
-// and quit steps that cannot run.
+// ValidateHooks checks every hook's steps. It warns when a hook is set but its
+// feature is off, and when a quit hook has a non exec step.
 func (c *Config) ValidateHooks(warnings *Warnings) error {
 	for _, name := range event.All() {
 		err := validateHookSteps(HookField(name), c.Hooks.Steps(name))
@@ -35,8 +35,8 @@ func (c *Config) ValidateHooks(warnings *Warnings) error {
 		}
 	}
 
-	if len(c.Hooks.OnVimModeChange) > 0 && !c.Vim.Enabled {
-		warnings.Addf("hooks.on_vim_mode_change never runs while vim.enabled is false")
+	if len(c.Hooks.OnVimStateChange) > 0 && !c.Vim.Enabled {
+		warnings.Addf("hooks.on_vim_state_change never runs while vim.enabled is false")
 	}
 
 	if len(c.Hooks.OnStickyModifiers) > 0 && !c.StickyModifiers.Enabled {

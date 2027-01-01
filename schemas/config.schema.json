@@ -948,7 +948,7 @@
         "on_sticky_modifiers": {
           "$ref": "#/definitions/steps"
         },
-        "on_vim_mode_change": {
+        "on_vim_state_change": {
           "$ref": "#/definitions/steps"
         }
       },

@@ -20,11 +20,11 @@ const (
 )
 
 func vimEntered() event.Event {
-	return event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimMode: vimStateNormal}
+	return event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimState: vimStateNormal}
 }
 
 func vimChanged(state string) event.Event {
-	return event.Event{Name: event.VimModeChange, Mode: domain.ModeNameVim, VimMode: state}
+	return event.Event{Name: event.VimStateChange, Mode: domain.ModeNameVim, VimState: state}
 }
 
 func checkVimStatus(t *testing.T, sim *simHarness, mode, state string) {
@@ -33,12 +33,12 @@ func checkVimStatus(t *testing.T, sim *simHarness, mode, state string) {
 	resp := sim.app.HandleCommand(t.Context(), ipc.Command{Action: domain.CommandStatus})
 
 	status, ok := resp.Data.(ipc.StatusData)
-	if !resp.Success || !ok || status.Mode != mode || status.VimMode != state {
-		t.Fatalf("status = %q/%q, want %q/%q", status.Mode, status.VimMode, mode, state)
+	if !resp.Success || !ok || status.Mode != mode || status.VimState != state {
+		t.Fatalf("status = %q/%q, want %q/%q", status.Mode, status.VimState, mode, state)
 	}
 }
 
-func TestSimulation_VimModeChanges(t *testing.T) {
+func TestSimulation_VimStateChanges(t *testing.T) {
 	sim := vimHarness(t, vimThreeWords)
 	events := subscribeEvents(t, sim)
 	sim.pressHotkey(vimHotkey)
@@ -84,7 +84,7 @@ func TestSimulation_VimModeChanges(t *testing.T) {
 	checkVimStatus(t, sim, "idle", "")
 }
 
-func TestSimulation_VimModeSwitch(t *testing.T) {
+func TestSimulation_VimStateSwitch(t *testing.T) {
 	sim := vimHarness(t, vimThreeWords)
 	events := subscribeEvents(t, sim)
 
@@ -121,7 +121,7 @@ func TestSimulation_VimModeSwitch(t *testing.T) {
 	checkVimStatus(t, sim, "idle", "")
 }
 
-func TestSimulation_VimModeMapping(t *testing.T) {
+func TestSimulation_VimStateMapping(t *testing.T) {
 	normal := map[string]string{"x": "<Plug>(read-screen)i"}
 	sim := vimKeymapHarness(t, normal, vimThreeWords, func(cfg *config.Config) {
 		cfg.Vim.Keymaps.Visual = map[string]string{"x": "<Esc><Plug>(read-screen)<Plug>(jump)"}
@@ -143,7 +143,7 @@ func TestSimulation_VimModeMapping(t *testing.T) {
 }
 
 // A status read racing a switch must get all its mode fields from one session.
-func TestSimulation_VimModeStatusRace(t *testing.T) {
+func TestSimulation_VimStateStatusRace(t *testing.T) {
 	sim := vimHarness(t, vimThreeWords)
 	done := make(chan struct{})
 
@@ -156,9 +156,9 @@ func TestSimulation_VimModeStatusRace(t *testing.T) {
 			status, ok := resp.Data.(ipc.StatusData)
 
 			inVim := status.Mode == domain.ModeNameVim
-			if !resp.Success || !ok || inVim != (status.VimMode != "") ||
+			if !resp.Success || !ok || inVim != (status.VimState != "") ||
 				inVim != (status.CursorFollowSelection != nil) {
-				t.Errorf("inconsistent status for %q/%q", status.Mode, status.VimMode)
+				t.Errorf("inconsistent status for %q/%q", status.Mode, status.VimState)
 
 				return
 			}
@@ -188,7 +188,7 @@ func TestSimulation_VimModeStatusRace(t *testing.T) {
 	}
 }
 
-func TestSimulation_VimModeTimeout(t *testing.T) {
+func TestSimulation_VimStateTimeout(t *testing.T) {
 	sim := vimKeymapHarness(t, map[string]string{"vv": "w"}, vimThreeWords)
 	events := subscribeEvents(t, sim)
 	sim.pressHotkey(vimHotkey)
@@ -199,13 +199,13 @@ func TestSimulation_VimModeTimeout(t *testing.T) {
 	checkVimStatus(t, sim, domain.ModeNameVim, vimStateVisual)
 }
 
-func TestSimulation_VimModeHook(t *testing.T) {
+func TestSimulation_VimStateHook(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "state")
 	t.Setenv("NERU_TEST_OUT", out)
 	sim := vimKeymapHarness(t, nil, vimThreeWords, func(cfg *config.Config) {
 		useRecordShell(t, cfg)
-		cfg.Hooks.OnVimModeChange = config.StringOrStringArray{
-			recordEnvStep("NERU_VIM_MODE", "NERU_TEST_OUT"),
+		cfg.Hooks.OnVimStateChange = config.StringOrStringArray{
+			recordEnvStep("NERU_VIM_STATE", "NERU_TEST_OUT"),
 		}
 	})
 
@@ -219,7 +219,7 @@ func TestSimulation_VimModeHook(t *testing.T) {
 }
 
 // A status bar starting mid-selection sees the current state, then changes.
-func TestSimulation_VimModeWatch(t *testing.T) {
+func TestSimulation_VimStateWatch(t *testing.T) {
 	sim := vimHarness(t, vimThreeWords)
 	sim.pressHotkey(vimHotkey)
 	sim.waitMode(domain.ModeVim)
@@ -228,7 +228,7 @@ func TestSimulation_VimModeWatch(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), simWaitHeadroom)
 	defer cancel()
 
-	cmd := ipc.Command{Action: domain.CommandWatch, Args: []string{"--event=vim_mode_change"}}
+	cmd := ipc.Command{Action: domain.CommandWatch, Args: []string{"--event=vim_state_change"}}
 
 	var lines []ipc.WatchLine
 
@@ -252,13 +252,13 @@ func TestSimulation_VimModeWatch(t *testing.T) {
 	}
 
 	status := lines[0].Status
-	if status == nil || status.Mode != domain.ModeNameVim || status.VimMode != vimStateVisual {
+	if status == nil || status.Mode != domain.ModeNameVim || status.VimState != vimStateVisual {
 		t.Fatal("watch did not start in visual mode")
 	}
 
 	change := lines[1]
-	if change.Event != "vim_mode_change" || change.Mode != domain.ModeNameVim ||
-		change.VimMode != "visual_block" {
-		t.Fatalf("watch reported %q for %q/%q", change.Event, change.Mode, change.VimMode)
+	if change.Event != "vim_state_change" || change.Mode != domain.ModeNameVim ||
+		change.VimState != "visual_block" {
+		t.Fatalf("watch reported %q for %q/%q", change.Event, change.Mode, change.VimState)
 	}
 }

@@ -16,7 +16,7 @@ var (
 	_ screenRefresher        = (*VimMode)(nil)
 	_ captureScopeReporter   = (*VimMode)(nil)
 	_ hotkeyOverrideReporter = (*VimMode)(nil)
-	_ vimModeReporter        = (*VimMode)(nil)
+	_ vimStateReporter       = (*VimMode)(nil)
 )
 
 // VimMode implements the Mode interface for moving over on-screen text with
@@ -34,13 +34,12 @@ func NewVimMode(handler *handlerState) *VimMode {
 
 // Activate reads the screen and opens vim mode over it.
 func (m *VimMode) Activate(activation modecmd.Activation) {
-	// A refresh can end a selection or a jump. Reads inside a mapping
-	// call startVim directly and report only when the whole key finishes.
-	if session := m.handler.vim; session != nil {
-		defer m.handler.publishVimModeChange(session)
-	}
-
 	m.handler.startVim(activation)
+
+	// A refresh can end a selection or a jump.
+	if session := m.handler.vim; session != nil {
+		m.handler.publishVimStateChange(session)
+	}
 }
 
 // HandleKey feeds the key to the vim machine.
@@ -142,13 +141,13 @@ func (m *VimMode) ApplyCursorFollowSelection(desired *bool) (bool, bool) {
 	return session.follow, true
 }
 
-// ActiveVimMode returns the current input mode, or empty without a session.
-func (m *VimMode) ActiveVimMode() string {
+// ActiveVimState returns the session's state, empty without one.
+func (m *VimMode) ActiveVimState() string {
 	if m.handler.vim == nil {
 		return ""
 	}
 
-	return string(m.handler.vim.inputMode())
+	return string(m.handler.vim.state())
 }
 
 // ActiveCaptureScope reports the scope the open session read.

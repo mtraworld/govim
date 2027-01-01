@@ -53,8 +53,8 @@ type vimSession struct {
 	scope  string
 	follow bool
 
-	// The last mode reported on entry or a change. Status reads the session.
-	publishedMode vimInputMode
+	// published is the state subscribers last heard.
+	published vimState
 
 	// completion is Tab cycling ex commands, nil after any other key.
 	completion *vimCompletion
@@ -249,7 +249,7 @@ func (h *handlerState) startVim(activation modecmd.Activation) {
 			return
 		}
 
-		h.vim.publishedMode = h.vim.inputMode()
+		h.vim.published = h.vim.state()
 		h.enterMode(domain.ModeVim)
 	}
 
@@ -541,7 +541,7 @@ func (h *Handler) applyScrolledVim(
 	}
 
 	h.finishScrolledVim(lines, err)
-	h.publishVimModeChange(session)
+	h.publishVimStateChange(session)
 }
 
 // readScrolledVim reads the scrolled screen now, under h.mu, for a key that
@@ -1125,9 +1125,10 @@ func (h *handlerState) vimFrame() ports.VimFrame {
 	}
 
 	if session.typing {
+		mode, kind := session.chip()
 		frame.Status = ports.VimStatus{
-			Mode: "INSERT",
-			Kind: ports.VimModeOther,
+			Mode: mode,
+			Kind: kind,
 			Text: "typing into the app, Escape to stop",
 		}
 
@@ -1148,8 +1149,7 @@ func (h *handlerState) vimFrame() ports.VimFrame {
 		frame.Cursor = r
 	}
 
-	sel, selected := machine.Selection()
-	if selected {
+	if sel, ok := machine.Selection(); ok {
 		// A block draws each line's part. Lines ending before it draw nothing.
 		segs := lineSegments(text, sel.Start, sel.End)
 		if sel.Block {
@@ -1209,9 +1209,8 @@ func (h *handlerState) vimFrame() ports.VimFrame {
 		frame.Notice = vimPreparingNotice
 	}
 
-	input := session.inputModeFor(sel.Kind)
 	frame.Selection = append(frame.Selection, session.flash...)
-	frame.Status = vimStatus(session, input, frame.Current, len(frame.Matches))
+	frame.Status = vimStatus(session, frame.Current, len(frame.Matches))
 	frame.Lens = vimLens(text, cursor)
 
 	// The text is from before the scroll, so shift the frame with it until
@@ -1359,15 +1358,15 @@ func vimCompletionList(completion *vimCompletion) string {
 // vimStatus builds the status bar: mode, then the command line, message or
 // pending command, and on the right the recording macro, match position, and
 // whether a read is running.
-func vimStatus(session *vimSession, input vimInputMode, current, matches int) ports.VimStatus {
+func vimStatus(session *vimSession, current, matches int) ports.VimStatus {
 	machine := session.machine
-	mode, kind := input.chip(machine.Pending())
+	mode, kind := session.chip()
 	status := ports.VimStatus{Mode: mode, Kind: kind}
 
 	switch {
-	case input == vimInputJump:
+	case session.jump != nil:
 		status.Text, status.Typed = "s"+session.jump.query, true
-	case input == vimInputCommand:
+	case machine.Mode() == vim.Cmdline:
 		line := machine.Line()
 		at := min(max(machine.LineCursor(), 0), len(line))
 		status.Text, status.Typed = line[:at]+"▏"+line[at:], true
@@ -1413,70 +1412,72 @@ func vimStatus(session *vimSession, input vimInputMode, current, matches int) po
 // vimStatusGap separates the parts of the status bar's text.
 const vimStatusGap = "   "
 
-// vimInputMode describes what receives the next key in a settled session.
-type vimInputMode string
+// vimState is what vim mode does with the next key, as hooks, watch and status
+// name it.
+type vimState string
 
 const (
-	vimInputNormal      vimInputMode = "normal"
-	vimInputInsert      vimInputMode = "insert"
-	vimInputReplace     vimInputMode = "replace"
-	vimInputCommand     vimInputMode = "command"
-	vimInputJump        vimInputMode = "jump"
-	vimInputVisual      vimInputMode = "visual"
-	vimInputVisualLine  vimInputMode = "visual_line"
-	vimInputVisualBlock vimInputMode = "visual_block"
+	vimStateNormal      vimState = "normal"
+	vimStateInsert      vimState = "insert"
+	vimStateReplace     vimState = "replace"
+	vimStateCommand     vimState = "command"
+	vimStateJump        vimState = "jump"
+	vimStateVisual      vimState = "visual"
+	vimStateVisualLine  vimState = "visual_line"
+	vimStateVisualBlock vimState = "visual_block"
 )
 
-func (s *vimSession) inputMode() vimInputMode {
-	sel, _ := s.machine.Selection()
-
-	return s.inputModeFor(sel.Kind)
-}
-
-// inputModeFor combines Neru's typing and jump states with the vim machine.
-// A frame can reuse its selection without computing the block ranges twice.
-func (s *vimSession) inputModeFor(selectionKind vim.Key) vimInputMode {
-	mode := s.machine.Mode()
-
+// state combines typing and jump, which the machine never sees, with the
+// machine's own mode.
+func (s *vimSession) state() vimState {
 	switch {
 	case s.typing:
-		return vimInputInsert
+		return vimStateInsert
 	case s.jump != nil:
-		return vimInputJump
-	case selectionKind == "V":
-		return vimInputVisualLine
-	case selectionKind == "<C-v>":
-		return vimInputVisualBlock
-	case selectionKind != "":
-		return vimInputVisual
-	case mode == vim.Cmdline:
-		return vimInputCommand
-	case mode == vim.Insert:
-		// A mapping can leave the machine in insert before typing starts.
-		return vimInputInsert
-	case mode == vim.Replace:
-		return vimInputReplace
-	default:
-		return vimInputNormal
+		return vimStateJump
 	}
+
+	switch s.machine.Mode() {
+	case vim.Insert:
+		// A mapping can end in insert before typing starts.
+		return vimStateInsert
+	case vim.Replace:
+		return vimStateReplace
+	case vim.Cmdline:
+		return vimStateCommand
+	case vim.Visual:
+		switch sel, _ := s.machine.Selection(); sel.Kind {
+		case "V":
+			return vimStateVisualLine
+		case "<C-v>":
+			return vimStateVisualBlock
+		default:
+			return vimStateVisual
+		}
+	case vim.Normal:
+	}
+
+	return vimStateNormal
 }
 
-// chip preserves the overlay's labels. vimFrame draws INSERT separately,
-// only once keys go straight to the app.
-func (mode vimInputMode) chip(pending bool) (string, ports.VimModeKind) {
-	switch mode {
-	case vimInputJump:
-		return "JUMP", ports.VimModeOther
-	case vimInputVisual:
-		return "VISUAL", ports.VimModeVisual
-	case vimInputVisualLine:
-		return "V-LINE", ports.VimModeVisual
-	case vimInputVisualBlock:
-		return "V-BLOCK", ports.VimModeVisual
-	case vimInputCommand:
+// chip returns the status bar chip's text and style. Only the chip tells an
+// operator waiting for its motion from normal.
+func (s *vimSession) chip() (string, ports.VimModeKind) {
+	switch s.state() {
+	case vimStateInsert:
+		return "INSERT", ports.VimModeOther
+	case vimStateCommand:
 		return "COMMAND", ports.VimModeOther
-	case vimInputNormal, vimInputInsert, vimInputReplace:
-		if pending {
+	case vimStateJump:
+		return "JUMP", ports.VimModeOther
+	case vimStateVisual:
+		return "VISUAL", ports.VimModeVisual
+	case vimStateVisualLine:
+		return "V-LINE", ports.VimModeVisual
+	case vimStateVisualBlock:
+		return "V-BLOCK", ports.VimModeVisual
+	case vimStateNormal, vimStateReplace:
+		if s.machine.Pending() {
 			return "PENDING", ports.VimModeOther
 		}
 	}
@@ -1484,23 +1485,24 @@ func (mode vimInputMode) chip(pending bool) (string, ports.VimModeKind) {
 	return "NORMAL", ports.VimModeNormal
 }
 
-// publishVimModeChange compares the states across one key, mapping or read.
-// Work within a step can visit several states or close vim. Caller holds h.mu.
-func (h *handlerState) publishVimModeChange(session *vimSession) {
+// publishVimStateChange publishes the session's state if it changed. Call it
+// when a whole key, mapping or read is done, since one can pass through several
+// states or close vim. Caller must hold h.mu.
+func (h *handlerState) publishVimStateChange(session *vimSession) {
 	if h.vim != session {
 		return
 	}
 
-	current := session.inputMode()
-	if current == session.publishedMode {
+	current := session.state()
+	if current == session.published {
 		return
 	}
 
-	session.publishedMode = current
+	session.published = current
 	h.events.Publish(event.Event{
-		Name:    event.VimModeChange,
-		Mode:    domain.ModeNameVim,
-		VimMode: string(current),
+		Name:     event.VimStateChange,
+		Mode:     domain.ModeNameVim,
+		VimState: string(current),
 	})
 }
 

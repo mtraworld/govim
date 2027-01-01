@@ -83,12 +83,12 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		return ipc.StatusData{}, false
 	}
 
-	mode, vimMode, following := c.modeStatus()
+	mode, vimState, following := c.modeStatus()
 
 	return ipc.StatusData{
 		Enabled:              c.AppState.IsEnabled(),
 		Mode:                 mode,
-		VimMode:              vimMode,
+		VimState:              vimState,
 		Config:               c.ResolveConfigPath(),
 		HintsEnabled:         cfg.Hints.Enabled,
 		GridEnabled:          cfg.Grid.Enabled,
