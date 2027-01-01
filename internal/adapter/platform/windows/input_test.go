@@ -176,7 +176,7 @@ func TestFrameEvents(t *testing.T) {
 	}
 }
 
-// Two full records with no gap between them scroll the wrong way.
+// An app that reads two records at once gets their sum.
 func TestSendWheelRecords(t *testing.T) {
 	events := wheelEvents(0, -3, maxWheelRecords)
 

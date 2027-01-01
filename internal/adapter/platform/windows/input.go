@@ -573,9 +573,8 @@ func wheelEvents(notchesX, notchesY, maxRecords int) []wheelEvent {
 	return events
 }
 
-// appendWheelRecords sends each notch of one axis in its own record, up to
-// maxRecords. Further notches share those records, and records are added only
-// when they don't fit. It stops at maxWheelNotches.
+// appendWheelRecords spreads the notches of one axis over at most maxRecords
+// records, or more when they don't fit. It stops at maxWheelNotches.
 func appendWheelRecords(events []wheelEvent, flags uint32, notches, maxRecords int) []wheelEvent {
 	notches = min(max(notches, -maxWheelNotches), maxWheelNotches)
 	distance := max(notches, -notches)

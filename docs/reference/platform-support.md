@@ -261,7 +261,9 @@ These are boundaries, not gaps:
 
 - **Windows scrolls in whole wheel notches of 100 px**, at least one, so
   `scroll_step` is rounded. One scroll moves at most 436,800 px. On a longer
-  page, `go_bottom` stops before the end.
+  page, `go_bottom` stops before the end. Firefox, Notepad and Explorer move
+  at most a page per wheel event, and WPF lists move one step. There, `go_top`
+  and `go_bottom` stop early when the content is long.
 
 These are boundaries, not gaps:
 
