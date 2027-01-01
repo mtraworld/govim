@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"slices"
+	"sync"
 
 	"go.uber.org/zap"
 
@@ -29,6 +30,11 @@ type Backend struct {
 type Adapter struct {
 	logger  *zap.Logger
 	backend Backend
+
+	// A press between the down and up of a click would leave a phantom
+	// hold. Mode exit takes only holdsMu so it never waits for a plain click.
+	postMu  sync.Mutex
+	holdsMu sync.Mutex
 }
 
 // NewAdapter creates the mouse adapter for this platform. A nil logger is
@@ -89,7 +95,7 @@ func (a *Adapter) Scroll(
 		)
 	}
 
-	a.backend.ReleaseAll()
+	a.releaseAll()
 
 	err := a.backend.Scroll(deltaX, deltaY, modifiers)
 	if err != nil {
@@ -117,9 +123,16 @@ func (a *Adapter) ReleaseHeldButtons(ctx context.Context) error {
 		return err
 	}
 
-	a.backend.ReleaseAll()
+	a.releaseAll()
 
 	return nil
+}
+
+func (a *Adapter) releaseAll() {
+	a.holdsMu.Lock()
+	defer a.holdsMu.Unlock()
+
+	a.backend.ReleaseAll()
 }
 
 func (a *Adapter) perform(
@@ -158,6 +171,9 @@ func (a *Adapter) performButton(
 	point image.Point,
 	modifiers action.Modifiers,
 ) error {
+	a.postMu.Lock()
+	defer a.postMu.Unlock()
+
 	if phase == action.PhaseClick {
 		click, err := a.releaseForClick(button, point, modifiers)
 		if !click {
@@ -166,6 +182,9 @@ func (a *Adapter) performButton(
 
 		return a.backend.Click(point, button, modifiers)
 	}
+
+	a.holdsMu.Lock()
+	defer a.holdsMu.Unlock()
 
 	if phase == action.PhaseUp ||
 		(phase == action.PhaseToggle && slices.Contains(a.backend.HeldButtons(), button)) {
@@ -181,6 +200,9 @@ func (a *Adapter) releaseForClick(
 	point image.Point,
 	modifiers action.Modifiers,
 ) (bool, error) {
+	a.holdsMu.Lock()
+	defer a.holdsMu.Unlock()
+
 	// A left click ends a left drag at the click point.
 	if button == action.ButtonLeft && slices.Contains(a.backend.HeldButtons(), button) {
 		err := a.backend.Up(point, button, modifiers)

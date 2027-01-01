@@ -6,6 +6,7 @@ import (
 	"image"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
@@ -280,5 +281,67 @@ func TestAdapter_ReleaseHeldCanceled(t *testing.T) {
 
 	if len(rec.calls) != 0 {
 		t.Errorf("calls = %q, want none", rec.calls)
+	}
+}
+
+func TestAdapter_PressDuringClick(t *testing.T) {
+	t.Parallel()
+
+	point := image.Pt(5, 7)
+	pressed := make(chan error, 1)
+
+	var adapter *Adapter
+
+	rec := &recorder{}
+	backend := rec.backend()
+	backend.Click = func(_ image.Point, _ action.MouseButton, _ action.Modifiers) error {
+		// Mode exit can release holds while a plain click is still posting.
+		done := make(chan error, 1)
+		go func() { done <- adapter.ReleaseHeldButtons(t.Context()) }()
+
+		select {
+		case err := <-done:
+			if err != nil {
+				return err
+			}
+		case <-time.After(time.Second):
+			t.Error("cleanup waited for the click")
+
+			return errInjection
+		}
+
+		// A new press must wait for the click's up.
+		go func() {
+			pressed <- adapter.PerformActionAtPoint(t.Context(), action.TypeRightMouseDown, point, 0)
+		}()
+
+		select {
+		case err := <-pressed:
+			t.Errorf("press finished during the click: %v", err)
+
+			return errInjection
+		case <-time.After(50 * time.Millisecond):
+			return nil
+		}
+	}
+	adapter = NewAdapterWithBackend(nil, backend)
+
+	err := adapter.PerformActionAtPoint(t.Context(), action.TypeRightClick, point, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case err := <-pressed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("press did not resume after the click")
+	}
+
+	want := []string{releaseHeld, releaseHeld, "right down at (5,7)"}
+	if !slices.Equal(rec.calls, want) {
+		t.Errorf("calls = %q, want %q", rec.calls, want)
 	}
 }
