@@ -143,13 +143,16 @@ done
 ```
 
 Start it from SketchyBar's config. A reload runs the config again, so stop the
-copy from the last run first:
+copy from the last run first. `set -m` gives `neru-bar` a process group, and the
+`kill` stops everything in it:
 
 ```bash
 # ~/.config/sketchybar/sketchybarrc
-pkill -f neru-bar
-pkill -f "neru watch --event mode_enter"
+pidfile="$TMPDIR/neru-bar.pid"
+[ -f "$pidfile" ] && kill -- "-$(cat "$pidfile")"
+set -m
 neru-bar &
+echo $! > "$pidfile"
 ```
 
 The `on_vim_state_change` hook runs on the same changes, but
