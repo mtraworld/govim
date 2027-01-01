@@ -126,37 +126,13 @@ func (a *Adapter) perform(
 ) error {
 	var err error
 
-	switch actionType {
-	case action.TypeLeftClick:
-		// With left held, a left click ends the drag like --state up. A full
-		// click would press again and leave the button recorded as held.
-		if a.backend.isDown(action.ButtonLeft) {
-			err = a.backend.up(point, action.ButtonLeft, modifiers)
-
-			a.backend.releaseAll()
-
-			break
-		}
-
-		a.backend.releaseAll()
-
-		err = a.backend.click(point, action.ButtonLeft, modifiers)
-	case action.TypeRightClick:
-		a.backend.releaseAll()
-
-		err = a.backend.click(point, action.ButtonRight, modifiers)
-	case action.TypeMiddleClick:
-		a.backend.releaseAll()
-
-		err = a.backend.click(point, action.ButtonMiddle, modifiers)
-	case action.TypeLeftMouseDown, action.TypeLeftMouseUp,
-		action.TypeRightMouseDown, action.TypeRightMouseUp,
-		action.TypeMiddleMouseDown, action.TypeMiddleMouseUp,
-		action.TypeLeftMouseToggle, action.TypeRightMouseToggle, action.TypeMiddleMouseToggle:
-		err = a.pressOrRelease(actionType, point, modifiers)
-	case action.TypeMoveMouse, action.TypeMoveMouseRelative:
+	button, phase, isButton := actionType.MouseButtonPhase()
+	switch {
+	case isButton:
+		err = a.performButton(button, phase, point, modifiers)
+	case actionType == action.TypeMoveMouse || actionType == action.TypeMoveMouseRelative:
 		err = a.backend.move(point)
-	case action.TypeScroll:
+	case actionType == action.TypeScroll:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
 			"scroll actions should use Scroll method: %s",
@@ -173,35 +149,46 @@ func (a *Adapter) perform(
 	return nil
 }
 
-// pressOrRelease presses or releases actionType's button. A toggle flips the
-// button's held state.
-func (a *Adapter) pressOrRelease(
-	actionType action.Type,
+func (a *Adapter) performButton(
+	button action.MouseButton,
+	phase action.MousePhase,
 	point image.Point,
 	modifiers action.Modifiers,
 ) error {
-	button, phase, ok := actionType.MouseButtonPhase()
-	if !ok {
-		return derrors.Newf(
-			derrors.CodeInvalidInput,
-			"not a mouse button action: %s",
-			actionType,
-		)
-	}
-
-	if phase == action.PhaseToggle {
-		if a.backend.isDown(button) {
-			phase = action.PhaseUp
-		} else {
-			phase = action.PhaseDown
+	if phase == action.PhaseClick {
+		click, err := a.releaseForClick(button, point, modifiers)
+		if !click {
+			return err
 		}
+
+		return a.backend.click(point, button, modifiers)
 	}
 
-	if phase == action.PhaseUp {
+	if phase == action.PhaseUp ||
+		(phase == action.PhaseToggle && a.backend.isDown(button)) {
 		return a.backend.up(point, button, modifiers)
 	}
 
 	return a.backend.down(point, button, modifiers)
+}
+
+// releaseForClick reports whether a full click should follow the releases.
+func (a *Adapter) releaseForClick(
+	button action.MouseButton,
+	point image.Point,
+	modifiers action.Modifiers,
+) (bool, error) {
+	// A left click ends a left drag at the click point.
+	if button == action.ButtonLeft && a.backend.isDown(button) {
+		err := a.backend.up(point, button, modifiers)
+		a.backend.releaseAll()
+
+		return false, err
+	}
+
+	a.backend.releaseAll()
+
+	return true, nil
 }
 
 func checkContext(ctx context.Context) error {
