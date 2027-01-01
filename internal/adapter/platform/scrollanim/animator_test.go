@@ -698,6 +698,7 @@ func TestComposeUndelivered(t *testing.T) {
 		{"j while j goes out", -50, -30, -80},
 		{"k while a half page goes out", 50, -400, -350},
 		{"gg while G goes out", 1_000_000, -860_000, 1_000_000},
+		{"gg with a lower scroll_step_full", 50_000, -43_000, 50_000},
 		{"G again while G goes out", -1_000_000, -860_000, -1_860_000},
 		{"k while G goes out", 50, -860_000, -859_950},
 	}
