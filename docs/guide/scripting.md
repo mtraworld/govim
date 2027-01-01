@@ -129,12 +129,27 @@ neru watch --event mode_enter,mode_exit,vim_state_change | jq --unbuffered -r '
   else empty end'
 ```
 
-SketchyBar does not run long-lived commands. Start the script from its config,
-and set an item's label to each line it prints. Here the item is `neru`:
+SketchyBar does not run long-lived commands, so a second script sets an item's
+label to each line. Here the item is `neru`. `neru watch` ends when Neru
+quits, and the loop starts it again:
+
+```bash
+#!/bin/bash
+# ~/.local/bin/neru-bar
+while true; do
+  neru-mode | while read -r mode; do sketchybar --set neru label="$mode"; done
+  sleep 2
+done
+```
+
+Start it from SketchyBar's config. A reload runs the config again, so stop the
+copy from the last run first:
 
 ```bash
 # ~/.config/sketchybar/sketchybarrc
-neru-mode | while read -r mode; do sketchybar --set neru label="$mode"; done &
+pkill -f neru-bar
+pkill -f "neru watch --event mode_enter"
+neru-bar &
 ```
 
 The `on_vim_state_change` hook runs on the same changes, but
