@@ -442,8 +442,10 @@ command.
   apart from key handling.
 - A busy hook misses events. An event raised while its hook is still running
   does not start that hook again. So a hook cannot keep another program in
-  step with every change. Use it to act on an event. The same rule stops
-  `on_mode_enter = "grid"` from looping, so it enters grid once.
+  step with every change. Use it to act on an event, and
+  [`neru watch`](../guide/scripting.md#keep-a-status-bar-in-sync) to follow
+  state. The same rule stops `on_mode_enter = "grid"` from looping, so it
+  enters grid once.
 - Each hook runs once at a time, and hooks for different events can run
   together.
 - Two hooks that keep triggering each other loop until the config changes,

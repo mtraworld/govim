@@ -117,9 +117,30 @@ point the bar at it:
 (deflisten neru_mode "neru-mode")
 ```
 
-To show the vim state too, add `vim_state_change` to `--event` and handle it
-alongside `mode_enter`. Read `status.vim_state` on snapshots and `vim_state`
-on entry to vim and on each change.
+To also show vim mode's state, such as `normal` or `visual`, add
+`vim_state_change`. `vim_state` is set only in vim mode. This version prints
+it there, and the mode's name in other modes:
+
+```bash
+neru watch --event mode_enter,mode_exit,vim_state_change | jq --unbuffered -r '
+  if .event == "snapshot" then .status.vim_state // .status.mode
+  elif .event != "mode_exit" then .vim_state // .mode
+  elif .reason != "switched" then "idle"
+  else empty end'
+```
+
+SketchyBar does not run long-lived commands. Start the script from its config,
+and set an item's label to each line it prints. Here the item is `neru`:
+
+```bash
+# ~/.config/sketchybar/sketchybarrc
+neru-mode | while read -r mode; do sketchybar --set neru label="$mode"; done &
+```
+
+The `on_vim_state_change` hook runs on the same changes, but
+[a busy hook misses events](../reference/configuration.md#when-a-hook-runs).
+If you press `v` and then `Escape` quickly, a bar that uses the hook can keep
+showing `visual`.
 
 ## Ask what Neru sees
 
