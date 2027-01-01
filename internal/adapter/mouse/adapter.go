@@ -20,6 +20,7 @@ type backend struct {
 	up         func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
 	move       func(point image.Point) error
 	scroll     func(deltaX, deltaY int, modifiers action.Modifiers) error
+	scrollDone func() <-chan struct{}
 }
 
 // Adapter implements ports.MousePort.
@@ -99,6 +100,11 @@ func (a *Adapter) Scroll(
 	}
 
 	return nil
+}
+
+// ScrollDone returns a channel that closes once every scroll has gone out.
+func (a *Adapter) ScrollDone() <-chan struct{} {
+	return a.backend.scrollDone()
 }
 
 // ReleaseHeldButtons releases any mouse button this process still holds down.

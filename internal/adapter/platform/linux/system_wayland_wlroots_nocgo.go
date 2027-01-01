@@ -116,6 +116,9 @@ func wlrootsSync(timeout time.Duration) bool {
 	return false
 }
 
+// wlrootsSyncMove has no move to wait for without CGO.
+func wlrootsSyncMove(time.Duration) bool { return true }
+
 func wlrootsHasVirtualPointer() (bool, error) {
 	return false, derrors.New(
 		derrors.CodeNotSupported,

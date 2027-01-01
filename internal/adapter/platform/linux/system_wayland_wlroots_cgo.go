@@ -704,6 +704,20 @@ func wlrootsSync(timeout time.Duration) bool {
 	return C.neru_wlr_sync(client, C.int(milliseconds)) != 0
 }
 
+// wlrootsSyncMove is wlrootsSync when the pointer moved since the last call, and
+// true at once otherwise.
+func wlrootsSyncMove(timeout time.Duration) bool {
+	err := ensureWlrootsState()
+	if err != nil {
+		return false
+	}
+
+	globalWlrootsState.mu.Lock()
+	defer globalWlrootsState.mu.Unlock()
+
+	return C.neru_wlr_sync_move(globalWlrootsState.client, C.int(timeout.Milliseconds())) != 0
+}
+
 // wlrootsHasVirtualKeyboard reports whether the compositor offers
 // zwp_virtual_keyboard_v1.
 func wlrootsHasVirtualKeyboard() (bool, error) {

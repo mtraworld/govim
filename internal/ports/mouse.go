@@ -38,6 +38,11 @@ type MousePort interface {
 	// scroll that drops ctrl looks like a broken binding.
 	Scroll(ctx context.Context, deltaX, deltaY int, modifiers action.Modifiers) error
 
+	// ScrollDone returns a channel that closes once every scroll sent so far has
+	// gone out. Smooth and long scrolls go out after Scroll returns, and each
+	// part goes to the window under the cursor at that moment.
+	ScrollDone() <-chan struct{}
+
 	// ReleaseHeldButtons releases any button this process still holds, as when
 	// a mode exit, pause or bailed chain interrupts a drag.
 	//

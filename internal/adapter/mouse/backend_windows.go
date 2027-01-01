@@ -15,5 +15,6 @@ func platformBackend() backend {
 		up:         windows.MouseUp,
 		move:       windows.MoveMouseTo,
 		scroll:     windows.ScrollWheel,
+		scrollDone: windows.ScrollDone,
 	}
 }

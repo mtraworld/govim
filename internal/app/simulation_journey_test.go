@@ -5983,6 +5983,142 @@ func TestSimulation_VimScroll(t *testing.T) {
 	sim.waitFor("the screen read again", func() bool { return reads.Load() >= 2 })
 }
 
+// TestSimulation_VimScrollHeldPointer scrolls with the pointer held over
+// another window. Each part of a smooth scroll goes to the window under the
+// pointer, so the pointer stays at the vim cursor until the last one.
+func TestSimulation_VimScrollHeldPointer(t *testing.T) {
+	const clickHotkey = "Primary+Shift+F9"
+
+	word := image.Rect(100, 100, 160, 130)
+	home, moved := image.Rect(900, 500, 901, 501), image.Rect(700, 300, 701, 301)
+
+	tests := []struct {
+		name string
+		// during runs while the scroll goes out.
+		during func(sim *simHarness)
+		want   image.Rectangle
+	}{
+		{name: "goes back", want: home},
+		{
+			name: "goes back after a second scroll",
+			during: func(sim *simHarness) {
+				sim.press("Ctrl+d")
+				sim.waitFor(
+					"the second scroll",
+					func() bool { return len(sim.ax.recordedScrolls()) == 2 },
+				)
+			},
+			want: home,
+		},
+		{
+			name: "goes where the user moved it before a second scroll",
+			during: func(sim *simHarness) {
+				sim.cursor.moveTo(moved.Min)
+				sim.press("Ctrl+d")
+				sim.waitFor(
+					"the second scroll",
+					func() bool { return len(sim.ax.recordedScrolls()) == 2 },
+				)
+			},
+			want: moved,
+		},
+		{
+			name: "goes back before an action",
+			during: func(sim *simHarness) {
+				sim.pressHotkey(clickHotkey)
+				sim.waitFor("the click", func() bool { return len(sim.ax.recordedClicks()) == 1 })
+
+				if at := sim.ax.recordedClicks()[0].point; !at.In(home) {
+					sim.t.Errorf("clicked at %v, want it in %v", at, home)
+				}
+			},
+			want: home,
+		},
+		{
+			name: "goes back after a scroll in a second session",
+			during: func(sim *simHarness) {
+				sim.press("Escape")
+				sim.waitMode(domain.ModeIdle)
+				sim.pressHotkey(vimHotkey)
+				sim.waitMode(domain.ModeVim)
+				sim.press("0")
+				sim.press("Ctrl+d")
+				sim.waitFor(
+					"the second scroll",
+					func() bool { return len(sim.ax.recordedScrolls()) == 2 },
+				)
+			},
+			want: home,
+		},
+		{
+			name: "goes back after vim mode closed",
+			during: func(sim *simHarness) {
+				sim.press("Escape")
+				sim.waitMode(domain.ModeIdle)
+			},
+			want: home,
+		},
+		{
+			name:   "stays where the user moved it",
+			during: func(sim *simHarness) { sim.cursor.moveTo(moved.Min) },
+			want:   moved,
+		},
+		{
+			name: "stays at the vim cursor after gh",
+			during: func(sim *simHarness) {
+				sim.press("g", "h")
+				// gh reads the scrolled screen before it moves the pointer.
+				sim.waitFor(
+					"gh moved the pointer",
+					func() bool { return sim.cursor.moveCount() == 3 },
+				)
+			},
+			want: word,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := simConfig()
+			cfg.Hotkeys.Bindings[vimHotkey] = []string{"vim --cursor-selection-mode hold"}
+			cfg.Hotkeys.Bindings[clickHotkey] = []string{"action left_click --bare"}
+
+			sim := newSimHarness(t, cfg, nil)
+			simWords(t, sim, map[string]image.Rectangle{vimWordFile: word})
+			sim.cursor.moveTo(home.Min)
+
+			sim.pressHotkey(vimHotkey)
+			sim.waitMode(domain.ModeVim)
+
+			finish := sim.ax.startSmoothScroll()
+
+			sim.press("Ctrl+d")
+			sim.waitFor("the scroll", func() bool { return len(sim.ax.recordedScrolls()) == 1 })
+			// Time for a pointer that goes back too early.
+			time.Sleep(vimScrollGapForTest)
+
+			if pointer := sim.cursor.position(); !pointer.In(word) {
+				t.Fatalf("pointer at %v while the scroll goes out, want it in %v", pointer, word)
+			}
+
+			if test.during != nil {
+				test.during(sim)
+			}
+
+			finish()
+			sim.waitFor(
+				"the pointer in place",
+				func() bool { return sim.cursor.position().In(test.want) },
+			)
+			time.Sleep(vimScrollGapForTest)
+
+			if pointer := sim.cursor.position(); !pointer.In(test.want) {
+				t.Fatalf("pointer ended at %v, want it in %v", pointer, test.want)
+			}
+		})
+	}
+}
+
 func TestSimulation_VimCommandLineJK(t *testing.T) {
 	sim := vimHarness(t, map[string]image.Rectangle{vimWordFile: image.Rect(100, 100, 160, 130)})
 

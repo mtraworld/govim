@@ -13,5 +13,6 @@ func platformBackend() backend {
 		up:         inject.MouseUpAtPoint,
 		move:       inject.MoveMouseToPoint,
 		scroll:     inject.ScrollAtCursor,
+		scrollDone: inject.ScrollDone,
 	}
 }

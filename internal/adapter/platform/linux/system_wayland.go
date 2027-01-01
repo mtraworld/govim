@@ -24,6 +24,13 @@ func WaylandSyncModifiers(timeout time.Duration) bool {
 	return wlrootsSync(timeout)
 }
 
+// WaylandSyncMove waits until the compositor has applied the last pointer move,
+// and returns at once when there was none since the last call. On false the
+// caller waits a fixed period.
+func WaylandSyncMove(timeout time.Duration) bool {
+	return wlrootsSyncMove(timeout)
+}
+
 // ModifierReportMark is the compositor's count of modifier bits turned on
 // before a pointer action pressed its modifiers.
 type ModifierReportMark struct {

@@ -31,6 +31,7 @@ func platformBackend() backend {
 
 			return nil
 		},
-		scroll: darwin.ScrollAtCursor,
+		scroll:     darwin.ScrollAtCursor,
+		scrollDone: darwin.ScrollDone,
 	}
 }

@@ -841,7 +841,9 @@ type simAXPort struct {
 	cursor     *simCursor
 	scrolls    []image.Point
 	scrollMods []action.Modifiers
-	releases   int
+	// scrolling is a smooth scroll still going out, nil when there is none.
+	scrolling chan struct{}
+	releases  int
 
 	// clickErr is returned by each click at a point, as when the desktop
 	// refuses a synthetic click.
@@ -951,6 +953,20 @@ func (a *simAXPort) Scroll(
 	a.scrollMods = append(a.scrollMods, modifiers)
 
 	return nil
+}
+
+func (a *simAXPort) ScrollDone() <-chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.scrolling != nil {
+		return a.scrolling
+	}
+
+	done := make(chan struct{})
+	close(done)
+
+	return done
 }
 
 func (a *simAXPort) ReleaseHeldButtons(_ context.Context) error {
@@ -1073,6 +1089,18 @@ func (a *simAXPort) recordedClicks() []simClick {
 	copy(out, a.clicks)
 
 	return out
+}
+
+// startSmoothScroll makes scrolls go out after Scroll returns, until the
+// returned function runs.
+func (a *simAXPort) startSmoothScroll() func() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	scrolling := make(chan struct{})
+	a.scrolling = scrolling
+
+	return func() { close(scrolling) }
 }
 
 func (a *simAXPort) recordedScrolls() []image.Point {

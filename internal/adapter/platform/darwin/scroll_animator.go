@@ -55,3 +55,8 @@ func newScrollAnimator(
 		return cgScrollSession{pos: pos, post: post, modifiers: modifiers}, nil
 	})
 }
+
+// ScrollDone returns a channel that closes once every scroll has gone out.
+func ScrollDone() <-chan struct{} {
+	return scrollAnim.Done()
+}

@@ -35,6 +35,8 @@ type pacedScroller struct {
 	mu      sync.Mutex
 	queue   []pacedScroll
 	running bool
+	// done closes when the running scrolls have gone out.
+	done chan struct{}
 	// holding is the modifiers of the scroll that is going out.
 	holding action.Modifiers
 }
@@ -45,6 +47,15 @@ func (p *pacedScroller) Busy() bool {
 	defer p.mu.Unlock()
 
 	return p.running
+}
+
+// Done returns a channel that closes once the running scrolls have gone out. It
+// is nil before the first scroll.
+func (p *pacedScroller) Done() <-chan struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.done
 }
 
 // HoldsModifier reports whether a scroll with a modifier is going out or
@@ -75,6 +86,7 @@ func (p *pacedScroller) add(scroll pacedScroll) {
 
 	if !p.running {
 		p.running = true
+		p.done = make(chan struct{})
 
 		go p.drain()
 	}
@@ -87,6 +99,7 @@ func (p *pacedScroller) drain() {
 		if len(p.queue) == 0 {
 			p.running = false
 			p.holding = 0
+			close(p.done)
 			p.mu.Unlock()
 
 			return

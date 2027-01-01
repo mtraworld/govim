@@ -99,6 +99,10 @@ func (c *Controller) handleAction(ctx context.Context, cmd ipc.Command) ipc.Resp
 		return *phaseErrResp
 	}
 
+	if c.Modes != nil {
+		c.Modes.ReturnHeldPointer()
+	}
+
 	namedResp, handled := c.dispatchByName(ctx, cmd, actionName, parsed)
 	if handled {
 		return namedResp

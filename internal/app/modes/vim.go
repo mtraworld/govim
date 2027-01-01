@@ -1096,6 +1096,8 @@ func (h *handlerState) followVimCursor() {
 
 // moveToVimCursor moves the real cursor to the vim cursor without clicking.
 func (h *handlerState) moveToVimCursor() {
+	h.parked = nil
+
 	err := h.actionService.MoveCursorToPoint(h.ctx, h.vimCursorPoint())
 	if err != nil {
 		h.logger.Debug("Failed to move the cursor to the vim cursor", zap.Error(err))

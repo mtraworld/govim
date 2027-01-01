@@ -346,6 +346,34 @@ func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
 	return scrollAtCursorNow(deltaX, deltaY, modifiers)
 }
 
+// ScrollDone returns a channel that closes once every scroll has gone out.
+func ScrollDone() <-chan struct{} {
+	sent := scrollAnim.Done()
+
+	// Scrolls sent while a paced one runs join its queue, so only one of the two
+	// has work.
+	if pacedScrolls.Busy() {
+		sent = pacedScrolls.Done()
+	}
+
+	if !scrollsOnUinputWheel() {
+		return sent
+	}
+
+	// The pointer moves through another device, so a move sent now could arrive
+	// before the last notch. The wheel is a uinput device like the keyboard, so
+	// the same wait covers it.
+	done := make(chan struct{})
+
+	go func() {
+		<-sent
+		waitForKeyboardRead()
+		close(done)
+	}()
+
+	return done
+}
+
 func queuePacedScroll(deltaX, deltaY int, modifiers action.Modifiers) error {
 	err := scrollBackendAvailable()
 	if err != nil {
@@ -397,6 +425,8 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 			waitForWaylandModifierPress()
 		}
+
+		waitForPointerMove()
 
 		// fallbackCause is the uinput error, for the warning below.
 		var fallbackCause error
@@ -498,9 +528,9 @@ const (
 	// modifierSyncTimeout caps how long a stalled compositor can block the
 	// press barrier.
 	modifierSyncTimeout = 100 * time.Millisecond
-	// keyboardSyncTimeout caps the wait for one answer after a lift. niri
-	// answered 400 ms late on a busy machine.
-	keyboardSyncTimeout = 500 * time.Millisecond
+	// inputSyncTimeout caps the wait for one answer after a lift or a pointer
+	// move. niri answered 400 ms late on a busy machine.
+	inputSyncTimeout = 500 * time.Millisecond
 	// modifierSettleDelay is the fixed wait where no barrier exists.
 	modifierSettleDelay = 5 * time.Millisecond
 )
@@ -516,6 +546,17 @@ func waitForWaylandModifierPress() {
 	time.Sleep(modifierSettleDelay)
 }
 
+// waitForPointerMove blocks until the compositor has applied a pointer move sent
+// just before. Otherwise uinput notches can arrive first and scroll the window
+// the pointer left.
+func waitForPointerMove() {
+	if linuxplatform.WaylandSyncMove(inputSyncTimeout) {
+		return
+	}
+
+	time.Sleep(modifierSettleDelay)
+}
+
 // waitForKeyboardRead blocks until the compositor has read the keys the proxy
 // wrote. Otherwise a Shift+G scroll can arrive as Shift+scroll. The first answer
 // can come before the compositor reads them in the same turn of its loop, the
@@ -525,7 +566,7 @@ func waitForKeyboardRead() {
 	time.Sleep(modifierSettleDelay)
 
 	for range 2 {
-		if !linuxplatform.WaylandSyncModifiers(keyboardSyncTimeout) {
+		if !linuxplatform.WaylandSyncModifiers(inputSyncTimeout) {
 			return
 		}
 	}

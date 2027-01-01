@@ -118,6 +118,9 @@ type handlerState struct {
 	hintsPointer ports.GridPointer
 	// vim is the open vim session, or nil.
 	vim *vimSession
+	// parked is the held pointer while a vim scroll keeps it at the vim cursor.
+	// It outlives the session, since the scroll does.
+	parked *vimParkedPointer
 	// Services
 	hintService            *services.HintService
 	gridService            *services.GridService
@@ -513,6 +516,9 @@ func (h *handlerState) activateMode(activation modecmd.Activation) {
 
 		return
 	}
+
+	// The mode starts where the pointer is.
+	h.returnHeldPointer()
 
 	// For user activations, an omitted --on-exit clears old steps. Internal
 	// refreshes skip this path and pass nil, which preserves them. Empty

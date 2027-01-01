@@ -1853,6 +1853,7 @@ int neru_wlr_move_absolute(NeruWlrootsClient *c, int x, int y) {
 	    wl_fixed_from_int(maxy - miny));
 	zwlr_virtual_pointer_v1_frame(c->vptr);
 	wl_display_flush(c->display);
+	c->moved = 1;
 	c->cursor_x_frac = 0;
 	c->cursor_y_frac = 0;
 	pthread_mutex_unlock(&c->display_mutex);
@@ -1872,6 +1873,7 @@ int neru_wlr_move_relative(NeruWlrootsClient *c, int dx, int dy) {
 	zwlr_virtual_pointer_v1_motion(c->vptr, 0, wl_fixed_from_int(dx), wl_fixed_from_int(dy));
 	zwlr_virtual_pointer_v1_frame(c->vptr);
 	wl_display_flush(c->display);
+	c->moved = 1;
 	pthread_mutex_unlock(&c->display_mutex);
 
 	// Update the cache here. This client never has pointer focus, so it gets
@@ -2071,6 +2073,18 @@ int neru_wlr_sync(NeruWlrootsClient *c, int timeout_ms) {
 	pthread_mutex_unlock(&c->display_mutex);
 
 	return answered;
+}
+
+int neru_wlr_sync_move(NeruWlrootsClient *c, int timeout_ms) {
+	if (!c)
+		return 0;
+
+	pthread_mutex_lock(&c->display_mutex);
+	int moved = c->moved;
+	c->moved = 0;
+	pthread_mutex_unlock(&c->display_mutex);
+
+	return moved ? neru_wlr_sync(c, timeout_ms) : 1;
 }
 
 int neru_wlr_get_cursor(NeruWlrootsClient *c, int *x, int *y) {
