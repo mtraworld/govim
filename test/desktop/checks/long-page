@@ -8,7 +8,7 @@ sed 's/height: 5000px/height: 30000px/; s/top: 4900px/top: 29900px/' page.html >
 niwa push "$m" "build/$page"
 niwa open "$m" "$page"
 sees $magenta 1 60 > /dev/null || fail "the page did not open"
-niwa click "$m" 500 700 # the page gets the keys and the pointer
+click_page
 niwa key "$m" ctrl+shift+s; sleep 1
 niwa key "$m" shift+g
 sees $blue 1 4 > /dev/null || fail "Shift+G did not reach the end of the page in 4 seconds"

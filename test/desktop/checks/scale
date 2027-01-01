@@ -1,9 +1,13 @@
 #!/bin/bash
-# At a fractional scale, the label is in the middle of its button, and typing it clicks
-# the button.
+# At another scale, fractional except on macOS, the label is in the middle of its button,
+# and typing it clicks the button.
 set -euo pipefail
 m=$1; . ./lib.sh
-scale=1.6; [ "$kind" != windows ] || scale=1.5 # Windows does not offer 160%
+case $kind in
+  windows) scale=1.5 ;; # Windows does not offer 160%
+  macos) scale=1 ;; # prepare sets 2, and macOS has no other
+  *) scale=1.6 ;;
+esac
 niwa screen "$m" $scale > /dev/null
 start_neru; open_page
 click_hint

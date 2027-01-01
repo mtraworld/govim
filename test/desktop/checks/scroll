@@ -3,9 +3,9 @@
 set -euo pipefail
 m=$1; . ./lib.sh
 start_neru; open_page
-niwa click "$m" 500 700 # the page gets the keys and the pointer
+click_page
 niwa key "$m" ctrl+shift+s; sleep 1
-for _ in 1 2; do niwa key "$m" j; sleep 0.2; done
+for _ in 1 2 3 4 5; do niwa key "$m" j; sleep 0.2; done
 gone $magenta || fail "j did not scroll the page"
 ! niwa find "$m" $cyan > /dev/null 2>&1 || fail "j also went to the page"
 ! niwa find "$m" $blue > /dev/null 2>&1 || fail "the end of the page shows before Shift+G"

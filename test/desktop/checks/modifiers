@@ -1,6 +1,6 @@
 #!/bin/bash
-# A scroll with Ctrl arrives as a zoom. Super tapped in a mode opens nothing, and after
-# the mode no modifier stays down.
+# A scroll with Ctrl arrives as a zoom. Safari does not zoom, so there the page gets the
+# scroll. Super tapped in a mode opens nothing, and after the mode no modifier stays down.
 set -euo pipefail
 m=$1; . ./lib.sh
 # GNOME and KDE open their launcher with Super. These two get such a key here.
@@ -9,12 +9,16 @@ case $kind in
   sway) niwa run "$m" swaymsg -- bindsym --release Super_L exec touch /tmp/launcher > /dev/null ;;
 esac
 start_neru; open_page
-niwa click "$m" 500 700 # the page gets the keys and the pointer
+click_page
 before=$(sees $magenta)
 niwa key "$m" ctrl+shift+z; sleep 1
-after=$(sees $magenta) || fail "the page scrolled away instead of zooming"
-echo "the button was at $before, and is at $after"
-awk '{ exit $7 >= $3 }' <<< "$before $after" || fail "the page did not zoom out"
+if [ "$kind" = macos ]; then
+  sees $teal > /dev/null || fail "the page got no scroll with Ctrl"
+else
+  after=$(sees $magenta) || fail "the page scrolled away instead of zooming"
+  echo "the button was at $before, and is at $after"
+  awk '{ exit $7 >= $3 }' <<< "$before $after" || fail "the page did not zoom out"
+fi
 
 niwa key "$m" ctrl+shift+c
 sees $orange > /dev/null || fail "no grid"

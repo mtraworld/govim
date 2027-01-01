@@ -1,9 +1,10 @@
 #!/bin/bash
 # Builds Neru and the tests that need a display in a Debian machine. Its old libc lets
 # them run on the other machines. Windows gets only Neru, for x86-64 like most
-# computers. The ARM machine runs it too.
+# computers. The ARM machine runs it too. A Mac also builds Neru for macOS.
 set -euo pipefail
-rm -rf build && mkdir build
+rm -rf build && mkdir -p build/macos
+[ "$(uname)" != Darwin ] || CGO_ENABLED=1 go build -buildvcs=false -o build/macos/neru ../../cmd/neru
 ./on-linux bash -c '
   set -euo pipefail
   export CGO_ENABLED=1 CGO_CFLAGS_ALLOW=-fno-strict-overflow

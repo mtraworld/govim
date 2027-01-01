@@ -1,11 +1,26 @@
 #!/bin/bash
 # Gets a machine ready for Neru, once: GNOME's extension, the prompt that asks whether
-# Neru may control the pointer, and packages on X11.
+# Neru may control the pointer, packages on X11, and the permissions on macOS.
 set -euo pipefail
 m=$1; . ./lib.sh
 if [ "$kind" = windows ]; then
   start_neru; open_page # the first start of Edge is slow
   niwa quit "$m" msedge; niwa quit "$m" neru
+  exit
+fi
+if [ "$kind" = macos ]; then
+  niwa screen "$m" 2560x1600 2 > /dev/null # a mix-up of pixels and points shows
+  # Chrome for the check that needs one. The Dock has an icon in the orange of the grid, and
+  # a scroll bar takes space from the page.
+  chrome=https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/mac-arm64/chrome-mac-arm64.zip
+  niwa run "$m" sh -euc "curl -fsSL --retry 5 --retry-all-errors -o /tmp/chrome.zip '$chrome'
+    ditto -xk /tmp/chrome.zip /tmp && mv /tmp/chrome-mac-arm64/*.app ~/chrome.app && rm -r /tmp/chrome*
+    defaults write -g AppleShowScrollBars WhenScrolling
+    defaults write com.apple.dock autohide -bool true && killall Dock"
+  # Without starting Neru, since macOS would then tie a permission to this build.
+  niwa run "$m" niwa-allow $neru
+  open_page # the first start of Safari is slow
+  niwa quit "$m" Safari
   exit
 fi
 if [ "$kind" = debian-x11 ]; then
