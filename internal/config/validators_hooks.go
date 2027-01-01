@@ -10,9 +10,8 @@ func HookField(name event.Name) string {
 	return "hooks.on_" + string(name)
 }
 
-// ValidateHooks checks every hook's steps. It warns when a Mission Control or
-// sticky modifier hook is set but its feature is off, and when a quit hook has
-// a non exec step.
+// ValidateHooks checks every hook's steps. It warns when a hook is set but its
+// feature is off, and when a quit hook has a non exec step.
 func (c *Config) ValidateHooks(warnings *Warnings) error {
 	for _, name := range event.All() {
 		err := validateHookSteps(HookField(name), c.Hooks.Steps(name))
@@ -34,6 +33,10 @@ func (c *Config) ValidateHooks(warnings *Warnings) error {
 		if !action.IsExecStep(step) {
 			warnings.Addf("hooks.on_quit step %d never runs: only exec steps run on quit", index+1)
 		}
+	}
+
+	if len(c.Hooks.OnVimStateChange) > 0 && !c.Vim.Enabled {
+		warnings.Addf("hooks.on_vim_state_change never runs while vim.enabled is false")
 	}
 
 	if len(c.Hooks.OnStickyModifiers) > 0 && !c.StickyModifiers.Enabled {

@@ -320,13 +320,13 @@ func TestCursorFollowSelection_ReadOnly(t *testing.T) {
 	handler.grid.Context.SetCursorFollowSelection(true)
 
 	for range 2 {
-		enabled, supported := handler.CursorFollowSelection()
-		if !supported {
-			t.Fatal("CursorFollowSelection() expected success in grid mode")
+		following := handler.ModeStatus().CursorFollowSelection
+		if following == nil {
+			t.Fatal("ModeStatus() reported no cursor follow in grid mode")
 		}
 
-		if !enabled {
-			t.Fatal("CursorFollowSelection() = false, want the state left as it was read")
+		if !*following {
+			t.Fatal("ModeStatus() reported follow off, want the state left as it was read")
 		}
 	}
 }
@@ -343,8 +343,8 @@ func TestCursorFollowSelection_NoMode(t *testing.T) {
 		},
 	})
 
-	if _, supported := handler.CursorFollowSelection(); supported {
-		t.Fatal("CursorFollowSelection() reported support in idle mode")
+	if handler.ModeStatus().CursorFollowSelection != nil {
+		t.Fatal("ModeStatus() reported cursor follow in idle mode")
 	}
 
 	// Setting a state doesn't create a session.

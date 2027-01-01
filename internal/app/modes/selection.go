@@ -58,21 +58,6 @@ func applyCursorFollow(modeContext cursorFollowContext, desired *bool) bool {
 	return *desired
 }
 
-// CursorFollowSelection reports whether the real cursor follows the active
-// mode's selection. The second result is false when no mode with the
-// preference is active.
-func (h *Handler) CursorFollowSelection() (bool, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState)
-	if !ok {
-		return false, false
-	}
-
-	return follower.CursorFollowSelection()
-}
-
 // ToggleCursorFollowSelection toggles cursor-follow-selection for the active mode.
 func (h *Handler) ToggleCursorFollowSelection() (bool, bool) {
 	return h.applyCursorFollowSelection(nil)

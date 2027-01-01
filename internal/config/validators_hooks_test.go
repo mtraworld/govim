@@ -153,6 +153,31 @@ func TestValidateHooks_StickyModifiers(t *testing.T) {
 	}
 }
 
+func TestValidateHooks_VimStateChange(t *testing.T) {
+	t.Parallel()
+
+	for _, enabled := range []bool{false, true} {
+		cfg := config.DefaultConfig()
+		cfg.Vim.Enabled = enabled
+		cfg.Hooks.OnVimStateChange = config.StringOrStringArray{`exec echo "$NERU_VIM_STATE"`}
+
+		warnings := &config.Warnings{}
+
+		err := cfg.ValidateWithWarnings(warnings, config.WrittenConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		warned := strings.Contains(
+			strings.Join(warnings.Messages(), "\n"),
+			"hooks.on_vim_state_change",
+		)
+		if warned == enabled {
+			t.Errorf("enabled=%v: warned=%v, want a warning only while vim is off", enabled, warned)
+		}
+	}
+}
+
 func TestValidateHooks_QuitNonExec(t *testing.T) {
 	t.Parallel()
 

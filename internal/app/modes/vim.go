@@ -19,6 +19,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/element"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
 	"github.com/y3owk1n/neru/v2/internal/domain/screentext"
 	"github.com/y3owk1n/neru/v2/internal/ports"
@@ -51,6 +52,9 @@ type vimSession struct {
 
 	scope  string
 	follow bool
+
+	// published is the state subscribers last heard.
+	published vimState
 
 	// completion is Tab cycling ex commands, nil after any other key.
 	completion *vimCompletion
@@ -245,6 +249,7 @@ func (h *handlerState) startVim(activation modecmd.Activation) {
 			return
 		}
 
+		h.vim.published = h.vim.state()
 		h.enterMode(domain.ModeVim)
 	}
 
@@ -536,6 +541,7 @@ func (h *Handler) applyScrolledVim(
 	}
 
 	h.finishScrolledVim(lines, err)
+	h.publishVimStateChange(session)
 }
 
 // readScrolledVim reads the scrolled screen now, under h.mu, for a key that
@@ -1119,9 +1125,10 @@ func (h *handlerState) vimFrame() ports.VimFrame {
 	}
 
 	if session.typing {
+		mode, kind := session.chip()
 		frame.Status = ports.VimStatus{
-			Mode: "INSERT",
-			Kind: ports.VimModeOther,
+			Mode: mode,
+			Kind: kind,
 			Text: "typing into the app, Escape to stop",
 		}
 
@@ -1353,7 +1360,7 @@ func vimCompletionList(completion *vimCompletion) string {
 // whether a read is running.
 func vimStatus(session *vimSession, current, matches int) ports.VimStatus {
 	machine := session.machine
-	mode, kind := vimModeName(session)
+	mode, kind := session.chip()
 	status := ports.VimStatus{Mode: mode, Kind: kind}
 
 	switch {
@@ -1405,33 +1412,100 @@ func vimStatus(session *vimSession, current, matches int) ports.VimStatus {
 // vimStatusGap separates the parts of the status bar's text.
 const vimStatusGap = "   "
 
-// vimModeName returns the status chip's mode name and style.
-func vimModeName(session *vimSession) (string, ports.VimModeKind) {
-	machine := session.machine
+// vimState is what vim mode does with the next key, as hooks, watch and status
+// name it.
+type vimState string
 
-	if session.jump != nil {
-		return "JUMP", ports.VimModeOther
+const (
+	vimStateNormal      vimState = "normal"
+	vimStateInsert      vimState = "insert"
+	vimStateReplace     vimState = "replace"
+	vimStateCommand     vimState = "command"
+	vimStateJump        vimState = "jump"
+	vimStateVisual      vimState = "visual"
+	vimStateVisualLine  vimState = "visual_line"
+	vimStateVisualBlock vimState = "visual_block"
+)
+
+// state combines typing and jump, which the machine never sees, with the
+// machine's own mode.
+func (s *vimSession) state() vimState {
+	switch {
+	case s.typing:
+		return vimStateInsert
+	case s.jump != nil:
+		return vimStateJump
 	}
 
-	if sel, ok := machine.Selection(); ok {
-		switch sel.Kind {
+	switch s.machine.Mode() {
+	case vim.Insert:
+		// A mapping can end in insert before typing starts.
+		return vimStateInsert
+	case vim.Replace:
+		return vimStateReplace
+	case vim.Cmdline:
+		return vimStateCommand
+	case vim.Visual:
+		switch sel, _ := s.machine.Selection(); sel.Kind {
 		case "V":
-			return "V-LINE", ports.VimModeVisual
+			return vimStateVisualLine
 		case "<C-v>":
-			return "V-BLOCK", ports.VimModeVisual
+			return vimStateVisualBlock
 		default:
-			return "VISUAL", ports.VimModeVisual
+			return vimStateVisual
+		}
+	case vim.Normal:
+	}
+
+	return vimStateNormal
+}
+
+// chip returns the status bar chip's text and style. Only the chip tells an
+// operator waiting for its motion from normal.
+func (s *vimSession) chip() (string, ports.VimModeKind) {
+	switch s.state() {
+	case vimStateInsert:
+		return "INSERT", ports.VimModeOther
+	case vimStateReplace:
+		return "REPLACE", ports.VimModeOther
+	case vimStateCommand:
+		return "COMMAND", ports.VimModeOther
+	case vimStateJump:
+		return "JUMP", ports.VimModeOther
+	case vimStateVisual:
+		return "VISUAL", ports.VimModeVisual
+	case vimStateVisualLine:
+		return "V-LINE", ports.VimModeVisual
+	case vimStateVisualBlock:
+		return "V-BLOCK", ports.VimModeVisual
+	case vimStateNormal:
+		if s.machine.Pending() {
+			return "PENDING", ports.VimModeOther
 		}
 	}
 
-	switch {
-	case machine.Mode() == vim.Cmdline:
-		return "COMMAND", ports.VimModeOther
-	case machine.Pending():
-		return "PENDING", ports.VimModeOther
-	default:
-		return "NORMAL", ports.VimModeNormal
+	return "NORMAL", ports.VimModeNormal
+}
+
+// publishVimStateChange publishes the session's state if it changed. Call it
+// when a whole key, mapping or read is done, since one can pass through several
+// states or close vim. Caller must hold h.mu.
+func (h *handlerState) publishVimStateChange(session *vimSession) {
+	if h.vim != session {
+		return
 	}
+
+	current := session.state()
+	if current == session.published {
+		return
+	}
+
+	session.published = current
+	h.events.Publish(event.Event{
+		Name:     event.VimStateChange,
+		Mode:     domain.ModeNameVim,
+		VimState: string(current),
+	})
 }
 
 // vimLens splits the word under the cursor around the cursor's character.

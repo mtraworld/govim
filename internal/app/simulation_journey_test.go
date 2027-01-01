@@ -26,6 +26,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/element"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 	"github.com/y3owk1n/neru/v2/internal/domain/keyvocab"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
@@ -4623,11 +4624,13 @@ func TestSimulation_VimNoOverlay(t *testing.T) {
 	)
 	simWords(t, sim, map[string]image.Rectangle{vimWordFile: image.Rect(100, 100, 160, 130)})
 
+	events := subscribeEvents(t, sim)
 	sim.pressHotkey(vimHotkey)
 	sim.neverMode(domain.ModeVim, 250*time.Millisecond)
 
 	sim.pressHotkey(gridHotkey)
 	sim.waitMode(domain.ModeGrid)
+	events.expect(modeEnter("grid"))
 }
 
 func TestSimulation_VimChangeTypes(t *testing.T) {
@@ -4889,8 +4892,10 @@ func TestSimulation_VimRereadExitsVisual(t *testing.T) {
 		}, nil
 	}
 
+	events := subscribeEvents(t, sim)
 	sim.pressHotkey(vimHotkey)
 	sim.waitMode(domain.ModeVim)
+	events.expect(vimEntered())
 
 	sim.press("G", "Shift+4")
 	vimFrameShows(sim, "the cursor on the last line", func(f ports.VimFrame) bool {
@@ -4904,6 +4909,7 @@ func TestSimulation_VimRereadExitsVisual(t *testing.T) {
 	})
 
 	sim.waitMode(domain.ModeVim)
+	events.expect(vimChanged(vimStateVisual), vimChanged(vimStateNormal))
 }
 
 func TestSimulation_VimJumpLongerLowercase(t *testing.T) {
@@ -5267,18 +5273,21 @@ func TestSimulation_VimCaretClickFails(t *testing.T) {
 		vimWordEdit: image.Rect(200, 100, 260, 130),
 	})
 
-	sim.pressHotkey(vimHotkey)
-	sim.waitMode(domain.ModeVim)
-
+	events := subscribeEvents(t, sim)
 	sim.ax.failClicks(derrors.New(derrors.CodeActionFailed, "click refused"))
 
 	for _, keys := range [][]string{{"d", "w"}, {"i"}} {
+		sim.pressHotkey(vimHotkey)
+		events.expect(vimEntered())
+
 		sim.press(keys...)
 		vimFrameShows(sim, strings.Join(keys, "")+" stopped", func(f ports.VimFrame) bool {
 			return f.Status.Mode == vimNormalMode && strings.Contains(f.Status.Text, "click")
 		})
+		checkVimStatus(t, sim, domain.ModeNameVim, vimStateNormal)
 
 		sim.press("Escape")
+		events.expect(modeExit(domain.ModeNameVim, event.ExitCancelled))
 	}
 
 	if keys := sim.keyFeed.FedKeys(); len(keys) != 0 {
@@ -6187,14 +6196,17 @@ func TestSimulation_VimDotRepeat(t *testing.T) {
 		vimWordEdit: image.Rect(200, 100, 260, 130),
 	})
 
+	events := subscribeEvents(t, sim)
 	sim.pressHotkey(vimHotkey)
 	sim.waitMode(domain.ModeVim)
+	events.expect(vimEntered())
 
 	sim.press("0", "w", "c", "i", "w", "x", "Escape")
 	vimFrameShows(sim, "back to normal mode", func(f ports.VimFrame) bool {
 		return f.Status.Mode == vimNormalMode
 	})
 
+	events.expect(vimChanged("insert"), vimChanged(vimStateNormal))
 	sim.press("0", ".")
 
 	change := []string{vimKeyExtend, vimKeyExtend, vimKeyExtend, vimKeyExtend, "x"}
@@ -6226,6 +6238,10 @@ func TestSimulation_VimDotRepeat(t *testing.T) {
 		return len(selected) > len(change)-1 && third[len(third)-1] == "x" &&
 			!slices.ContainsFunc(selected, func(k string) bool { return k != vimKeyExtend })
 	})
+
+	// Neither repeat hands the keyboard back to the user in insert mode.
+	sim.press("Escape")
+	events.expect(modeExit(domain.ModeNameVim, event.ExitCancelled))
 }
 
 // vimScrollSettleForTest is longer than vim waits after a scroll before it

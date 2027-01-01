@@ -100,11 +100,12 @@ stderr with a non-zero exit status.
 | ------------------------------------------------------- | ------ | -------------------------------------------------------- |
 | `enabled`                                               | bool   | `false` after `neru stop`, `true` after `neru start`.     |
 | `mode`                                                  | string | The active mode, same values as `Mode`.                   |
+| `vim_state`                                             | string | Only while `mode` is `vim`. One of `normal`, `insert`, `replace`, `visual`, `visual_line`, `visual_block`, `command` or `jump`. It stays `normal` while an operator such as `d` waits for its motion. |
 | `config`                                                | string | Path of the config file in use, or `using default config` without one. |
 | `hints_enabled`, `grid_enabled`, `recursive_grid_enabled`, `bisect_enabled` | bool | Whether each mode is enabled in the config. |
 | `scroll_inverted`                                       | bool   | Set by [`toggle-scroll-invert`](#neru-toggle-scroll-invert). |
 | `hidden_for_screen_share`                               | bool   | Set by [`toggle-screen-share`](#neru-toggle-screen-share). `true` means hidden. Always `false` on Linux, where nothing hides the overlay. |
-| `cursor_follow_selection`                               | bool or null | Set by [`toggle-cursor-follow-selection`](#neru-toggle-cursor-follow-selection). `null` unless hints, grid, recursive_grid or bisect is active, so test for `null` before reading it as a boolean. |
+| `cursor_follow_selection`                               | bool or null | Set by [`toggle-cursor-follow-selection`](#neru-toggle-cursor-follow-selection). `null` unless hints, grid, recursive_grid, bisect or vim is active, so test for `null` before reading it as a boolean. |
 | `saved_cursor_slots`                                    | object | The occupied [cursor slots](#cursor-slots), each `{"x": …, "y": …}`. Empty when none are saved. |
 | `sticky_modifiers`                                      | string | The sticky modifiers held, such as `cmd,shift`. Empty when none is. |
 | `capabilities`                                          | object | Per-subsystem support on this platform, as `neru doctor` reports it. |
@@ -146,7 +147,8 @@ each snapshot as the whole state and each event as a change to it.
 | `seq`       | every line                     | Rises by one with each event. On a snapshot, the `seq` of the last event it includes. With `--event`, it skips the events left out. |
 | `event`     | every line                     | `snapshot`, or the event, such as `mode_enter`                        |
 | `status`    | `snapshot`                     | The `neru status --json` object                                       |
-| `mode`      | `mode_enter`, `mode_exit`, `select` | The mode, named as `neru status` names it                        |
+| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `select` | The mode, named as `neru status` names it                        |
+| `vim_state` | `mode_enter` for vim, `vim_state_change` | Vim mode's state now, one of the values [`neru status`](#neru-status) lists. A key or mapping that passes through several states reports only the last. |
 | `reason`    | `mode_exit`                    | `completed`, `switched` or `canceled`, as `NERU_REASON` has them. A `mode_exit` with `switched` is always followed by the next mode's `mode_enter`. A switch whose next mode fails to open, such as hints finding nothing to label, reports `canceled` |
 | `action`    | `select`, and `mode_exit` when `completed` | The action the selection ran, such as `left_click`, or `snap` for a [snap](#neru-action-snap). Absent when it ran none, such as for a binding with no `--action` |
 | `bundle_id` | `app_focus`                    | The application, as [`bundle_id`](configuration.md#app-identity-across-platforms-bundle_id) names it |

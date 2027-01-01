@@ -15,6 +15,21 @@ func TestEvent_Env(t *testing.T) {
 		want []string
 	}{
 		{
+			name: "entering another mode only names the mode",
+			evt:  event.Event{Name: event.ModeEnter, Mode: "scroll"},
+			want: []string{"NERU_EVENT=mode_enter", "NERU_MODE=scroll"},
+		},
+		{
+			name: "entering vim includes its initial state",
+			evt:  event.Event{Name: event.ModeEnter, Mode: "vim", VimState: "normal"},
+			want: []string{"NERU_EVENT=mode_enter", "NERU_MODE=vim", "NERU_VIM_STATE=normal"},
+		},
+		{
+			name: "only the vim state changed",
+			evt:  event.Event{Name: event.VimStateChange, Mode: "vim", VimState: "visual"},
+			want: []string{"NERU_EVENT=vim_state_change", "NERU_MODE=vim", "NERU_VIM_STATE=visual"},
+		},
+		{
 			name: "a canceled exit carries no action",
 			evt: event.Event{
 				Name: event.ModeExit, Mode: "scroll", Reason: event.ExitCancelled,

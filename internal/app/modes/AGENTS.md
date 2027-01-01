@@ -31,7 +31,7 @@ A few exported methods do not lock `h.mu` on entry. `NoteUIChange` and `PublishF
 - `seqMu`. Dispatch claims a binding's single-flight slot under `h.mu`. The sequence's goroutine releases it while holding nothing else, so a sequence that re-enters the handler never waits on the slot.
 - `hintAutoRefresh.mu` (`auto_refresh.go`). Hints activation and exit arm and disarm it under `h.mu`. The timer calls `fireHintRefresh`, which takes `h.mu` first. `NoteUIChange` takes only this mutex, so it may run on the main queue and the darwin observer thread.
 - `event.Bus.mu`. It is held only across non-blocking sends, a watch catching up (`Subscription.Drain`) and a subscription's `close`, and it logs after release. That makes publishing safe under any lock and on the main queue, so a subscriber stays a channel reader. A callback or a blocking send under it would turn every publisher's edge into a deadlock.
-  - Publishers under `h.mu` are `setAppMode`, `publishSelect` and `publishStickyModifiers`.
+  - Publishers under `h.mu` are `setAppMode`, `publishSelect`, `publishVimStateChange` and `publishStickyModifiers`.
   - Switches, saves and restores publish under their owner's lock (`AppState.mu`, `CursorSlots.mu`, `enabledMu`, `moveMonitorMu`, `snapMu`, `configApplyMu`). So racing changes reach subscribers in the order they were applied.
 - The event tap adapter's `mu` (`adapter/eventtap/adapter.go`), from `syncModifierPassthrough`. See the focus-change rule below.
 - The UI-change watcher locks. Hints activation and exit start and stop the observer under `h.mu` (`WatchFocusedAppUI`, `StopWatchingUI`) and never wait on it.

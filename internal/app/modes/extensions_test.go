@@ -121,6 +121,14 @@ var allExtensions = []extensionAxis{
 			return ok
 		},
 	},
+	{
+		name: extensionVimStateReport,
+		carried: func(mode Mode) bool {
+			_, ok := mode.(vimStateReporter)
+
+			return ok
+		},
+	},
 }
 
 // modeExtensionMatrix lists the optional extensions each mode implements. An
@@ -188,6 +196,7 @@ var modeExtensionMatrix = map[domain.Mode][]extensionName{
 		extensionThemeRefresh,
 		extensionScreenRefresh,
 		extensionScopeReport,
+		extensionVimStateReport,
 	},
 }
 
@@ -303,7 +312,7 @@ func TestActiveModeExtension_NoGetter(t *testing.T) {
 		t.Fatal("scroll mode reported a selection point")
 	}
 
-	if _, ok := handler.CursorFollowSelection(); ok {
+	if handler.ModeStatus().CursorFollowSelection != nil {
 		t.Fatal("scroll mode reported a cursor-follow preference")
 	}
 

@@ -77,6 +77,7 @@ func (h *handlerState) vimChords() []string {
 // of the app runs after.
 func (h *handlerState) handleVimKey(key string) {
 	session := h.vim
+	defer h.publishVimStateChange(session)
 
 	if session.typing {
 		h.handleVimTypingKey(key)
@@ -287,6 +288,8 @@ func (h *Handler) endVimMapWait(session *vimSession, wait uint64) {
 	if h.vim != session || session.mapWait != wait || session.jump != nil || session.typing {
 		return
 	}
+
+	defer h.publishVimStateChange(session)
 
 	if session.stale {
 		read := h.readScrolledVim()

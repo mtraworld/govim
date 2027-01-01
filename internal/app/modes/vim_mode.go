@@ -16,6 +16,7 @@ var (
 	_ screenRefresher        = (*VimMode)(nil)
 	_ captureScopeReporter   = (*VimMode)(nil)
 	_ hotkeyOverrideReporter = (*VimMode)(nil)
+	_ vimStateReporter       = (*VimMode)(nil)
 )
 
 // VimMode implements the Mode interface for moving over on-screen text with
@@ -34,6 +35,11 @@ func NewVimMode(handler *handlerState) *VimMode {
 // Activate reads the screen and opens vim mode over it.
 func (m *VimMode) Activate(activation modecmd.Activation) {
 	m.handler.startVim(activation)
+
+	// A refresh can end a selection or a jump.
+	if session := m.handler.vim; session != nil {
+		m.handler.publishVimStateChange(session)
+	}
 }
 
 // HandleKey feeds the key to the vim machine.
@@ -56,7 +62,7 @@ func (m *VimMode) RefreshForMonitorMove(_ context.Context, targetBounds image.Re
 		activation.CaptureScope = &scope
 	}
 
-	m.handler.startVim(activation)
+	m.Activate(activation)
 }
 
 // RefreshForThemeChange redraws the session in the new colors.
@@ -77,7 +83,7 @@ func (m *VimMode) RefreshForScreenChange(_ context.Context) bool {
 		return false
 	}
 
-	m.handler.startVim(m.handler.vimSessionActivation())
+	m.Activate(m.handler.vimSessionActivation())
 
 	return true
 }
@@ -133,6 +139,15 @@ func (m *VimMode) ApplyCursorFollowSelection(desired *bool) (bool, bool) {
 	m.handler.followVimCursor()
 
 	return session.follow, true
+}
+
+// ActiveVimState returns the session's state, empty without one.
+func (m *VimMode) ActiveVimState() string {
+	if m.handler.vim == nil {
+		return ""
+	}
+
+	return string(m.handler.vim.state())
 }
 
 // ActiveCaptureScope reports the scope the open session read.

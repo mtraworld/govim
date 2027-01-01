@@ -15,6 +15,49 @@ func (h *handlerState) CurrModeString() string {
 	return domain.ModeString(h.appState.CurrentMode())
 }
 
+// ModeStatus is the active mode as status reports it.
+type ModeStatus struct {
+	Mode string
+	// VimState is empty outside vim.
+	VimState string
+	// CursorFollowSelection is nil when the mode has no such setting.
+	CursorFollowSelection *bool
+}
+
+// ModeStatus reads every field in one hold, so a switch can't mix two modes.
+func (h *Handler) ModeStatus() ModeStatus {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	status := ModeStatus{Mode: h.appState.ModeName(), VimState: h.activeVimState()}
+
+	if follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState); ok {
+		if enabled, ok := follower.CursorFollowSelection(); ok {
+			status.CursorFollowSelection = &enabled
+		}
+	}
+
+	return status
+}
+
+// activeVimState returns the open vim session's state, empty outside vim.
+func (h *handlerState) activeVimState() string {
+	reporter, ok := activeModeExtension[vimStateReporter](h)
+	if !ok {
+		return ""
+	}
+
+	return reporter.ActiveVimState()
+}
+
+func (h *handlerState) publishModeEnter(current string) {
+	h.events.Publish(event.Event{
+		Name:     event.ModeEnter,
+		Mode:     current,
+		VimState: h.activeVimState(),
+	})
+}
+
 func (h *handlerState) setAppMode(mode domain.Mode) {
 	// Read the exit reason before SetMode clears it.
 	reason := h.appState.PendingModeExitReason()
@@ -80,7 +123,7 @@ func (h *handlerState) publishModeChange(reason state.ModeExitReason) {
 	}
 
 	if current != idle {
-		h.events.Publish(event.Event{Name: event.ModeEnter, Mode: current})
+		h.publishModeEnter(current)
 	}
 
 	h.publishedMode = current
@@ -105,7 +148,7 @@ func (h *handlerState) publishSwitch(reason state.ModeExitReason) {
 
 	current := h.appState.ModeName()
 	if current != idle {
-		h.events.Publish(event.Event{Name: event.ModeEnter, Mode: current})
+		h.publishModeEnter(current)
 	}
 
 	h.publishedMode = current

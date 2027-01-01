@@ -211,6 +211,7 @@ func watchLineFor(evt event.Event) ipc.WatchLine {
 		Seq:      evt.Seq,
 		Event:    string(evt.Name),
 		Mode:     evt.Mode,
+		VimState: evt.VimState,
 		Reason:   string(evt.Reason),
 		Action:   evt.Action,
 		BundleID: evt.BundleID,

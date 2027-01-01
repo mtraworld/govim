@@ -30,6 +30,7 @@ const (
 	extensionStrategyReport    extensionName = "strategy reporting"
 	extensionScopeReport       extensionName = "capture scope reporting"
 	extensionSelectionRegion   extensionName = "selection region reporting"
+	extensionVimStateReport    extensionName = "vim state reporting"
 )
 
 // selectionTracker is a mode that tracks a selection apart from the real
@@ -165,6 +166,13 @@ type selectionRegionReporter interface {
 	// SelectionRegion returns the region in global coordinates, or false if
 	// nothing is narrowed yet.
 	SelectionRegion() (image.Rectangle, bool)
+}
+
+// vimStateReporter is a mode with states of its own, such as vim's visual.
+// Hooks, watch and status report it.
+type vimStateReporter interface {
+	// ActiveVimState returns the session's state, or "" with no session.
+	ActiveVimState() string
 }
 
 // activeModeExtension returns the active mode as extension T, or false if no

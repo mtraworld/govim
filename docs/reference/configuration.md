@@ -356,6 +356,7 @@ on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not loa
 | ------ | ---- | ------- | --------- |
 | `on_mode_enter` | string/array | none | A mode opens |
 | `on_mode_exit` | string/array | none | A mode closes, including on the way into another one |
+| `on_vim_state_change` | string/array | none | Vim mode changes state, such as from `normal` to `visual` |
 | `on_select` | string/array | none | A step you take moves a mode's target, such as a hint label, a grid cell or a recursive grid level, or a `snap` moves the cursor |
 | `on_app_focus` | string/array | none | Another application comes to the front |
 | `on_enable` | string/array | none | Neru resumes, such as on `neru start` |
@@ -409,7 +410,8 @@ events listed beside it.
 | Variable | Set for | Value |
 | -------- | ------- | ----- |
 | `NERU_EVENT` | every hook | The event, such as `mode_enter` |
-| `NERU_MODE` | `on_mode_enter`, `on_mode_exit`, `on_select` | The mode, named as `neru status` names it |
+| `NERU_MODE` | `on_mode_enter`, `on_mode_exit`, `on_vim_state_change`, `on_select` | The mode, named as `neru status` names it |
+| `NERU_VIM_STATE` | `on_mode_enter`, `on_vim_state_change` | Vim mode's state, such as `normal` or `visual`, as `vim_state` in `neru status --json`. Unset in other modes |
 | `NERU_REASON` | `on_mode_exit` | `completed` after a selection, `switched` when another mode opens in its place, else `canceled` |
 | `NERU_ACTION` | `on_mode_exit`, `on_select` | The action the selection ran, such as `left_click`, or `left_click,left_click` for a chain, or `snap` for a snap. `on_mode_exit` sees it only when `NERU_REASON` is `completed`. Unset when it ran none, such as for a binding with no `--action` |
 | `NERU_BUNDLE_ID` | `on_app_focus` | The application, as `bundle_id` names it |
@@ -440,8 +442,10 @@ command.
   apart from key handling.
 - A busy hook misses events. An event raised while its hook is still running
   does not start that hook again. So a hook cannot keep another program in
-  step with every change. Use it to act on an event. The same rule stops
-  `on_mode_enter = "grid"` from looping, so it enters grid once.
+  step with every change. Use it to act on an event, and
+  [`neru watch`](../guide/scripting.md#keep-a-status-bar-in-sync) to follow
+  state. The same rule stops `on_mode_enter = "grid"` from looping, so it
+  enters grid once.
 - Each hook runs once at a time, and hooks for different events can run
   together.
 - Two hooks that keep triggering each other loop until the config changes,

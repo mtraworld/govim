@@ -631,6 +631,9 @@
         },
         "sticky_modifiers": {
           "type": "string"
+        },
+        "vim_state": {
+          "type": "string"
         }
       },
       "required": [
@@ -793,6 +796,9 @@
             },
             "sticky_modifiers": {
               "type": "string"
+            },
+            "vim_state": {
+              "type": "string"
             }
           },
           "required": [
@@ -812,6 +818,9 @@
             "sticky_modifiers"
           ],
           "type": "object"
+        },
+        "vim_state": {
+          "type": "string"
         },
         "x": {
           "type": "integer"
