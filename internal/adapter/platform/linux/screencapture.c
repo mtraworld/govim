@@ -1,6 +1,13 @@
 #include "screencapture.h"
 
+#include <malloc.h>
 #include <sys/mman.h>
+
+#ifdef __GLIBC__
+// Returns freed X11 captures to the OS. Xlib gets them with malloc, and glibc
+// would keep blocks this size for reuse.
+__attribute__((constructor)) static void neru_capture_return_memory(void) { mallopt(M_MMAP_THRESHOLD, 1024 * 1024); }
+#endif
 
 void neru_capture_wipe(unsigned char *buf, size_t size) {
 	if (!buf) {
