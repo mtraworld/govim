@@ -11,22 +11,22 @@ import (
 
 // platformBackend returns CodeNotSupported for everything. No shipped target
 // builds this.
-func platformBackend() backend {
+func platformBackend() Backend {
 	refuse := func(image.Point, action.MouseButton, action.Modifiers) error {
 		return errNotSupported()
 	}
 
-	return backend{
-		heldButtons: func() []action.MouseButton { return nil },
-		releaseAll:  func() {},
-		click:       refuse,
-		down:        refuse,
-		up:          refuse,
-		move:        func(image.Point) error { return errNotSupported() },
-		scroll: func(int, int, action.Modifiers) error {
+	return Backend{
+		HeldButtons: func() []action.MouseButton { return nil },
+		ReleaseAll:  func() {},
+		Click:       refuse,
+		Down:        refuse,
+		Up:          refuse,
+		Move:        func(image.Point) error { return errNotSupported() },
+		Scroll: func(int, int, action.Modifiers) error {
 			return errNotSupported()
 		},
-		scrollDone: func() <-chan struct{} {
+		ScrollDone: func() <-chan struct{} {
 			done := make(chan struct{})
 			close(done)
 

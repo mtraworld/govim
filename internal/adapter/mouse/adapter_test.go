@@ -26,31 +26,31 @@ type recorder struct {
 	calls     []string
 }
 
-func (r *recorder) backend() backend {
-	return backend{
-		heldButtons: func() []action.MouseButton { return slices.Clone(r.held) },
-		releaseAll:  func() { r.calls = append(r.calls, releaseHeld) },
-		click: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
+func (r *recorder) backend() Backend {
+	return Backend{
+		HeldButtons: func() []action.MouseButton { return slices.Clone(r.held) },
+		ReleaseAll:  func() { r.calls = append(r.calls, releaseHeld) },
+		Click: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
 			r.calls = append(r.calls, button.String()+" click at "+point.String())
 
 			return nil
 		},
-		down: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
+		Down: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
 			r.calls = append(r.calls, button.String()+" down at "+point.String())
 
 			return nil
 		},
-		up: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
+		Up: func(point image.Point, button action.MouseButton, _ action.Modifiers) error {
 			r.calls = append(r.calls, button.String()+" up at "+point.String())
 
 			return nil
 		},
-		move: func(point image.Point) error {
+		Move: func(point image.Point) error {
 			r.calls = append(r.calls, "move to "+point.String())
 
 			return r.moveErr
 		},
-		scroll: func(deltaX, deltaY int, _ action.Modifiers) error {
+		Scroll: func(deltaX, deltaY int, _ action.Modifiers) error {
 			r.calls = append(r.calls, "scroll")
 
 			return r.scrollErr
@@ -95,7 +95,7 @@ func TestAdapter_ActionLeftClickEndsDrag(t *testing.T) {
 
 			rec := &recorder{held: testCase.held}
 
-			err := newAdapter(nil, rec.backend()).
+			err := NewAdapterWithBackend(nil, rec.backend()).
 				PerformActionAtPoint(t.Context(), action.TypeLeftClick, point, 0)
 			if err != nil {
 				t.Fatalf("PerformActionAtPoint(left_click) failed: %v", err)
@@ -132,7 +132,7 @@ func TestAdapter_ActionToggleHeld(t *testing.T) {
 
 			rec := &recorder{held: testCase.held}
 
-			err := newAdapter(nil, rec.backend()).
+			err := NewAdapterWithBackend(nil, rec.backend()).
 				PerformActionAtPoint(t.Context(), action.TypeRightMouseToggle, point, 0)
 			if err != nil {
 				t.Fatalf("PerformActionAtPoint(right_mouse_toggle) failed: %v", err)
@@ -150,7 +150,7 @@ func TestAdapter_ActionMoveMouse(t *testing.T) {
 
 	rec := &recorder{}
 
-	err := newAdapter(nil, rec.backend()).
+	err := NewAdapterWithBackend(nil, rec.backend()).
 		PerformActionAtPoint(t.Context(), action.TypeMoveMouse, image.Pt(3, 4), 0)
 	if err != nil {
 		t.Fatalf("PerformActionAtPoint(move_mouse) error = %v, want nil", err)
@@ -166,7 +166,7 @@ func TestAdapter_ActionMoveFails(t *testing.T) {
 
 	rec := &recorder{moveErr: errInjection}
 
-	err := newAdapter(nil, rec.backend()).
+	err := NewAdapterWithBackend(nil, rec.backend()).
 		PerformActionAtPoint(t.Context(), action.TypeMoveMouse, image.Pt(3, 4), 0)
 	if got := derrors.GetCode(err); got != derrors.CodeActionFailed {
 		t.Errorf("PerformActionAtPoint(move_mouse) error code = %v, want %v (error %v)",
@@ -179,7 +179,7 @@ func TestAdapter_ActionScrollRefused(t *testing.T) {
 
 	rec := &recorder{}
 
-	err := newAdapter(nil, rec.backend()).
+	err := NewAdapterWithBackend(nil, rec.backend()).
 		PerformActionAtPoint(t.Context(), action.TypeScroll, image.Pt(0, 0), 0)
 	if err == nil {
 		t.Fatal("PerformActionAtPoint(scroll) error = nil, want a refusal")
@@ -195,7 +195,7 @@ func TestAdapter_ScrollReleasesHeld(t *testing.T) {
 
 	rec := &recorder{held: []action.MouseButton{action.ButtonLeft}}
 
-	err := newAdapter(nil, rec.backend()).Scroll(t.Context(), 0, -10, 0)
+	err := NewAdapterWithBackend(nil, rec.backend()).Scroll(t.Context(), 0, -10, 0)
 	if err != nil {
 		t.Fatalf("Scroll() error = %v", err)
 	}
@@ -231,7 +231,10 @@ func TestAdapter_ScrollFailure(t *testing.T) {
 
 			rec := &recorder{scrollErr: testCase.scrollErr}
 
-			err := newAdapter(nil, rec.backend()).Scroll(t.Context(), 0, -10, action.ModCtrl)
+			err := NewAdapterWithBackend(
+				nil,
+				rec.backend(),
+			).Scroll(t.Context(), 0, -10, action.ModCtrl)
 			if got := derrors.GetCode(err); got != testCase.wantCode {
 				t.Errorf(
 					"Scroll() error code = %v, want %v (error %v)",
@@ -248,7 +251,7 @@ func TestAdapter_ReleaseHeldIdempotent(t *testing.T) {
 	t.Parallel()
 
 	rec := &recorder{}
-	adapter := newAdapter(nil, rec.backend())
+	adapter := NewAdapterWithBackend(nil, rec.backend())
 
 	for attempt := range 3 {
 		err := adapter.ReleaseHeldButtons(t.Context())
@@ -270,7 +273,7 @@ func TestAdapter_ReleaseHeldCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := newAdapter(nil, rec.backend()).ReleaseHeldButtons(ctx)
+	err := NewAdapterWithBackend(nil, rec.backend()).ReleaseHeldButtons(ctx)
 	if err == nil {
 		t.Fatal("ReleaseHeldButtons() on a canceled context error = nil, want an error")
 	}

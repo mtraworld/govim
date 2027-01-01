@@ -23,6 +23,8 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
+	"github.com/y3owk1n/neru/v2/internal/adapter/mouse"
+	"github.com/y3owk1n/neru/v2/internal/adapter/platform/mousestate"
 	"github.com/y3owk1n/neru/v2/internal/app"
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/config/loader"
@@ -846,6 +848,7 @@ type simAXPort struct {
 	// scrolling is a smooth scroll still going out, nil when there is none.
 	scrolling chan struct{}
 	releases  int
+	held      mousestate.Tracker
 
 	// clickErr is returned by each click at a point, as when the desktop
 	// refuses a synthetic click.
@@ -924,8 +927,47 @@ func (a *simAXPort) UpdateMissionControlDetection(enabled bool) {
 	a.mcDetection = enabled
 }
 
-func (a *simAXPort) PerformActionAtPoint(
-	_ context.Context,
+// Only the native posts are fake. The adapter resolves toggles and ends drags.
+func simMouseBackend(port *simAXPort) mouse.Backend {
+	post := func(phase action.MousePhase) func(image.Point, action.MouseButton, action.Modifiers) error {
+		return func(point image.Point, button action.MouseButton, mods action.Modifiers) error {
+			name, _ := action.MouseButtonName(button, phase)
+
+			kind, err := name.ToType()
+			if err != nil {
+				return err
+			}
+
+			err = port.PostAction(kind, point, mods)
+			if err != nil {
+				return err
+			}
+
+			switch phase {
+			case action.PhaseDown:
+				port.held.SetDown(button, point, mods)
+			case action.PhaseUp:
+				port.held.Clear(button)
+			case action.PhaseClick, action.PhaseToggle:
+			}
+
+			return nil
+		}
+	}
+
+	return mouse.Backend{
+		HeldButtons: port.held.HeldButtons,
+		ReleaseAll:  port.ReleaseHeldButtons,
+		Click:       post(action.PhaseClick),
+		Down:        post(action.PhaseDown),
+		Up:          post(action.PhaseUp),
+		Move:        func(point image.Point) error { return port.PostAction(action.TypeMoveMouse, point, 0) },
+		Scroll:      port.Scroll,
+		ScrollDone:  port.ScrollDone,
+	}
+}
+
+func (a *simAXPort) PostAction(
 	actionType action.Type,
 	point image.Point,
 	modifiers action.Modifiers,
@@ -944,7 +986,6 @@ func (a *simAXPort) PerformActionAtPoint(
 }
 
 func (a *simAXPort) Scroll(
-	_ context.Context,
 	deltaX, deltaY int,
 	modifiers action.Modifiers,
 ) error {
@@ -973,13 +1014,14 @@ func (a *simAXPort) ScrollDone() <-chan struct{} {
 	return done
 }
 
-func (a *simAXPort) ReleaseHeldButtons(_ context.Context) error {
+func (a *simAXPort) ReleaseHeldButtons() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	a.releases++
-
-	return nil
+	for _, button := range a.held.HeldButtons() {
+		a.held.Clear(button)
+	}
 }
 
 func (a *simAXPort) FocusedAppBundleID(_ context.Context) (string, error) {
@@ -1823,7 +1865,7 @@ func buildSimHarness(
 		app.WithOverlayPort(overlayPort),
 		app.WithSystemPort(simSystemPort{MockSystemPort: system, cursor: cursor}),
 		app.WithAccessibility(axPort),
-		app.WithMouse(axPort),
+		app.WithMouse(mouse.NewAdapterWithBackend(nil, simMouseBackend(axPort))),
 		app.WithVisionPort(vision),
 		app.WithClipboard(clipboard),
 		app.WithKeyFeed(keyFeed),

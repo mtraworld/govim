@@ -4,15 +4,15 @@ package mouse
 
 import "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux/inject"
 
-func platformBackend() backend {
-	return backend{
-		heldButtons: inject.HeldMouseButtons,
-		releaseAll:  inject.EnsureMouseUp,
-		click:       inject.ClickAtPoint,
-		down:        inject.MouseDownAtPoint,
-		up:          inject.MouseUpAtPoint,
-		move:        inject.MoveMouseToPoint,
-		scroll:      inject.ScrollAtCursor,
-		scrollDone:  inject.ScrollDone,
+func platformBackend() Backend {
+	return Backend{
+		HeldButtons: inject.HeldMouseButtons,
+		ReleaseAll:  inject.EnsureMouseUp,
+		Click:       inject.ClickAtPoint,
+		Down:        inject.MouseDownAtPoint,
+		Up:          inject.MouseUpAtPoint,
+		Move:        inject.MoveMouseToPoint,
+		Scroll:      inject.ScrollAtCursor,
+		ScrollDone:  inject.ScrollDone,
 	}
 }

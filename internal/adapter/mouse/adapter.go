@@ -12,37 +12,38 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
-// backend is one platform's mouse injection. Each backend_<os>.go builds one.
-type backend struct {
-	// heldButtons snapshots the process's tracker in release order.
-	heldButtons func() []action.MouseButton
-	releaseAll  func()
-	click       func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	down        func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	up          func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
-	move        func(point image.Point) error
-	scroll      func(deltaX, deltaY int, modifiers action.Modifiers) error
-	scrollDone  func() <-chan struct{}
+// Backend is one platform's mouse injection. The simulation supplies its own.
+type Backend struct {
+	// HeldButtons snapshots the process's tracker in release order.
+	HeldButtons func() []action.MouseButton
+	ReleaseAll  func()
+	Click       func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	Down        func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	Up          func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
+	Move        func(point image.Point) error
+	Scroll      func(deltaX, deltaY int, modifiers action.Modifiers) error
+	ScrollDone  func() <-chan struct{}
 }
 
 // Adapter implements ports.MousePort.
 type Adapter struct {
 	logger  *zap.Logger
-	backend backend
+	backend Backend
 }
 
 // NewAdapter creates the mouse adapter for this platform. A nil logger is
 // replaced with a no-op.
 func NewAdapter(logger *zap.Logger) *Adapter {
-	return newAdapter(logger, platformBackend())
+	return NewAdapterWithBackend(logger, platformBackend())
 }
 
-func newAdapter(logger *zap.Logger, b backend) *Adapter {
+// NewAdapterWithBackend builds the same adapter around an injected backend.
+func NewAdapterWithBackend(logger *zap.Logger, backend Backend) *Adapter {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
 
-	return &Adapter{logger: logger.Named("mouse"), backend: b}
+	return &Adapter{logger: logger.Named("mouse"), backend: backend}
 }
 
 // PerformActionAtPoint executes a mouse action at the specified point.
@@ -88,9 +89,9 @@ func (a *Adapter) Scroll(
 		)
 	}
 
-	a.backend.releaseAll()
+	a.backend.ReleaseAll()
 
-	err := a.backend.scroll(deltaX, deltaY, modifiers)
+	err := a.backend.Scroll(deltaX, deltaY, modifiers)
 	if err != nil {
 		// derrors matches only the outermost code, so pass CodeNotSupported
 		// through unwrapped.
@@ -106,7 +107,7 @@ func (a *Adapter) Scroll(
 
 // ScrollDone returns a channel that closes once every scroll has gone out.
 func (a *Adapter) ScrollDone() <-chan struct{} {
-	return a.backend.scrollDone()
+	return a.backend.ScrollDone()
 }
 
 // ReleaseHeldButtons releases any mouse button this process still holds down.
@@ -116,7 +117,7 @@ func (a *Adapter) ReleaseHeldButtons(ctx context.Context) error {
 		return err
 	}
 
-	a.backend.releaseAll()
+	a.backend.ReleaseAll()
 
 	return nil
 }
@@ -133,7 +134,7 @@ func (a *Adapter) perform(
 	case isButton:
 		err = a.performButton(button, phase, point, modifiers)
 	case actionType == action.TypeMoveMouse || actionType == action.TypeMoveMouseRelative:
-		err = a.backend.move(point)
+		err = a.backend.Move(point)
 	case actionType == action.TypeScroll:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
@@ -163,15 +164,15 @@ func (a *Adapter) performButton(
 			return err
 		}
 
-		return a.backend.click(point, button, modifiers)
+		return a.backend.Click(point, button, modifiers)
 	}
 
 	if phase == action.PhaseUp ||
-		(phase == action.PhaseToggle && slices.Contains(a.backend.heldButtons(), button)) {
-		return a.backend.up(point, button, modifiers)
+		(phase == action.PhaseToggle && slices.Contains(a.backend.HeldButtons(), button)) {
+		return a.backend.Up(point, button, modifiers)
 	}
 
-	return a.backend.down(point, button, modifiers)
+	return a.backend.Down(point, button, modifiers)
 }
 
 // releaseForClick reports whether a full click should follow the releases.
@@ -181,14 +182,14 @@ func (a *Adapter) releaseForClick(
 	modifiers action.Modifiers,
 ) (bool, error) {
 	// A left click ends a left drag at the click point.
-	if button == action.ButtonLeft && slices.Contains(a.backend.heldButtons(), button) {
-		err := a.backend.up(point, button, modifiers)
-		a.backend.releaseAll()
+	if button == action.ButtonLeft && slices.Contains(a.backend.HeldButtons(), button) {
+		err := a.backend.Up(point, button, modifiers)
+		a.backend.ReleaseAll()
 
 		return false, err
 	}
 
-	a.backend.releaseAll()
+	a.backend.ReleaseAll()
 
 	return true, nil
 }

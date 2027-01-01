@@ -6,15 +6,15 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/windows"
 )
 
-func platformBackend() backend {
-	return backend{
-		heldButtons: windows.HeldMouseButtons,
-		releaseAll:  windows.EnsureMouseUp,
-		click:       windows.ClickAt,
-		down:        windows.MouseDown,
-		up:          windows.MouseUp,
-		move:        windows.MoveMouseTo,
-		scroll:      windows.ScrollWheel,
-		scrollDone:  windows.ScrollDone,
+func platformBackend() Backend {
+	return Backend{
+		HeldButtons: windows.HeldMouseButtons,
+		ReleaseAll:  windows.EnsureMouseUp,
+		Click:       windows.ClickAt,
+		Down:        windows.MouseDown,
+		Up:          windows.MouseUp,
+		Move:        windows.MoveMouseTo,
+		Scroll:      windows.ScrollWheel,
+		ScrollDone:  windows.ScrollDone,
 	}
 }
