@@ -54,7 +54,13 @@ func WaylandSyncMove(timeout time.Duration) bool {
 	if libeiPending.Swap(false) {
 		// The first answer can come before the compositor reads the libei event in
 		// the same turn of its loop, the second can't.
-		return wlrootsSync(timeout) && wlrootsSync(timeout)
+		for range 2 {
+			if !wlrootsSync(timeout) {
+				return false
+			}
+		}
+
+		return true
 	}
 
 	return wlrootsSyncMove(timeout)
