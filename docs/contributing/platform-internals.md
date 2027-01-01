@@ -49,7 +49,7 @@ the footnotes below give the mechanism behind its limits.
 | **Modified scroll (`--modifier`)** | `CGEventSetFlags` on every chunk | XTest key hold ⁶ | virtual keyboard + virtual pointer (uinput on Hyprland ⁸) | libei | `SendInput` key hold ⁶ |
 | **Smooth cursor animation**   | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in | incl. relative, opt-in |
 | **Held-key glide (`held_repeat`)** | `CGEventPost` per tick | XTest per tick | virtual-pointer relative motion per tick | libei per tick | `SetCursorPos` per tick, one relative drag step while a button is held |
-| **Smooth scroll animation**   | continuous axis       | whole notches ³     | whole notches ³                                   | whole notches ³               | 120ths of a notch ³       |
+| **Smooth scroll animation**   | continuous axis       | whole notches ³     | whole notches ³                                   | whole notches ³               | whole notches ³           |
 | **Element discovery (hints)** | AXUIElement           | AT-SPI walk         | AT-SPI walk               | AT-SPI walk          | UIA, control view only    |
 | **Overlay**                   | NSPanel + CoreAnimation | X11 + Cairo       | layer-shell + Cairo       | layer-shell + Cairo  | DirectComposition + Direct2D (GDI fallback, and windows/arm64 is GDI only ⁹) |
 | **Global hotkeys**            | one shared CGEventTap | `XGrabKey`          | evdev proxy (`input` group) | evdev proxy (`input` group) | `RegisterHotKey`          |
@@ -87,22 +87,29 @@ Cairo, so it estimates.
 init systems get `ERR_NOT_SUPPORTED`
 ([Linux setup](../guide/linux.md#systemd-user-service)).
 
-³ **Smooth scroll granularity.** Windows sends 120ths of a notch. Linux sends
-whole notches of 120 px, rounded, at least one, with smooth scroll on or off.
-Only whole notches scroll every app as far as a real wheel. Apps scale any
-other Wayland distance their own way (Firefox 13 times as far as asked, GTK4
-2.5 times), and GNOME holds back part of a notch until the rest arrives.
-On wlroots and libei each notch is one event (Firefox moves at most a page per
-event). When a scroll would take more than 1000 events, or 50 in one animation
-frame, each event carries more. GNOME splits such an event into one per notch,
-so there it goes out as a distance. A scroll of more than 50 events goes out 50
-at a time, 9 ms apart. After a longer burst KDE delivered the next scrolls late
-or not at all. Scrolls sent meanwhile wait and run in order. One going the same
-way as the scroll waiting before it joins that one. On Linux a click waits for a
-long or smooth scroll that holds a modifier, because it would carry that modifier
-too.
-A click with a modifier also waits for plain scrolls, because they would carry
-its modifier.
+³ **Smooth scroll granularity.** Linux and Windows send whole notches, rounded, at
+least one, with smooth scroll on or off. Only whole notches scroll every app as
+far as a real wheel.
+
+On Windows a notch counts as 100 px, which is what it scrolls Edge with the
+default of three lines. List views and rich text boxes do nothing for half a
+notch, and WPF scrolls a full step for any part of one. WPF also scrolls one step
+for notches that Windows has added up, so notches go out one by one, 10 ms apart.
+A scroll of more than 16 sends 16 events of several notches. With smooth scroll
+on, a frame of more than four sends one event.
+
+On Linux a notch counts as 120 px. Apps scale any other Wayland distance their
+own way (Firefox 13 times as far as asked, GTK4 2.5 times), and GNOME holds back
+part of a notch until the rest arrives. On wlroots and libei each notch is one
+event (Firefox moves at most a page per event). When a scroll would take more
+than 1000 events, or 50 in one animation frame, each event carries more. GNOME
+splits such an event into one per notch, so there it goes out as a distance. A
+scroll of more than 50 events goes out 50 at a time, 9 ms apart. After a longer
+burst KDE delivered the next scrolls late or not at all. Scrolls sent meanwhile
+wait and run in order. One going the same way as the scroll waiting before it
+joins that one. On Linux a click waits for a long or smooth scroll that holds a
+modifier, because it would carry that modifier too. A click with a modifier also
+waits for plain scrolls, because they would carry its modifier.
 
 ⁴ **Screen capture.** X11, wlroots and Windows capture without a prompt. KWin
 supports neither protocol, so KDE uses the `org.freedesktop.portal.ScreenCast`

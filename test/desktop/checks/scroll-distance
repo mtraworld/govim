@@ -2,9 +2,6 @@
 # One j scrolls the page as far as one notch of the mouse wheel.
 set -euo pipefail
 m=$1; . ./lib.sh
-case $kind in
-  windows) echo "Windows scrolls by the pixel"; exit 77 ;;
-esac
 start_neru; open_page
 niwa click "$m" 500 700 # the page gets the keys and the pointer
 top() { sees $magenta | awk '{ print $2 }'; }

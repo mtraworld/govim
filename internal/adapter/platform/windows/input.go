@@ -69,22 +69,20 @@ const (
 
 	wheelDelta = 120
 
-	// scrollPixelsPerNotch maps pixel deltas to wheel notches. Linux uses the
-	// same figure for X11 button clicks.
-	scrollPixelsPerNotch = 30
-	// wheelUnitsPerPixel is that mapping in mouseData units, 120 per notch.
-	// Apps accumulate fractions like a high resolution wheel.
-	wheelUnitsPerPixel = wheelDelta / scrollPixelsPerNotch
-	// maxWheelRecord is the largest whole notch count that fits the signed
-	// 16 bit wheel delta. Larger values wrap and scroll short or backwards.
-	maxWheelRecord = math.MaxInt16 / wheelDelta * wheelDelta
+	// scrollPixelsPerNotch is how far one notch scrolls Chromium with Windows'
+	// default of three lines.
+	scrollPixelsPerNotch = 100
+	// maxRecordNotches is the most notches that fit the signed 16 bit wheel
+	// delta. Larger values wrap and scroll short or backwards.
+	maxRecordNotches = math.MaxInt16 / wheelDelta
 	// maxWheelRecords is the most records one scroll sends on an axis. They take
-	// under 0.1 s and move a browser about 437,000 px.
+	// 0.15 s and move a browser about 437,000 px.
 	maxWheelRecords = 16
-	maxWheelUnits   = maxWheelRecord * maxWheelRecords
+	maxWheelNotches = maxRecordNotches * maxWheelRecords
 	// wheelRecordGap separates two records. Windows adds up the ones an app
-	// hasn't read yet, and two full ones wrap to a small scroll the other way.
-	wheelRecordGap = 5 * time.Millisecond
+	// hasn't read yet. WPF then scrolls one step for both, and two full ones wrap
+	// to a small scroll the other way. WPF still lost steps at 5 ms.
+	wheelRecordGap = 10 * time.Millisecond
 )
 
 // mouseInput and input mirror Win32 MOUSEINPUT/INPUT on 64-bit Windows (40 bytes).
@@ -544,33 +542,49 @@ type wheelEvent struct {
 	data  uint32
 }
 
-// wheelEvents turns a pixel scroll delta into wheel records. Neru's convention
-// is positive deltaY up and positive deltaX left (macOS, X11 buttons 4 and 6).
-// MOUSEEVENTF_HWHEEL reads positive as right, so horizontal is negated.
-func wheelEvents(deltaX, deltaY int) []wheelEvent {
-	return wheelRecords(deltaY*wheelUnitsPerPixel, -deltaX*wheelUnitsPerPixel)
+// wheelNotches rounds delta pixels to whole notches, at least one unless it's 0.
+//
+// Only whole notches scroll every app as far as a real wheel. List views and
+// rich text boxes do nothing for half a notch, and WPF scrolls a full step for
+// any part of one.
+func wheelNotches(delta int) int {
+	notches := int(math.Round(float64(delta) / scrollPixelsPerNotch))
+
+	switch {
+	case notches == 0 && delta > 0:
+		return 1
+	case notches == 0 && delta < 0:
+		return -1
+	default:
+		return notches
+	}
 }
 
-// wheelRecords takes WHEEL_DELTA units with Win32 signs. A zero axis sends
-// nothing.
-func wheelRecords(vertical, horizontal int) []wheelEvent {
+// wheelEvents turns notches into wheel records (see appendWheelRecords).
+// Positive notchesY is up and positive notchesX is left, as on macOS and X11.
+// MOUSEEVENTF_HWHEEL reads positive as right, so horizontal is negated. A zero
+// axis sends nothing.
+func wheelEvents(notchesX, notchesY, maxRecords int) []wheelEvent {
 	var events []wheelEvent
 
-	events = appendWheelRecords(events, mouseeventfWheel, vertical)
-	events = appendWheelRecords(events, mouseeventfHWheel, horizontal)
+	events = appendWheelRecords(events, mouseeventfWheel, notchesY, maxRecords)
+	events = appendWheelRecords(events, mouseeventfHWheel, -notchesX, maxRecords)
 
 	return events
 }
 
-// appendWheelRecords splits one axis into records of at most maxWheelRecord
-// units, so long scrolls like go_top don't wrap. It stops at maxWheelUnits.
-func appendWheelRecords(events []wheelEvent, flags uint32, units int) []wheelEvent {
-	units = min(max(units, -maxWheelUnits), maxWheelUnits)
+// appendWheelRecords sends each notch of one axis in its own record, up to
+// maxRecords. Further notches share those records, and records are added only
+// when they don't fit. It stops at maxWheelNotches.
+func appendWheelRecords(events []wheelEvent, flags uint32, notches, maxRecords int) []wheelEvent {
+	notches = min(max(notches, -maxWheelNotches), maxWheelNotches)
+	distance := max(notches, -notches)
+	records := max(min(distance, maxRecords), (distance+maxRecordNotches-1)/maxRecordNotches)
 
-	for units != 0 {
-		step := min(max(units, -maxWheelRecord), maxWheelRecord)
-		events = append(events, wheelEvent{flags: flags, data: uint32(int32(step))})
-		units -= step
+	for ; records > 0; records-- {
+		step := notches / records
+		events = append(events, wheelEvent{flags: flags, data: uint32(int32(step * wheelDelta))})
+		notches -= step
 	}
 
 	return events
@@ -596,18 +610,20 @@ func sendWheelRecords(events []wheelEvent, send func(flags, data uint32) error) 
 // ScrollWheel scrolls at the cursor on both axes with exactly modifiers held
 // (see holdModifiers).
 //
-// With smooth_scroll.enabled the animator sends eased chunks, as on macOS and
-// Linux. Chunks are whole 120ths of a notch, finer than X11.
+// With smooth_scroll.enabled the animator sends eased chunks of whole notches,
+// as on Linux.
 func ScrollWheel(deltaX, deltaY int, modifiers action.Modifiers) error {
 	if deltaX == 0 && deltaY == 0 {
 		return nil
 	}
 
+	notchesX, notchesY := wheelNotches(deltaX), wheelNotches(deltaY)
+
 	anim, ok := currentAnimation()
 	if ok && anim.Scroll.Enabled {
 		scrollAnim.Animate(
-			deltaX,
-			deltaY,
+			notchesX*scrollPixelsPerNotch,
+			notchesY*scrollPixelsPerNotch,
 			modifiers,
 			anim.Scroll.Steps,
 			anim.Scroll.MaxDuration,
@@ -620,11 +636,11 @@ func ScrollWheel(deltaX, deltaY int, modifiers action.Modifiers) error {
 	// Cancel chunks scheduled before animation was switched off.
 	scrollAnim.Stop()
 
-	return scrollWheelNow(deltaX, deltaY, modifiers)
+	return scrollWheelNow(notchesX, notchesY, modifiers)
 }
 
 // scrollWheelNow injects the whole scroll at once.
-func scrollWheelNow(deltaX, deltaY int, modifiers action.Modifiers) error {
+func scrollWheelNow(notchesX, notchesY int, modifiers action.Modifiers) error {
 	hold, err := holdModifiers(modifiers)
 	if err != nil {
 		return err
@@ -632,7 +648,7 @@ func scrollWheelNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 	defer hold.release()
 
-	return sendWheelRecords(wheelEvents(deltaX, deltaY), sendMouseInput)
+	return sendWheelRecords(wheelEvents(notchesX, notchesY, maxWheelRecords), sendMouseInput)
 }
 
 // CurrentCursorPosition returns the current cursor location.

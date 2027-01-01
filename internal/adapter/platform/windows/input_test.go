@@ -46,15 +46,23 @@ func TestSendInputStructLayout(t *testing.T) {
 }
 
 // notches converts a signed wheel count into SendInput's two's-complement
-// mouseData, as wheelEvents does for a whole notch of pixels.
+// mouseData.
 func notches(count int) uint32 {
 	return uint32(int32(count) * wheelDelta)
 }
 
-// pixels converts a signed pixel delta into mouseData the same way
-// wheelEvents does, so scrollPixelsPerNotch pixels are one notch.
-func pixels(count int) uint32 {
-	return uint32(int32(count) * wheelUnitsPerPixel)
+func TestWheelNotches(t *testing.T) {
+	t.Parallel()
+
+	tests := map[int]int{
+		0: 0, 1: 1, -1: -1, 50: 1, -50: -1, 149: 1, 150: 2, -500: -5, 1_000_000: 10_000,
+	}
+
+	for pixels, want := range tests {
+		if got := wheelNotches(pixels); got != want {
+			t.Errorf("wheelNotches(%d) = %d, want %d", pixels, got, want)
+		}
+	}
 }
 
 // TestWheelEvents_NegatesHorizontal needs a sign flip because Neru's
@@ -63,36 +71,34 @@ func TestWheelEvents_NegatesHorizontal(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name   string
-		deltaX int
-		deltaY int
-		want   []wheelEvent
+		name     string
+		notchesX int
+		notchesY int
+		want     []wheelEvent
 	}{
 		{name: "no movement sends nothing"},
 		{
-			name:   "a notch's worth of pixels up is one positive wheel notch",
-			deltaY: scrollPixelsPerNotch,
-			want:   []wheelEvent{{flags: mouseeventfWheel, data: notches(1)}},
+			name:     "up is a positive wheel notch",
+			notchesY: 1,
+			want:     []wheelEvent{{flags: mouseeventfWheel, data: notches(1)}},
 		},
 		{
-			name:   "a pixel is a fraction of a notch, not a notch",
-			deltaY: 1,
-			want:   []wheelEvent{{flags: mouseeventfWheel, data: pixels(1)}},
+			name:     "left is a negative hwheel notch",
+			notchesX: 1,
+			want:     []wheelEvent{{flags: mouseeventfHWheel, data: notches(-1)}},
 		},
 		{
-			name:   "scroll left is a negative hwheel notch",
-			deltaX: scrollPixelsPerNotch,
-			want:   []wheelEvent{{flags: mouseeventfHWheel, data: notches(-1)}},
+			name:     "two notches are two records",
+			notchesX: -2,
+			want: []wheelEvent{
+				{flags: mouseeventfHWheel, data: notches(1)},
+				{flags: mouseeventfHWheel, data: notches(1)},
+			},
 		},
 		{
-			name:   "scroll right is a positive hwheel notch",
-			deltaX: -2 * scrollPixelsPerNotch,
-			want:   []wheelEvent{{flags: mouseeventfHWheel, data: notches(2)}},
-		},
-		{
-			name:   "both axes send vertical first",
-			deltaX: -scrollPixelsPerNotch,
-			deltaY: -scrollPixelsPerNotch,
+			name:     "both axes send vertical first",
+			notchesX: -1,
+			notchesY: -1,
 			want: []wheelEvent{
 				{flags: mouseeventfWheel, data: notches(-1)},
 				{flags: mouseeventfHWheel, data: notches(1)},
@@ -104,12 +110,12 @@ func TestWheelEvents_NegatesHorizontal(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := wheelEvents(testCase.deltaX, testCase.deltaY)
+			got := wheelEvents(testCase.notchesX, testCase.notchesY, maxWheelRecords)
 			if !slices.Equal(got, testCase.want) {
 				t.Fatalf(
 					"wheelEvents(%d, %d) = %+v, want %+v",
-					testCase.deltaX,
-					testCase.deltaY,
+					testCase.notchesX,
+					testCase.notchesY,
 					got,
 					testCase.want,
 				)
@@ -122,48 +128,57 @@ func TestWheelEvents_LongScrollSplit(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		deltaX    int
-		deltaY    int
-		flags     uint32
-		wantUnits int32
+		name        string
+		notches     int
+		maxRecords  int
+		wantRecords int
+		wantNotches int
 	}{
-		{name: "go_top", deltaY: 1_000_000, flags: mouseeventfWheel, wantUnits: maxWheelUnits},
-		{name: "go_bottom", deltaY: -1_000_000, flags: mouseeventfWheel, wantUnits: -maxWheelUnits},
-		{name: "9000 px up", deltaY: 9_000, flags: mouseeventfWheel, wantUnits: 36_000},
-		{name: "9000 px left", deltaX: 9_000, flags: mouseeventfHWheel, wantUnits: -36_000},
-		{name: "9000 px right", deltaX: -9_000, flags: mouseeventfHWheel, wantUnits: 36_000},
+		{"half a page", -5, maxWheelRecords, 5, -5},
+		{"more notches than records", 20, maxWheelRecords, 16, 20},
+		{"go_top", 10_000, maxWheelRecords, 16, maxWheelNotches},
+		{"go_bottom", -10_000, maxWheelRecords, 16, -maxWheelNotches},
+		{"more notches than one record holds", 300, 1, 2, 300},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			var total int32
+			events := wheelEvents(0, testCase.notches, testCase.maxRecords)
+			total := 0
 
-			for _, event := range wheelEvents(testCase.deltaX, testCase.deltaY) {
+			for _, event := range events {
 				// Apps read the low 16 bits, signed.
-				delta := int32(int16(event.data))
-				if event.flags != testCase.flags || delta != int32(event.data) ||
-					(delta < 0) != (testCase.wantUnits < 0) {
-					t.Fatalf("wheelEvents(%d, %d) sent %+v, which an application reads as %d",
-						testCase.deltaX, testCase.deltaY, event, delta)
+				delta := int(int16(event.data))
+				if delta != int(int32(event.data)) || delta%wheelDelta != 0 {
+					t.Errorf("sent %+v, which an application reads as %d", event, delta)
 				}
 
-				total += delta
+				total += delta / wheelDelta
 			}
 
-			if total != testCase.wantUnits {
-				t.Errorf("wheelEvents(%d, %d) travels %d units, want %d",
-					testCase.deltaX, testCase.deltaY, total, testCase.wantUnits)
+			if len(events) != testCase.wantRecords || total != testCase.wantNotches {
+				t.Errorf("%d records travel %d notches, want %d records and %d notches",
+					len(events), total, testCase.wantRecords, testCase.wantNotches)
 			}
 		})
 	}
 }
 
+func TestFrameEvents(t *testing.T) {
+	t.Parallel()
+
+	for notches, want := range map[int]int{1: 1, 4: 4, -4: 4, 5: 1, 273: 1, 274: 2} {
+		if got := len(frameEvents(0, notches)); got != want {
+			t.Errorf("frameEvents(0, %d) has %d records, want %d", notches, got, want)
+		}
+	}
+}
+
 // Two full records with no gap between them scroll the wrong way.
 func TestSendWheelRecords(t *testing.T) {
-	events := wheelEvents(0, -20_000)
+	events := wheelEvents(0, -3, maxWheelRecords)
 
 	tests := []struct {
 		name     string

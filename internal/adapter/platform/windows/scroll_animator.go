@@ -9,10 +9,9 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// scrollGranularity is the smallest wheel step in caller pixels: one wheel
-// unit (1/120 of a notch), a quarter pixel. It lets scrolls animate below a
-// notch like Wayland, which X11 can't.
-const scrollGranularity = 1.0 / wheelUnitsPerPixel
+// maxFrameNotches is the most notches an animation frame sends one by one. More
+// go out as one record, or the waits between them would slow down long scrolls.
+const maxFrameNotches = 4
 
 // sendInputScrollSession injects wheel events through SendInput, holding a
 // modifier for the whole animation.
@@ -29,17 +28,25 @@ func newSendInputScrollSession(modifiers action.Modifiers) (scrollanim.Session, 
 	return &sendInputScrollSession{hold: hold}, nil
 }
 
-// Granularity is one wheel unit, so chunks convert to mouseData exactly.
-func (s *sendInputScrollSession) Granularity() float64 { return scrollGranularity }
+// Granularity is one notch (see wheelNotches).
+func (s *sendInputScrollSession) Granularity() float64 { return scrollPixelsPerNotch }
 
-// Inject sends one chunk as wheel records.
+// Inject sends one chunk.
 func (s *sendInputScrollSession) Inject(deltaX, deltaY float64) error {
-	// Same signs as wheelEvents. Positive deltaY is up, positive deltaX is
-	// left, so only X is negated.
-	return sendWheelRecords(wheelRecords(
-		int(math.Round(deltaY*wheelUnitsPerPixel)),
-		int(math.Round(-deltaX*wheelUnitsPerPixel)),
+	return sendWheelRecords(frameEvents(
+		int(math.Round(deltaX/scrollPixelsPerNotch)),
+		int(math.Round(deltaY/scrollPixelsPerNotch)),
 	), sendMouseInput)
+}
+
+// frameEvents returns the wheel records of one animation frame.
+func frameEvents(notchesX, notchesY int) []wheelEvent {
+	maxRecords := 1
+	if max(notchesX, -notchesX, notchesY, -notchesY) <= maxFrameNotches {
+		maxRecords = maxFrameNotches
+	}
+
+	return wheelEvents(notchesX, notchesY, maxRecords)
 }
 
 // Close releases the modifier hold.
@@ -50,7 +57,7 @@ func (s *sendInputScrollSession) Close() {
 // scrollAnim spreads every animated scroll over time.
 var scrollAnim = scrollanim.New(
 	newSendInputScrollSession,
-	func() int { return maxWheelUnits },
+	func() int { return maxWheelNotches },
 )
 
 // ScrollDone returns a channel that closes once every scroll has gone out.
