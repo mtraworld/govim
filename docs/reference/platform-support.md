@@ -221,8 +221,10 @@ A boundary is a requirement the platform imposes, not something Neru lacks.
 
 **Linux**: one gap.
 
-- **X11 scrolls in whole 30 px wheel notches**, at most 50 per scroll, so
-  `scroll_step` is rounded and `go_bottom` stops after 1500 px.
+- **X11 scrolls in whole 30 px wheel notches**, at most 1000 per scroll, so
+  `scroll_step` is rounded and `go_bottom` can stop before the end of an
+  extremely long page. Firefox and Chromium scroll about 114,000 px with 1000
+  notches.
 
 These are boundaries, not gaps:
 

@@ -100,61 +100,16 @@ func x11MouseUp(button action.MouseButton, modifiers action.Modifiers) error {
 	return nil
 }
 
+// x11ScrollAtCursor scrolls at once, up to maxScrollNotches. The longest scroll
+// takes about 40 ms to send.
 func x11ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
-	display, err := x11ActionDisplay()
+	session, err := newX11ScrollSession(modifiers)
 	if err != nil {
 		return err
 	}
-	defer C.neru_ax_close_display(display)
+	defer session.Close()
 
-	// Held across every click. Released before the display closes.
-	hold := x11HoldModifiers(display, modifiers)
-	defer hold.release()
-
-	// X11 scrolls with buttons 4 to 7. The click count is capped so a huge
-	// delta (ScrollStepFull=1000000) doesn't flood X11.
-	const maxClicks = maxScrollUnitsPerRequest
-
-	if deltaY != 0 {
-		yClicks := min(scrollNotches(deltaY), maxClicks)
-
-		for range yClicks {
-			const mouseButtonVerticalScroll = 4
-			button := C.uint(mouseButtonVerticalScroll)
-
-			if deltaY < 0 {
-				button = 5
-			}
-
-			if C.neru_ax_button(display, button, 1) == 0 ||
-				C.neru_ax_button(display, button, 0) == 0 {
-				return derrors.New(derrors.CodeActionFailed, "failed vertical scroll event on X11")
-			}
-		}
-	}
-
-	if deltaX != 0 {
-		xClicks := min(scrollNotches(deltaX), maxClicks)
-
-		for range xClicks {
-			const mouseButtonHorizontalScrollRight = 7
-			button := C.uint(mouseButtonHorizontalScrollRight)
-
-			if deltaX < 0 {
-				button = 6
-			}
-
-			if C.neru_ax_button(display, button, 1) == 0 ||
-				C.neru_ax_button(display, button, 0) == 0 {
-				return derrors.New(
-					derrors.CodeActionFailed,
-					"failed horizontal scroll event on X11",
-				)
-			}
-		}
-	}
-
-	return nil
+	return session.Inject(wholeNotches(deltaX), wholeNotches(deltaY))
 }
 
 // X11 scroll buttons, in the order a wheel reports them.
