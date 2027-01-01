@@ -5,8 +5,9 @@ set -euo pipefail
 m=$1; . ./lib.sh
 start_neru; open_page
 # Another shape too, since some desktops stretch what does not fit.
-size=1920x1080; [ "$kind" != windows ] || size=1920x1200
-niwa screen "$m" $size 1.5 > /dev/null
+size=1920x1080 scale=1.5
+case $kind in windows) size=1920x1200 ;; macos) scale=1 ;; esac # prepare sets 2 on macOS
+niwa screen "$m" $size $scale > /dev/null
 niwa key "$m" ctrl+shift+c
 grid_fills
 niwa key "$m" escape

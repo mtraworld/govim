@@ -3,6 +3,7 @@
 # focused_screen grid open on the second, and the pointer stays where it was.
 set -euo pipefail
 m=$1; . ./lib.sh
+[ "$kind" != macos ] || { echo "a macOS machine has one monitor"; exit 77; }
 niwa monitors "$m" 2 > /dev/null; sleep 1
 start_neru
 niwa open "$m" page.html --monitor 2 --wait 60

@@ -1,9 +1,10 @@
 #!/bin/bash
-# One j scrolls the page as far as one notch of the mouse wheel.
+# One j scrolls the page as far as one notch of the mouse wheel. On macOS the distance of a
+# notch depends on its speed, so there it is scroll_step.
 set -euo pipefail
 m=$1; . ./lib.sh
 start_neru; open_page
-niwa click "$m" 500 700 # the page gets the keys and the pointer
+click_page
 top() { sees $magenta | awk '{ print $2 }'; }
 moved() { # COMMAND... : how far it scrolls the page. Firefox ignores a notch now and then, a real one too.
   local now
@@ -13,10 +14,14 @@ moved() { # COMMAND... : how far it scrolls the page. Firefox ignores a notch no
   done
   sleep 0.5; echo $((start - $(top)))
 }
-start=$(top); wheel=$(moved niwa scroll "$m" down 1)
-start=$(top); back=$(moved niwa scroll "$m" up 1)
-[ "$back" = "-$wheel" ] || fail "the wheel scrolled $wheel px down and $back px back"
+if [ "$kind" = macos ]; then
+  wheel=100 # 50 points at scale 2
+else
+  start=$(top); wheel=$(moved niwa scroll "$m" down 1)
+  start=$(top); back=$(moved niwa scroll "$m" up 1)
+  [ "$back" = "-$wheel" ] || fail "the wheel scrolled $wheel px down and $back px back"
+fi
 niwa key "$m" ctrl+shift+s; sleep 1
-start=$(top); neru=$(moved niwa key "$m" j)
-echo "the wheel scrolled $wheel px, j scrolled $neru px"
-[ "$wheel" -gt 0 ] && [ "$((wheel - neru))" -ge -2 ] && [ "$((wheel - neru))" -le 2 ] || fail "j and the wheel do not scroll as far"
+start=$(top); key=$(moved niwa key "$m" j)
+echo "a notch is $wheel px, j scrolled $key px"
+[ "$wheel" -gt 0 ] && [ "$((wheel - key))" -ge -2 ] && [ "$((wheel - key))" -le 2 ] || fail "j and the wheel do not scroll as far"

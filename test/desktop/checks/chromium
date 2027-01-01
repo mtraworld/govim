@@ -1,16 +1,22 @@
 #!/bin/bash
 # Chromium places its page in other units than Firefox on a scaled monitor. The label is
-# in the middle of the button there too.
+# in the middle of the button there too. On macOS, Neru has to turn its accessibility on.
 set -euo pipefail
 m=$1; . ./lib.sh
 [ "$kind" != windows ] || { echo "the other checks use Edge, which is Chromium"; exit 77; }
-chromium=$(niwa run "$m" sh -c 'command -v chromium-browser || command -v chromium') # Fedora, Debian
+size=1920x1200 scales="1.6 2" close=ctrl+w flags="--force-renderer-accessibility --password-store=basic"
+if [ "$kind" = macos ]; then
+  chromium="/Users/lab/chrome.app/Contents/MacOS/Google Chrome for Testing"
+  size=2560x1600 scales="1 2" close=super+w flags=--use-mock-keychain
+else
+  chromium=$(niwa run "$m" sh -c 'command -v chromium-browser || command -v chromium') # Fedora, Debian
+fi
 start_neru
-for scale in 1.6 2; do
-  niwa screen "$m" 1920x1200 $scale > /dev/null
-  niwa app "$m" "$chromium" --force-renderer-accessibility --no-first-run --password-store=basic file:///opt/neru/page.html
+for scale in $scales; do
+  niwa screen "$m" $size $scale > /dev/null
+  niwa app "$m" "$chromium" $flags --no-first-run --no-default-browser-check file:///opt/neru/page.html
   click_hint
   niwa key "$m" escape
-  niwa key "$m" ctrl+w
+  niwa key "$m" $close
   gone $green || fail "Chromium did not close"
 done

@@ -188,7 +188,7 @@ run time is in the [Linux setup guide](../guide/linux.md).
 | Unit | shared Go logic, using mocks from `internal/ports/mocks` | `*_test.go`, none | `just test-unit` |
 | Contract | ports and adapters agree on error semantics such as `CodeNotSupported` | `*_test.go`, an OS tag where needed | `just test-unit` |
 | Integration | real OS behavior | `*_integration_<os>_test.go`, `integration && <os>` | `just test-integration` |
-| Desktop | Neru on five Linux desktops and Windows, by what is on the screen | `test/desktop/checks/*`, none | `cd test/desktop && niwa check` |
+| Desktop | Neru on five Linux desktops, macOS and Windows, by what is on the screen | `test/desktop/checks/*`, none | `cd test/desktop && niwa check` |
 | Architecture | the guardrails in `internal/architecture/`, from package boundaries to generated docs, indexed in [doc.go](../../internal/architecture/doc.go) | `*_test.go`, none | `just test-unit` |
 
 When you stub a platform feature, update the subsystem's contract test, or
@@ -234,16 +234,16 @@ and resets the machine before each check.
 
 | Check | What it does |
 | ----- | ------------ |
-| `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
+| `hints` | Presses the hints hotkey, types the label of a button in the browser, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
 | `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
-| `scroll-distance` | One `j` must scroll Firefox as far as one notch of the mouse wheel. |
+| `scroll-distance` | One `j` must scroll the browser as far as one notch of the mouse wheel. On macOS a notch has no fixed distance, so `j` must scroll `scroll_step`. |
 | `long-page` | Scrolls to the end of a page of 30,000 px with `Shift+G`. The page must get there and take a key within seconds. |
-| `modifiers` | Scrolls with Ctrl, which must zoom the page. Then taps Super in a mode, which must open nothing. After the mode, the page must get a letter without a modifier. |
+| `modifiers` | Scrolls with Ctrl, which must zoom the page. Safari does not zoom, so there the page must get the scroll with Ctrl. Then taps Super in a mode, which must open nothing. After the mode, the page must get a letter without a modifier. |
 | `window-grid` | Opens the recursive grid with `--capture-scope window`. It must end where the window does. |
 | `scroll` | Scrolls down with `j`, then to the end of the page with `Shift+G`. The page must not get the keys during scroll mode, and must get them after `Escape`. |
-| `scale` | Sets the monitor to 160%. The label must be drawn in the middle of the button, and typing it must click the button. |
+| `scale` | Sets the monitor to 160%, or 100% on macOS, where the other checks use 200%. The label must be drawn in the middle of the button, and typing it must click the button. |
 | `resize` | Gives the monitor another size and scale while Neru runs. The next grid must fill it, and a label must be in the middle of the button. |
-| `chromium` | Opens the page in Chromium at 160% and 200%. The label must be drawn in the middle of the button, and typing it must click the button. |
+| `chromium` | Opens the page in Chromium at 160% and 200%, or in Chrome at 100% and 200% on macOS. The label must be drawn in the middle of the button, and typing it must click the button. |
 | `second-monitor` | Gives the second monitor another scale than the first, and opens the page there. Hints and the recursive grid must open on that monitor only, fit it, and click the button. A grid on the first monitor must stay off the second. |
 | `focused-monitor` | Puts the page on the second monitor and the pointer on the first. Hints and a `focused_screen` grid must open on the second, and the pointer must stay where it was. |
 | `integration` | Runs the integration tests that need a display server, on Sway and X11. A test that skips for any reason but the other display server fails the check. |
@@ -271,9 +271,19 @@ name the machine:
 niwa check windows
 ```
 
-The desktop checks do not cover macOS, or the integration tests of the packages
-that `build-neru` does not list. The `test` jobs run those with no display
-server.
+All but `second-monitor`, `focused-monitor`, `integration` and `compositor` also
+run on macOS 27, with Safari. That machine has one monitor. It needs niwa 0.3.0
+or newer and a Mac with Apple silicon, so CI cannot run it.
+[Build the machine](https://github.com/y3owk1n/niwa/blob/main/docs/macos.md)
+once, and name it:
+
+```bash
+niwa check macos
+```
+
+The desktop checks leave out the integration tests for macOS and Windows, and
+those of the packages that `build-neru` does not list. The `test` jobs run them,
+but the tests that need a desktop skip there.
 
 ## Debugging
 

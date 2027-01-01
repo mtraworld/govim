@@ -3,6 +3,7 @@
 # use, reach the button there, and show nothing on the other one.
 set -euo pipefail
 m=$1; . ./lib.sh
+[ "$kind" != macos ] || { echo "a macOS machine has one monitor"; exit 77; }
 niwa monitors "$m" 2 > /dev/null; sleep 1
 size=1280x800; [ "$kind" != windows ] || size=1920x1080
 niwa screen "$m" $size 1.25 --monitor 2 > /dev/null
@@ -18,6 +19,6 @@ gone $orange 2 || fail "the grid stays after Escape"
 
 niwa move "$m" 300 500
 # A machine that draws in software can be too slow for one try on GNOME.
-niwa run --wait 10 "$m" neru query cursor > /dev/null || fail "Neru does not find the pointer"
+niwa run --wait 10 "$m" $neru query cursor > /dev/null || fail "Neru does not find the pointer"
 niwa key "$m" ctrl+shift+c
 grid_fills 1
