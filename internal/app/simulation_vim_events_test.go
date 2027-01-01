@@ -64,7 +64,7 @@ func TestSimulation_VimStateChanges(t *testing.T) {
 		{[]string{keyvocab.KeyEscape}, vimStateNormal, vimNormalMode},
 		{[]string{"s"}, "jump", "JUMP"},
 		{[]string{"Ctrl+c"}, vimStateNormal, vimNormalMode},
-		{[]string{"Shift+r"}, "replace", vimNormalMode},
+		{[]string{"Shift+r"}, "replace", "REPLACE"},
 		{[]string{keyvocab.KeyEscape}, vimStateNormal, vimNormalMode},
 		{[]string{"i", "a", "b"}, "insert", vimInsertMode},
 		{[]string{keyvocab.KeyEscape}, vimStateNormal, vimNormalMode},

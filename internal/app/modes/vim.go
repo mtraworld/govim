@@ -1466,6 +1466,8 @@ func (s *vimSession) chip() (string, ports.VimModeKind) {
 	switch s.state() {
 	case vimStateInsert:
 		return "INSERT", ports.VimModeOther
+	case vimStateReplace:
+		return "REPLACE", ports.VimModeOther
 	case vimStateCommand:
 		return "COMMAND", ports.VimModeOther
 	case vimStateJump:
@@ -1476,7 +1478,7 @@ func (s *vimSession) chip() (string, ports.VimModeKind) {
 		return "V-LINE", ports.VimModeVisual
 	case vimStateVisualBlock:
 		return "V-BLOCK", ports.VimModeVisual
-	case vimStateNormal, vimStateReplace:
+	case vimStateNormal:
 		if s.machine.Pending() {
 			return "PENDING", ports.VimModeOther
 		}
