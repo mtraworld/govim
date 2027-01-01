@@ -30,7 +30,7 @@ func (capture *waylandEvdevCapture) startHotplugWatcher() {
 		return
 	}
 
-	inotifyFd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK)
+	inotifyFd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK | syscall.IN_CLOEXEC)
 	if err != nil {
 		if capture.logger != nil {
 			capture.logger.Debug(
