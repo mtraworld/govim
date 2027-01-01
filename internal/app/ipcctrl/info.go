@@ -104,6 +104,7 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		CursorFollowSelection: mode.CursorFollowSelection,
 		SavedCursorSlots:      c.savedCursorSlots(),
 		StickyModifiers:       mode.StickyModifiers,
+		HeldMouseButtons:      mode.HeldMouseButtons,
 	}, true
 }
 

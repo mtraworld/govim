@@ -4,7 +4,9 @@ import (
 	"context"
 	"image"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 
 	"go.uber.org/zap"
 
@@ -35,6 +37,10 @@ type Adapter struct {
 	// hold. Mode exit takes only holdsMu so it never waits for a plain click.
 	postMu  sync.Mutex
 	holdsMu sync.Mutex
+
+	// Status reads the last settled result under the mode lock. It must
+	// neither wait for an in-flight post nor see a press that can roll back.
+	published atomic.Pointer[string]
 }
 
 // NewAdapter creates the mouse adapter for this platform. A nil logger is
@@ -49,7 +55,15 @@ func NewAdapterWithBackend(logger *zap.Logger, backend Backend) *Adapter {
 		logger = zap.NewNop()
 	}
 
-	return &Adapter{logger: logger.Named("mouse"), backend: backend}
+	a := &Adapter{logger: logger.Named("mouse"), backend: backend}
+	a.published.Store(new(buttonNames(backend.HeldButtons())))
+
+	return a
+}
+
+// HeldMouseButtons returns the last settled set.
+func (a *Adapter) HeldMouseButtons() string {
+	return *a.published.Load()
 }
 
 // PerformActionAtPoint executes a mouse action at the specified point.
@@ -128,11 +142,32 @@ func (a *Adapter) ReleaseHeldButtons(ctx context.Context) error {
 	return nil
 }
 
+func buttonNames(buttons []action.MouseButton) string {
+	names := make([]string, len(buttons))
+	for i, button := range buttons {
+		names[i] = button.String()
+	}
+
+	return strings.Join(names, ",")
+}
+
+// publishHeldButtons runs under holdsMu even on failure. A release can succeed
+// despite an error, and cleanup can leave a button held for the next retry.
+func (a *Adapter) publishHeldButtons() {
+	held := buttonNames(a.backend.HeldButtons())
+	if held == a.HeldMouseButtons() {
+		return
+	}
+
+	a.published.Store(new(held))
+}
+
 func (a *Adapter) releaseAll() {
 	a.holdsMu.Lock()
 	defer a.holdsMu.Unlock()
 
 	a.backend.ReleaseAll()
+	a.publishHeldButtons()
 }
 
 func (a *Adapter) perform(
@@ -185,6 +220,7 @@ func (a *Adapter) performButton(
 
 	a.holdsMu.Lock()
 	defer a.holdsMu.Unlock()
+	defer a.publishHeldButtons()
 
 	if phase == action.PhaseUp ||
 		(phase == action.PhaseToggle && slices.Contains(a.backend.HeldButtons(), button)) {
@@ -202,6 +238,7 @@ func (a *Adapter) releaseForClick(
 ) (bool, error) {
 	a.holdsMu.Lock()
 	defer a.holdsMu.Unlock()
+	defer a.publishHeldButtons()
 
 	// A left click ends a left drag at the click point.
 	if button == action.ButtonLeft && slices.Contains(a.backend.HeldButtons(), button) {

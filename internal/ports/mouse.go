@@ -17,6 +17,10 @@ import (
 // A platform with no injection path refuses every call, and the mouse_buttons
 // and scroll capability entries must agree.
 type MousePort interface {
+	// HeldMouseButtons reports settled Neru holds in release order, comma
+	// separated. Physical input is never included.
+	HeldMouseButtons() string
+
 	// PerformActionAtPoint executes a mouse action at the specified point.
 	//
 	// A left click while left is held ends that drag at the point. Any other

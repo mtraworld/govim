@@ -23,6 +23,7 @@ type ModeStatus struct {
 	// CursorFollowSelection is nil when the mode has no such setting.
 	CursorFollowSelection *bool
 	StickyModifiers       string
+	HeldMouseButtons      string
 }
 
 // ModeStatus reads every field in one hold, so a switch can't mix two modes.
@@ -34,6 +35,9 @@ func (h *Handler) ModeStatus() ModeStatus {
 		Mode:            h.appState.ModeName(),
 		VimState:        h.activeVimState(),
 		StickyModifiers: h.stickyModifiers().Canonical(),
+	}
+	if h.actionService != nil {
+		status.HeldMouseButtons = h.actionService.HeldMouseButtons()
 	}
 
 	if follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState); ok {

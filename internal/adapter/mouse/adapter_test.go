@@ -378,6 +378,10 @@ func TestAdapter_ClickAfterFailedRelease(t *testing.T) {
 		t.Fatalf("cleanups = %d, held = %v, calls = %q", releases, tracker.HeldButtons(), rec.calls)
 	}
 
+	if got := adapter.HeldMouseButtons(); got != "right" {
+		t.Errorf("held after failed cleanup = %q, want right", got)
+	}
+
 	err = adapter.PerformActionAtPoint(t.Context(), action.TypeRightClick, point, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -385,5 +389,50 @@ func TestAdapter_ClickAfterFailedRelease(t *testing.T) {
 
 	if tracker.AnyDown() || !slices.Equal(rec.calls, []string{"right click at (5,7)"}) {
 		t.Errorf("held = %v, calls = %q, want only the new click", tracker.HeldButtons(), rec.calls)
+	}
+
+	if got := adapter.HeldMouseButtons(); got != "" {
+		t.Errorf("held after retry = %q, want none", got)
+	}
+}
+
+// Status must not wait under the mode lock for a press that could roll back.
+func TestAdapter_HeldMouseButtonsDuringPress(t *testing.T) {
+	t.Parallel()
+
+	var tracker mousestate.Tracker
+	tracker.SetDown(action.ButtonLeft, image.Point{}, 0)
+
+	var adapter *Adapter
+
+	backend := (&recorder{}).backend()
+	backend.HeldButtons = tracker.HeldButtons
+	backend.Down = func(p image.Point, button action.MouseButton, mods action.Modifiers) error {
+		tracker.SetDown(button, p, mods)
+
+		status := make(chan string, 1)
+
+		go func() { status <- adapter.HeldMouseButtons() }()
+
+		select {
+		case got := <-status:
+			if got != "left" {
+				t.Errorf("held during post = %q, want left", got)
+			}
+		case <-time.After(time.Second):
+			t.Error("status waited for injection")
+		}
+
+		return nil
+	}
+	adapter = NewAdapterWithBackend(nil, backend)
+
+	err := adapter.PerformActionAtPoint(t.Context(), action.TypeRightMouseDown, image.Point{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := adapter.HeldMouseButtons(); got != "left,right" {
+		t.Errorf("held after post = %q, want left,right", got)
 	}
 }

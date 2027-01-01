@@ -111,7 +111,8 @@ func TestController_WatchStatusFirst(t *testing.T) {
 	}
 
 	status, isMap := snapshot["status"].(map[string]any)
-	if !isMap || status["mode"] != "idle" || status["enabled"] != true {
+	if !isMap || status["mode"] != "idle" || status["enabled"] != true ||
+		status["held_mouse_buttons"] != "" {
 		t.Fatalf(
 			"snapshot status = %v, want the status neru status --json prints",
 			snapshot["status"],

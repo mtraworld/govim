@@ -1374,6 +1374,7 @@ Without `--json` it prints these lines:
 | `cursor_follow_selection`   | bool or null | Set by [`toggle-cursor-follow-selection`](#neru-toggle-cursor-follow-selection). |
 | `saved_cursor_slots`        | object | The occupied [cursor slots](#cursor-slots), each `{"x": …, "y": …}`. Empty when none are saved. |
 | `sticky_modifiers`          | string | The sticky modifiers held, such as `cmd,shift`. Empty when none is. |
+| `held_mouse_buttons`        | string | The mouse buttons Neru holds, such as `left,middle`. Empty when none is. |
 | `capabilities`              | object | Per-subsystem support on this platform, as `neru doctor` reports it. |
 | `profile`                   | object | Which adapter serves each subsystem, and whether it needs CGO. |
 
@@ -1384,6 +1385,8 @@ Without `--json` it prints these lines:
   overlay.
 - **`cursor_follow_selection`** is `null` unless hints, grid, recursive_grid, bisect or
   vim is active. Test for `null` before reading it as a boolean.
+- **`held_mouse_buttons`** lists the buttons in the order `left`, `right`, `middle`. It
+  leaves out buttons you press on a real mouse.
 - **Stable keys.** Every key except `capabilities` and `profile` is stable. Those two
   gain entries as subsystems are added, so read only the keys you need.
 

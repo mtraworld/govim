@@ -14,6 +14,7 @@ type StatusData struct {
 	CursorFollowSelection *bool                     `json:"cursor_follow_selection"` //nolint:tagliatelle // snake_case like the status keys.
 	Enabled               bool                      `json:"enabled"`
 	GridEnabled           bool                      `json:"grid_enabled"`            //nolint:tagliatelle // snake_case like the status keys.
+	HeldMouseButtons      string                    `json:"held_mouse_buttons"`      //nolint:tagliatelle // snake_case like the status keys.
 	HiddenForScreenShare  bool                      `json:"hidden_for_screen_share"` //nolint:tagliatelle // snake_case like the status keys.
 	HintsEnabled          bool                      `json:"hints_enabled"`           //nolint:tagliatelle // snake_case like the status keys.
 	Mode                  string                    `json:"mode"`
