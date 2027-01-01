@@ -192,6 +192,7 @@ func initializeApplicationState(app *App) {
 	app.cursorState = state.NewCursorState()
 	app.events = event.NewBus(app.logger)
 	app.appState.PublishTo(app.events)
+	app.mouse.PublishTo(app.events)
 }
 
 // initializeUIComponents has the overlay build its render components, then

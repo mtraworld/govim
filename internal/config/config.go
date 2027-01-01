@@ -360,6 +360,7 @@ type HooksConfig struct {
 	OnCursorSave                StringOrStringArray `json:"onCursorSave"                toml:"on_cursor_save"`
 	OnCursorRestore             StringOrStringArray `json:"onCursorRestore"             toml:"on_cursor_restore"`
 	OnStickyModifiers           StringOrStringArray `json:"onStickyModifiers"           toml:"on_sticky_modifiers"`
+	OnHeldMouseButtons          StringOrStringArray `json:"onHeldMouseButtons"          toml:"on_held_mouse_buttons"`
 	OnMonitorMove               StringOrStringArray `json:"onMonitorMove"               toml:"on_monitor_move"`
 	OnScreenChange              StringOrStringArray `json:"onScreenChange"              toml:"on_screen_change"`
 	OnReady                     StringOrStringArray `json:"onReady"                     toml:"on_ready"`
@@ -399,6 +400,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnCursorRestore
 	case event.StickyModifiers:
 		return h.OnStickyModifiers
+	case event.HeldMouseButtons:
+		return h.OnHeldMouseButtons
 	case event.MonitorMove:
 		return h.OnMonitorMove
 	case event.ScreenChange:

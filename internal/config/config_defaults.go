@@ -323,6 +323,7 @@ func defaultHooks() HooksConfig {
 		OnCursorSave:                nil,
 		OnCursorRestore:             nil,
 		OnStickyModifiers:           nil,
+		OnHeldMouseButtons:          nil,
 		OnMonitorMove:               nil,
 		OnScreenChange:              nil,
 		OnReady:                     nil,

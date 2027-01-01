@@ -105,6 +105,7 @@ text = "#E8EEFF"
 # on_cursor_save = []                   # NERU_SLOT, NERU_X, NERU_Y
 # on_cursor_restore = []                # NERU_SLOT
 # on_sticky_modifiers = []              # needs sticky_modifiers.enabled, NERU_MODIFIERS
+# on_held_mouse_buttons = []            # NERU_HELD_MOUSE_BUTTONS
 # on_monitor_move = []                  # NERU_MONITOR
 # on_screen_change = []
 # on_ready = []

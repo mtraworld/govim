@@ -11,6 +11,7 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/mousestate"
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 )
 
 // errInjection is a backend injection failure.
@@ -283,6 +284,116 @@ func TestAdapter_ReleaseHeldCanceled(t *testing.T) {
 	if len(rec.calls) != 0 {
 		t.Errorf("calls = %q, want none", rec.calls)
 	}
+}
+
+// A failed post can change the held set, and a successful cleanup need not
+// release every button. Only the tracker's settled state decides.
+func TestAdapter_HeldMouseButtons(t *testing.T) {
+	t.Parallel()
+
+	var tracker mousestate.Tracker
+
+	backend := (&recorder{scrollErr: errInjection}).backend()
+	backend.HeldButtons = tracker.HeldButtons
+	backend.Down = func(p image.Point, button action.MouseButton, mods action.Modifiers) error {
+		tracker.SetDown(button, p, mods)
+
+		if button != action.ButtonLeft {
+			return nil
+		}
+
+		tracker.Clear(button) // macOS rolls a failed press back.
+
+		return errInjection
+	}
+	backend.Up = func(_ image.Point, button action.MouseButton, _ action.Modifiers) error {
+		if button == action.ButtonMiddle {
+			tracker.Clear(button) // A failed move can still post the up.
+		}
+
+		return errInjection
+	}
+	backend.ReleaseAll = func() { tracker.Clear(action.ButtonRight) }
+
+	bus := event.NewBus(nil)
+
+	events, stop := bus.Subscribe(8)
+	defer stop()
+
+	adapter := NewAdapterWithBackend(nil, backend)
+	adapter.PublishTo(bus)
+
+	check := func(want string, changed bool) {
+		t.Helper()
+
+		if got := adapter.HeldMouseButtons(); got != want {
+			t.Fatalf("held = %q, want %q", got, want)
+		}
+
+		if changed {
+			select {
+			case evt := <-events:
+				if evt.Name != event.HeldMouseButtons || evt.HeldMouseButtons != want {
+					t.Fatalf("event = %+v, want held buttons %q", evt, want)
+				}
+			default:
+				t.Fatalf("no event for %q", want)
+			}
+		}
+
+		if len(events) != 0 {
+			t.Fatalf("unexpected event: %+v", <-events)
+		}
+	}
+
+	perform := func(kind action.Type, wantErr bool) {
+		t.Helper()
+
+		err := adapter.PerformActionAtPoint(t.Context(), kind, image.Point{}, 0)
+		if (err != nil) != wantErr {
+			t.Fatalf("%s returned %v, wantErr %t", kind, err, wantErr)
+		}
+	}
+
+	perform(action.TypeLeftMouseDown, true)
+	check("", false)
+
+	perform(action.TypeMiddleMouseDown, false)
+	check("middle", true)
+	perform(action.TypeRightMouseDown, false)
+	check("right,middle", true)
+	perform(action.TypeRightMouseUp, true)
+	check("right,middle", false)
+
+	err := adapter.ReleaseHeldButtons(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	check("middle", true)
+
+	perform(action.TypeMiddleMouseToggle, true)
+	check("", true)
+
+	perform(action.TypeRightMouseDown, false)
+	check("right", true)
+
+	err = adapter.Scroll(t.Context(), 0, 1, 0)
+	if err == nil {
+		t.Fatal("scroll did not report injection failure")
+	}
+
+	check("", true)
+
+	// Cleanup releases right but leaves middle held for the next attempt.
+	perform(action.TypeRightMouseDown, false)
+	check("right", true)
+	perform(action.TypeMiddleMouseDown, false)
+	check("right,middle", true)
+	perform(action.TypeMiddleClick, true)
+	check("middle", true)
+	perform(action.TypeMiddleClick, true)
+	check("middle", false)
 }
 
 func TestAdapter_PressDuringClick(t *testing.T) {

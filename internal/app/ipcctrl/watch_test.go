@@ -386,6 +386,16 @@ func TestController_WatchEventFields(t *testing.T) {
 			want: map[string]any{"modifiers": ""},
 		},
 		{
+			name: "multiple held buttons",
+			evt:  event.Event{Name: event.HeldMouseButtons, HeldMouseButtons: "left,right"},
+			want: map[string]any{"held_mouse_buttons": "left,right"},
+		},
+		{
+			name: "last button released",
+			evt:  event.Event{Name: event.HeldMouseButtons},
+			want: map[string]any{"held_mouse_buttons": ""},
+		},
+		{
 			name: "monitor moved",
 			evt:  event.Event{Name: event.MonitorMove, Monitor: "DELL U2720Q"},
 			want: map[string]any{"monitor": "DELL U2720Q"},

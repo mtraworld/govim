@@ -709,6 +709,9 @@
         "event": {
           "type": "string"
         },
+        "held_mouse_buttons": {
+          "type": "string"
+        },
         "mode": {
           "type": "string"
         },

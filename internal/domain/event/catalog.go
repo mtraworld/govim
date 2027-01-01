@@ -100,6 +100,12 @@ var (
 			"Empty when none is",
 		read: func(evt Event) (string, bool) { return evt.Modifiers, true },
 	}
+	varHeldMouseButtons = Variable{
+		Name: "NERU_HELD_MOUSE_BUTTONS",
+		Value: "The full set Neru holds, such as `left,middle`, as `held_mouse_buttons` in " +
+			"`neru status --json`. Set to an empty string when none are held",
+		read: func(evt Event) (string, bool) { return evt.HeldMouseButtons, true },
+	}
 	varMonitor = Variable{
 		Name:  "NERU_MONITOR",
 		Value: "The display, as `move_monitor --name` takes it",
@@ -177,6 +183,11 @@ var catalog = []Spec{
 		Variables:   []Variable{varModifiers},
 	},
 	{
+		Name:        HeldMouseButtons,
+		Description: "Neru starts or stops holding a mouse button",
+		Variables:   []Variable{varHeldMouseButtons},
+	},
+	{
 		Name:        MonitorMove,
 		Description: "`move_monitor` or `monitor_select` moves the cursor to another display",
 		Variables:   []Variable{varMonitor},
@@ -202,7 +213,7 @@ func Catalog() []Spec {
 func Variables() []Variable {
 	return []Variable{
 		varEvent, varMode, varVimState, varReason, varAction, varBundleID, varOK, varOn,
-		varSlot, varX, varY, varModifiers, varMonitor,
+		varSlot, varX, varY, varModifiers, varHeldMouseButtons, varMonitor,
 	}
 }
 

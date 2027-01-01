@@ -47,6 +47,8 @@ const (
 	// StickyModifiers is the set of sticky modifiers changing. Modifiers is the
 	// set now, empty when none is held.
 	StickyModifiers Name = "sticky_modifiers"
+	// HeldMouseButtons reports the full set Neru holds after a change.
+	HeldMouseButtons Name = "held_mouse_buttons"
 	// MonitorMove is the cursor moving to another display through
 	// move_monitor or monitor_select. Monitor is the display's name.
 	MonitorMove Name = "monitor_move"
@@ -102,6 +104,8 @@ type Event struct {
 	Point     image.Point
 	Modifiers string
 	Monitor   string
+
+	HeldMouseButtons string
 }
 
 // Env is the environment an event's exec steps see. It has NERU_EVENT plus

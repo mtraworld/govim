@@ -1443,6 +1443,7 @@ Every key is stable.
 | `slot`      | `cursor_save`, `cursor_restore` | The [cursor slot](#cursor-slots)                                     |
 | `x`, `y`    | `cursor_save`, `select`        | The position saved, or the point selected or snapped to               |
 | `modifiers` | `sticky_modifiers`             | The set held now, as `sticky_modifiers` reports it                    |
+| `held_mouse_buttons` | `held_mouse_buttons`  | The set held now, as `held_mouse_buttons` reports it                  |
 | `monitor`   | `monitor_move`                 | The display moved to, as `move_monitor --name` takes it               |
 | `dropped`   | a snapshot after missed events | How many events this snapshot replaces                                |
 

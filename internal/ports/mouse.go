@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 )
 
 // MousePort synthesizes mouse button and wheel input at the OS level: clicks,
@@ -17,6 +18,10 @@ import (
 // A platform with no injection path refuses every call, and the mouse_buttons
 // and scroll capability entries must agree.
 type MousePort interface {
+	// PublishTo wires the bus at startup. Publish the full held set only
+	// when it changes, including on implicit and partial releases.
+	PublishTo(bus *event.Bus)
+
 	// HeldMouseButtons reports settled Neru holds in release order, comma
 	// separated. Physical input is never included.
 	HeldMouseButtons() string

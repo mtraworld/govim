@@ -912,6 +912,9 @@
         "on_enable": {
           "$ref": "#/definitions/steps"
         },
+        "on_held_mouse_buttons": {
+          "$ref": "#/definitions/steps"
+        },
         "on_mission_control_activated": {
           "$ref": "#/definitions/steps"
         },

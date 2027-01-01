@@ -12,6 +12,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
@@ -32,6 +33,7 @@ type Backend struct {
 type Adapter struct {
 	logger  *zap.Logger
 	backend Backend
+	events  *event.Bus
 
 	// A press between the down and up of a click would leave a phantom
 	// hold. Mode exit takes only holdsMu so it never waits for a plain click.
@@ -61,7 +63,12 @@ func NewAdapterWithBackend(logger *zap.Logger, backend Backend) *Adapter {
 	return a
 }
 
-// HeldMouseButtons returns the last settled set.
+// PublishTo connects the event bus before the first action.
+func (a *Adapter) PublishTo(bus *event.Bus) {
+	a.events = bus
+}
+
+// HeldMouseButtons returns the same set hooks and watch receive.
 func (a *Adapter) HeldMouseButtons() string {
 	return *a.published.Load()
 }
@@ -160,6 +167,7 @@ func (a *Adapter) publishHeldButtons() {
 	}
 
 	a.published.Store(new(held))
+	a.events.Publish(event.Event{Name: event.HeldMouseButtons, HeldMouseButtons: held})
 }
 
 func (a *Adapter) releaseAll() {

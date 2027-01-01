@@ -225,6 +225,7 @@ func PlatformSupport() parity.Declaration {
 			"hooks.on_cursor_save",
 			"hooks.on_cursor_restore",
 			"hooks.on_sticky_modifiers",
+			"hooks.on_held_mouse_buttons",
 			"hooks.on_monitor_move",
 			"hooks.on_screen_change",
 			"hooks.on_ready",

@@ -67,4 +67,8 @@ type WatchLine struct {
 	Monitor   string      `json:"monitor,omitempty"`
 	Dropped   uint64      `json:"dropped,omitempty"`
 	Status    *StatusData `json:"status,omitempty"`
+
+	// HeldMouseButtons is the set Neru holds now, empty when none are held.
+	// Nil on other events.
+	HeldMouseButtons *string `json:"held_mouse_buttons,omitempty"` //nolint:tagliatelle // snake_case like the status keys.
 }

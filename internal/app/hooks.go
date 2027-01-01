@@ -146,7 +146,7 @@ func (a *App) hookMayRun(name event.Name) bool {
 	case event.ModeEnter, event.VimStateChange, event.Select, event.AppFocus, event.ConfigReload,
 		event.MissionControlActivated, event.MissionControlDeactivated,
 		event.ScrollInvert, event.ScreenShareHide, event.CursorSave,
-		event.CursorRestore, event.StickyModifiers, event.MonitorMove,
+		event.CursorRestore, event.StickyModifiers, event.HeldMouseButtons, event.MonitorMove,
 		event.ScreenChange:
 		return a.appState.IsEnabled()
 	}

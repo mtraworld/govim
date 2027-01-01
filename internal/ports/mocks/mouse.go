@@ -5,16 +5,25 @@ import (
 	"image"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
 // MockMousePort is a mock implementation of ports.MousePort.
 type MockMousePort struct {
+	PublishToFunc            func(*event.Bus)
 	HeldMouseButtonsFunc     func() string
 	PerformActionAtPointFunc func(context.Context, action.Type, image.Point, action.Modifiers) error
 	ScrollFunc               func(context.Context, int, int, action.Modifiers) error
 	ScrollDoneFunc           func() <-chan struct{}
 	ReleaseHeldButtonsFunc   func(context.Context) error
+}
+
+// PublishTo implements ports.MousePort.
+func (m *MockMousePort) PublishTo(bus *event.Bus) {
+	if m.PublishToFunc != nil {
+		m.PublishToFunc(bus)
+	}
 }
 
 // HeldMouseButtons implements ports.MousePort.

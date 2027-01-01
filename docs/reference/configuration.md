@@ -454,6 +454,7 @@ on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not loa
 | `on_cursor_save` | string/array | none | `save_cursor_pos` saves a position |
 | `on_cursor_restore` | string/array | none | `restore_cursor_pos` takes a saved position, which empties its slot |
 | `on_sticky_modifiers` | string/array | none | A sticky modifier is armed or released. Needs `sticky_modifiers.enabled` |
+| `on_held_mouse_buttons` | string/array | none | Neru starts or stops holding a mouse button |
 | `on_monitor_move` | string/array | none | `move_monitor` or `monitor_select` moves the cursor to another display |
 | `on_screen_change` | string/array | none | The displays change, such as on a dock, an undock or a wake |
 | `on_ready` | string/array | none | The daemon has started and takes hotkeys |
@@ -505,6 +506,7 @@ the hooks named beside it.
 | `NERU_X` | `on_select`, `on_cursor_save` | The x of the position saved, or of the point selected |
 | `NERU_Y` | `on_select`, `on_cursor_save` | The y of the position saved, or of the point selected |
 | `NERU_MODIFIERS` | `on_sticky_modifiers` | The set held now, such as `cmd,shift`, in the spelling `--modifier` takes. Empty when none is |
+| `NERU_HELD_MOUSE_BUTTONS` | `on_held_mouse_buttons` | The full set Neru holds, such as `left,middle`, as `held_mouse_buttons` in `neru status --json`. Set to an empty string when none are held |
 | `NERU_MONITOR` | `on_monitor_move` | The display, as `move_monitor --name` takes it |
 
 <!-- END GENERATED HOOK VARIABLES -->

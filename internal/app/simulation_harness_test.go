@@ -927,7 +927,8 @@ func (a *simAXPort) UpdateMissionControlDetection(enabled bool) {
 	a.mcDetection = enabled
 }
 
-// Only the native posts are fake. The adapter resolves toggles and ends drags.
+// Only the native posts are fake. The adapter resolves toggles, ends drags
+// and publishes the resulting holds just as it does on the desktop.
 func simMouseBackend(port *simAXPort) mouse.Backend {
 	post := func(phase action.MousePhase) func(image.Point, action.MouseButton, action.Modifiers) error {
 		return func(point image.Point, button action.MouseButton, mods action.Modifiers) error {

@@ -205,7 +205,7 @@ func (c *Controller) resync(
 }
 
 // watchLineFor puts an event on the wire. Fields whose zero value means
-// something (ok false, no sticky modifiers) are sent only for their events.
+// something (ok false, an empty set) are sent only for their events.
 func watchLineFor(evt event.Event) ipc.WatchLine {
 	line := ipc.WatchLine{
 		Seq:      evt.Seq,
@@ -233,6 +233,10 @@ func watchLineFor(evt event.Event) ipc.WatchLine {
 
 	if evt.Name == event.StickyModifiers {
 		line.Modifiers = &evt.Modifiers
+	}
+
+	if evt.Name == event.HeldMouseButtons {
+		line.HeldMouseButtons = &evt.HeldMouseButtons
 	}
 
 	return line
