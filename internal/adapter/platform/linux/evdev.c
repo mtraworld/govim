@@ -130,10 +130,10 @@ static void neru_uinput_fail(int fd) {
 /* On failure errno comes from the /dev/uinput open or the ioctl that refused,
  * so Go can tell "permission denied" from "no such device". */
 int neru_uinput_create_scroll(int *out_fd) {
-	int fd = open("/dev/uinput", O_RDWR);
+	int fd = open("/dev/uinput", O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
 		int open_errno = errno;
-		fd = open("/dev/input/uinput", O_RDWR);
+		fd = open("/dev/input/uinput", O_RDWR | O_CLOEXEC);
 		if (fd < 0) {
 			errno = open_errno;
 			return 0;
@@ -249,9 +249,9 @@ int neru_uinput_scroll_batch(int fd, int axis, int *values, int count) {
 }
 
 int neru_uinput_create_keyboard(int *out_fd) {
-	int fd = open("/dev/uinput", O_RDWR);
+	int fd = open("/dev/uinput", O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
-		fd = open("/dev/input/uinput", O_RDWR);
+		fd = open("/dev/input/uinput", O_RDWR | O_CLOEXEC);
 	}
 	if (fd < 0) {
 		return 0;
@@ -360,10 +360,10 @@ static int neru_uinput_proxy_is_keyboard_code(int code) {
 int neru_uinput_create_proxy_keyboard(int *out_fd) {
 	/* Blocking on purpose. uinput writes never wait, and the LED relay waits
 	 * on reads from this fd for the compositor's LED changes. */
-	int fd = open("/dev/uinput", O_RDWR);
+	int fd = open("/dev/uinput", O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
 		int open_errno = errno;
-		fd = open("/dev/input/uinput", O_RDWR);
+		fd = open("/dev/input/uinput", O_RDWR | O_CLOEXEC);
 		if (fd < 0) {
 			errno = open_errno;
 			return 0;
@@ -417,10 +417,10 @@ int neru_uinput_create_proxy_keyboard(int *out_fd) {
  * (isMouseButton on the Go side). errno as
  * neru_uinput_create_proxy_keyboard leaves it. */
 int neru_uinput_create_proxy_pointer(int *out_fd) {
-	int fd = open("/dev/uinput", O_RDWR);
+	int fd = open("/dev/uinput", O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
 		int open_errno = errno;
-		fd = open("/dev/input/uinput", O_RDWR);
+		fd = open("/dev/input/uinput", O_RDWR | O_CLOEXEC);
 		if (fd < 0) {
 			errno = open_errno;
 			return 0;
