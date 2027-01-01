@@ -1360,8 +1360,9 @@ invert_scroll = true
 | `scroll_step_full` | int  | `1000000` | Pixels for top/bottom jump actions, at least 1                                    |
 | `invert_scroll`    | bool | `false`   | Invert scroll direction (for tools like Mos that reverse synthetic scroll events) |
 
-Linux rounds each distance to whole notches of the mouse wheel, 120 px each and
-at least one. So `scroll_step` scrolls one notch up to 179, and two from 180.
+Linux and Windows round each distance to whole notches of the mouse wheel, at
+least one. A notch counts as 120 px on Linux and 100 px on Windows. So
+`scroll_step` scrolls one notch up to 179 on Linux and 149 on Windows.
 
 ### Scroll default hotkeys
 
@@ -1609,11 +1610,11 @@ enabled = true
 | `max_duration`       | int   | `180`   | Longest animation, in ms       |
 | `duration_per_pixel` | float | `1.0`   | Ms per pixel for adaptive duration |
 
-- Linux animates in whole wheel notches, see
+- Linux and Windows animate in whole wheel notches, see
   [Platform support](platform-support.md#notes).
 - Under [`[held_repeat]`](#held_repeat), each repeat folds in what the previous
   animation had not yet sent, so N repeats travel as far as N presses (within a
-  wheel notch per repeat on Linux).
+  wheel notch per repeat on Linux and Windows).
 - A scroll with a different modifier set cancels the animation in flight and
   drops its remaining distance.
 

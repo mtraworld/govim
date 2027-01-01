@@ -795,8 +795,7 @@ func waitFor(t *testing.T, condition func() bool) {
 	t.Fatal("the condition never held within 5s")
 }
 
-// testWheelUnit is the Windows granularity, a quarter pixel (WHEEL_DELTA 120
-// per 30 px notch). Windows has no per request cap.
+// testWheelUnit is a granularity finer than a pixel. Every backend's is coarser.
 const testWheelUnit = 0.25
 
 func TestAnimator_StopTakenRequest(t *testing.T) {

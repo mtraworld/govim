@@ -37,7 +37,7 @@ platform gets the same priority as a bug on another. What is missing is under
 | Vim mode                       | ✅    | ✅        | ⚠️ ¹⁶             | ⚠️ ¹⁶         | ✅      |
 | Clicks, drag, modified clicks  | ✅    | ✅        | ✅ ⁴              | ✅ ⁴          | ✅      |
 | Smooth cursor and held-key glide | ✅  | ✅        | ✅                | ✅            | ✅      |
-| Smooth scroll                  | ✅    | ⚠️ ⁵      | ✅ ⁵              | ⚠️ ⁵          | ✅      |
+| Smooth scroll                  | ✅    | ⚠️ ⁵      | ✅ ⁵              | ⚠️ ⁵          | ✅ ⁵    |
 | Global hotkeys                 | ✅    | ✅        | ⚠️ ⁶              | ⚠️ ⁶          | ✅      |
 | Modifier passthrough           | ✅    | ❌        | ⚠️ ⁶              | ⚠️ ⁶          | ✅      |
 | Sticky modifiers, `action feed` | ✅ ¹⁷ | ✅ ¹⁷    | ✅ ¹⁷             | ✅ ¹⁷         | ✅ ¹⁷   |
@@ -96,11 +96,13 @@ description and value.
 [Linux setup](../guide/linux.md#setup-steps). On KDE they also need the
 keyboard in the Remote Control grant.
 
-⁵ **Smooth scroll granularity.** Linux scrolls in whole wheel notches, and so
-does the animation. A notch counts as 120 px and scrolls each app as far as
-your mouse wheel does, 132 px in Firefox and about five lines in a GTK4 editor.
-A scroll of one notch has nothing to animate. On KDE this needs a writable
-`/dev/uinput`. Without it Firefox scrolls 1.5 times as far.
+⁵ **Smooth scroll granularity.** Linux and Windows scroll in whole wheel notches,
+and so does the animation. One notch scrolls an app as far as your mouse wheel
+does. On Linux a notch counts as 120 px and scrolls Firefox 132 px and a GTK4
+editor about five lines. On Windows a notch counts as 100 px, and your mouse
+settings say how many lines it scrolls. A scroll of one notch has nothing to
+animate. On KDE this needs a writable `/dev/uinput`. Without it Firefox scrolls
+1.5 times as far.
 
 ⁶ **Wayland hotkeys and passthrough** need the `input` group, see
 [Linux setup](../guide/linux.md#setup-steps). Without it, bind modes in your
@@ -257,8 +259,11 @@ These are boundaries, not gaps:
 
 **Windows**: one gap.
 
-- **One scroll moves at most 131,040 px**, which a browser turns into about
-  437,000. On a longer page, `go_bottom` stops before the end.
+- **Windows scrolls in whole wheel notches of 100 px**, at least one, so
+  `scroll_step` is rounded. One scroll moves at most 436,800 px. On a longer
+  page, `go_bottom` stops before the end. Firefox, Notepad and Explorer move
+  at most a page per wheel event, and WPF lists move one step. There, `go_top`
+  and `go_bottom` stop early when the content is long.
 
 These are boundaries, not gaps:
 

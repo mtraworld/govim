@@ -86,7 +86,7 @@ func TestHoldModifiers(t *testing.T) {
 					return err
 				}
 
-				return scrollWheelNow(0, -wheelDelta, action.ModAlt)
+				return scrollWheelNow(0, -1, action.ModAlt)
 			},
 		},
 		{
