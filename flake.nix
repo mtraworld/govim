@@ -16,7 +16,7 @@
       ];
 
       # Update this to your latest release version
-      latestVersion = "1.65.0";
+      latestVersion = "2.0.0";
 
       # Function to build package with specific version
       makeNeruPackage =
