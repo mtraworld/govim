@@ -10,7 +10,7 @@ Vim reads text under `h.mu` on activation, on `Ctrl+L` and after each edit, undo
   - up to `vimMaxClicks` (3) clicks, `postActionSettleDelay` (75 ms) apart
   - `vimSettleDelay` (80 ms) before a re-read
   - an edit across lines, polling the changed line until it shows (`vimAwaitLine`, `vimLandLimit`, 1 s)
-  - on Hyprland, the answer to the pointer move before a short scroll (`waitForPointerMove`, 500 ms)
+  - on Hyprland and KDE, the answer to the pointer move before a short scroll (`waitForPointerMove`, 500 ms, on KDE twice that)
 - One edit command is capped at 64 places and 2000 keys (`errVimTooBig`). A key queues at most `vimMaxActs` (8) actions.
 - **The accurate read and the icon pass run on a goroutine.** They re-enter through `outer.applyVimRefine`, which drops a read for a closed session (`TestSimulation_VimStaleAccurateRead`).
 - The refine first waits for `VisionPort.PrepareAccurateRead`, which closes once the platform's recognizer is ready. `startRefine` calls it under `h.mu`. It is an atomic swap that starts at most one goroutine (`TestSimulation_VimPreparingNotice`). The wait ends through `outer.endVimRefineWait`.

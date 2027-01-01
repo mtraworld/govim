@@ -96,11 +96,11 @@ description and value.
 [Linux setup](../guide/linux.md#setup-steps). On KDE they also need the
 keyboard in the Remote Control grant.
 
-⁵ **Smooth scroll granularity.** X11 animates in whole wheel notches. On
-Wayland each app scales the distance, so one `scroll_step` moves apps
-different distances. On niri, Firefox moved about five times as far as
-Epiphany. X11 scrolling is untested on hardware. On Hyprland a scroll with a
-modifier held moves in whole notches.
+⁵ **Smooth scroll granularity.** Linux scrolls in whole wheel notches, and so
+does the animation. A notch counts as 120 px and scrolls each app as far as
+your mouse wheel does, 132 px in Firefox and about five lines in a GTK4 editor.
+A scroll of one notch has nothing to animate. On KDE this needs a writable
+`/dev/uinput`. Without it Firefox scrolls 1.5 times as far.
 
 ⁶ **Wayland hotkeys and passthrough** need the `input` group, see
 [Linux setup](../guide/linux.md#setup-steps). Without it, bind modes in your
@@ -221,10 +221,10 @@ A boundary is a requirement the platform imposes, not something Neru lacks.
 
 **Linux**: one gap.
 
-- **X11 scrolls in whole 30 px wheel notches**, at most 1000 per scroll, so
-  `scroll_step` is rounded and `go_bottom` can stop before the end of an
-  extremely long page. Firefox and Chromium scroll about 114,000 px with 1000
-  notches.
+- **Linux scrolls in whole wheel notches of 120 px**, at least one, so
+  `scroll_step` is rounded. `go_bottom` can stop before the end of an extremely
+  long page on X11 (1000 notches per scroll), and on Hyprland with smooth scroll
+  off. Firefox and Chromium scroll about 114,000 px with 1000 notches.
 
 These are boundaries, not gaps:
 

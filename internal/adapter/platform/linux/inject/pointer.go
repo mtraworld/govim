@@ -64,8 +64,8 @@ func noMouseBackend(what string) error {
 // its modifiers.
 var clickMu sync.Mutex
 
-// scrollWaitTimeout caps how long a click waits for scrolls, about ten long
-// ones.
+// scrollWaitTimeout caps how long a click waits for scrolls, about seven
+// long ones.
 const scrollWaitTimeout = 2 * time.Second
 
 // waitForScrolls waits for the scrolls that would share modifiers with a click.
@@ -239,13 +239,18 @@ func MouseUp(button action.MouseButton) error {
 }
 
 // scrollPixelsPerNotch is the pixels per wheel notch, shared by every Linux
-// backend.
-const scrollPixelsPerNotch = 30
+// backend. A real notch scrolls Chromium 120 px and Firefox 132 px.
+const scrollPixelsPerNotch = 120
 
 // scrollNotches converts delta pixels to wheel notches, rounded to nearest,
 // at least one.
 func scrollNotches(delta int) int {
 	return max((abs(delta)+scrollPixelsPerNotch/2)/scrollPixelsPerNotch, 1)
+}
+
+// notchPixels rounds delta pixels to whole notches, at least one unless it's 0.
+func notchPixels(delta int) int {
+	return sign(delta) * scrollNotches(delta) * scrollPixelsPerNotch
 }
 
 // wholeNotches rounds delta pixels to the distance one scroll in whole notches
@@ -261,13 +266,25 @@ const (
 	wheelAtOnce = 10
 	// wheelPerFrame caps the wheel events of one frame of a longer scroll.
 	wheelPerFrame = 5
-	// maxWheelEvents caps the events of one whole scroll, so all of them fit
-	// even when the compositor reads none meanwhile. Past it each event carries
-	// more notches.
-	maxWheelEvents = 80
+	// maxWheelEvents caps the events of one whole scroll. Past it each event
+	// carries more notches. A browser scrolls at most one page per event, so this
+	// is also the pages one go_bottom can travel.
+	maxWheelEvents = 160
+	// maxUnreadWheelEvents is how many can wait in the kernel without a drop.
+	maxUnreadWheelEvents = 80
 	// maxNotchesAtOnce is the longest scroll that goes out in one write, up to
 	// five notches an event. Browsers scroll at most one page per event.
 	maxNotchesAtOnce = 50
+)
+
+const (
+	// maxWaylandEvents caps the events of one scroll on the virtual pointer or
+	// libei. Past it each event carries more notches, so go_bottom doesn't leave
+	// Firefox seconds behind.
+	maxWaylandEvents = 1000
+	// waylandPerFrame caps the events of one frame of a longer scroll. On KDE a
+	// larger burst left the next scrolls landing late or not at all.
+	waylandPerFrame = 50
 )
 
 // wheelEvents splits delta pixels into the notches of each wheel event, signed
@@ -297,7 +314,8 @@ func wheelEvents(delta, maxEvents int) []int {
 //
 // Wayland scrolls go through the wlroots virtual pointer, or libei on KDE and
 // GNOME, since the compositor applies natural scrolling to the uinput wheel.
-// Hyprland drops virtual pointer scrolls (#1474), so it uses uinput.
+// Hyprland drops virtual pointer scrolls (#1474), so it uses uinput. So does KDE
+// for short plain scrolls (see scrollsOnKDEWheel).
 //
 // With smooth scroll on, the backend is checked before handing off, since an
 // error on the animation goroutine can't be returned.
@@ -305,7 +323,9 @@ func ScrollAtCursor(deltaX, deltaY int, modifiers action.Modifiers) error {
 	clickMu.Lock()
 	defer clickMu.Unlock()
 
-	deltaX = -deltaX
+	// Whole notches from the start. Otherwise a scroll of less than half a notch
+	// is rounded away when it joins another one.
+	deltaX, deltaY = -notchPixels(deltaX), notchPixels(deltaY)
 
 	// A scroll sent while a long paced scroll goes out waits its turn, even
 	// when a reload turned smooth scroll on meanwhile.
@@ -356,7 +376,7 @@ func ScrollDone() <-chan struct{} {
 		sent = pacedScrolls.Done()
 	}
 
-	if !scrollsOnUinputWheel() {
+	if !scrollsOnUinputWheel() && !scrollsOnKDEWheel() {
 		return sent
 	}
 
@@ -402,7 +422,6 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 			restore := liftPhysicalModifiers(waitForKeyboardRead)
 			defer restore()
 
-			// The exact distance, uncapped, unlike X11's 50 clicks.
 			return wlrootsScrollAtCursor(deltaX, deltaY, modifiers)
 		}
 
@@ -456,7 +475,7 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 
 		warnUinputScrollFallback(fallbackCause)
 
-		return wlrootsScrollNotches(remainX, remainY)
+		return wlrootsScrollNotches(remainX, remainY, maxWaylandEvents)
 	}
 
 	// No backend. A plain scroll is a no-op. A modified one is refused so a
@@ -470,26 +489,6 @@ func scrollAtCursorNow(deltaX, deltaY int, modifiers action.Modifiers) error {
 	}
 
 	return nil
-}
-
-// wlrootsScrollNotch returns one notch's pixel step and discrete count, in
-// Wayland's convention (positive is down and right). The vertical delta is
-// positive up, so that axis flips both. Their signs must agree.
-func wlrootsScrollNotch(axis, delta, step int) (int, int) {
-	if delta < 0 {
-		step = -step
-	}
-
-	if axis == uinputScrollAxisVertical {
-		step = -step
-	}
-
-	disc := 1
-	if step < 0 {
-		disc = -1
-	}
-
-	return step, disc
 }
 
 // uinputScrollFallbackOnce limits the fallback warning to once per process.

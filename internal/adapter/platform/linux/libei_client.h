@@ -39,14 +39,13 @@ int neru_ei_move_abs(NeruEiClient *c, int x, int y);
 // for BTN_LEFT). Returns 1 on success.
 int neru_ei_button(NeruEiClient *c, int button, int pressed);
 
-// Emits a scroll. axis 0 is vertical, 1 horizontal. delta is logical pixels,
-// positive down or right. Fractions of a notch are fine (animated scroll).
-// Returns 1 on success.
-int neru_ei_scroll(NeruEiClient *c, int axis, double delta);
+// Emits one wheel event of whole notches, positive down or right. axis 0 is
+// vertical, 1 horizontal.
+int neru_ei_scroll_notches(NeruEiClient *c, int axis, int notches);
 
-// Emits a scroll as wheel steps, value120 to one step. Otherwise as
-// neru_ei_scroll.
-int neru_ei_scroll_steps(NeruEiClient *c, int axis, int value120);
+// Emits one scroll of a distance that each app scales its own way. Otherwise as
+// neru_ei_scroll_notches.
+int neru_ei_scroll_distance(NeruEiClient *c, int axis, double distance);
 
 // Presses or releases an evdev keycode. Returns 1 on success, 0 when the
 // session has no keyboard.

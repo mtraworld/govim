@@ -1,0 +1,25 @@
+#!/bin/bash
+# One j scrolls the page as far as one notch of the mouse wheel.
+set -euo pipefail
+m=$1; . ./lib.sh
+case $kind in
+  windows) echo "Windows scrolls by the pixel"; exit 77 ;;
+esac
+start_neru; open_page
+niwa click "$m" 500 700 # the page gets the keys and the pointer
+top() { sees $magenta | awk '{ print $2 }'; }
+moved() { # COMMAND... : how far it scrolls the page. Firefox ignores a notch now and then, a real one too.
+  local now
+  for _ in 1 2 3; do
+    "$@" > /dev/null
+    for _ in $(seq 10); do now=$(top); [ "$now" = "$start" ] || break 2; sleep 0.2; done
+  done
+  sleep 0.5; echo $((start - $(top)))
+}
+start=$(top); wheel=$(moved niwa scroll "$m" down 1)
+start=$(top); back=$(moved niwa scroll "$m" up 1)
+[ "$back" = "-$wheel" ] || fail "the wheel scrolled $wheel px down and $back px back"
+niwa key "$m" ctrl+shift+s; sleep 1
+start=$(top); neru=$(moved niwa key "$m" j)
+echo "the wheel scrolled $wheel px, j scrolled $neru px"
+[ "$wheel" -gt 0 ] && [ "$((wheel - neru))" -ge -2 ] && [ "$((wheel - neru))" -le 2 ] || fail "j and the wheel do not scroll as far"

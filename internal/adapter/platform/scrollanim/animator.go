@@ -125,15 +125,32 @@ type scrollRequest struct {
 // composeUndelivered adds inflight's unsent remainder (remX, remY) to next
 // when both have the same modifiers, so a held key travels as far as
 // repeated presses. With different modifiers the remainder is dropped.
+//
+// A scroll to an end of the page also drops a remainder that goes the other way.
+// Otherwise a gg right after a G takes back only what the G has sent, and stops
+// before the top.
 func composeUndelivered(next, inflight scrollRequest, remX, remY float64) scrollRequest {
 	if next.modifiers != inflight.modifiers {
 		return next
 	}
 
-	next.deltaX += remX
-	next.deltaY += remY
+	next.deltaX = joinAxis(next.deltaX, remX)
+	next.deltaY = joinAxis(next.deltaY, remY)
 
 	return next
+}
+
+// endScroll is the shortest scroll, in pixels, that counts as one to an end of
+// the page. Steps and half pages are far shorter. A scroll_step_full below it asks
+// for a fixed distance, so it joins like a step and two opposite ones cancel out.
+const endScroll = 10_000
+
+func joinAxis(next, remainder float64) float64 {
+	if math.Abs(next) >= endScroll && next*remainder < 0 {
+		return next
+	}
+
+	return next + remainder
 }
 
 // Animator spreads a scroll over time on one worker goroutine. The latest
@@ -141,9 +158,9 @@ func composeUndelivered(next, inflight scrollRequest, remX, remY float64) scroll
 type Animator struct {
 	// begin opens a session on the live backend.
 	begin func(action.Modifiers) (Session, error)
-	// maxUnits caps one request's travel in units of Granularity. Zero means
-	// uncapped.
-	maxUnits int
+	// maxUnits returns the cap on one request's travel in units of Granularity,
+	// zero for uncapped.
+	maxUnits func() int
 	// wholePixels splits requests with wholePixelChunks and ignores
 	// Granularity.
 	wholePixels bool
@@ -165,9 +182,9 @@ type Animator struct {
 }
 
 // New returns an animator that opens a session with begin for each request.
-// maxUnits caps travel in units of Granularity, zero for uncapped. begin
-// errors are dropped, so callers must check the backend before Animate.
-func New(begin func(action.Modifiers) (Session, error), maxUnits int) *Animator {
+// maxUnits returns the cap on travel in units of Granularity, zero for uncapped.
+// begin errors are dropped, so callers must check the backend before Animate.
+func New(begin func(action.Modifiers) (Session, error), maxUnits func() int) *Animator {
 	done := make(chan struct{})
 	close(done)
 
@@ -182,7 +199,7 @@ func New(begin func(action.Modifiers) (Session, error), maxUnits int) *Animator 
 // NewWholePixels is New for a backend that posts whole pixels, as macOS
 // does. A held key then travels exactly as far as the same presses.
 func NewWholePixels(begin func(action.Modifiers) (Session, error)) *Animator {
-	animator := New(begin, 0)
+	animator := New(begin, nil)
 	animator.wholePixels = true
 
 	return animator
@@ -413,9 +430,9 @@ func (a *Animator) runOnce(
 		chunksX = wholePixelChunks(req.deltaX, steps)
 		chunksY = wholePixelChunks(req.deltaY, steps)
 	} else {
-		granularity := session.Granularity()
-		chunksX = scrollChunks(req.deltaX, steps, granularity, a.maxUnits)
-		chunksY = scrollChunks(req.deltaY, steps, granularity, a.maxUnits)
+		granularity, maxUnits := session.Granularity(), a.maxUnits()
+		chunksX = scrollChunks(req.deltaX, steps, granularity, maxUnits)
+		chunksY = scrollChunks(req.deltaY, steps, granularity, maxUnits)
 	}
 
 	for step := range steps {

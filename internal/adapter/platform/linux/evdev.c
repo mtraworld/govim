@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Ids on the uinput devices Neru creates, so the keyboard proxy can spot its own
@@ -187,6 +188,21 @@ int neru_uinput_probe_scroll(void) {
 	return 1;
 }
 
+// SCROLL_TIME_US is how long wheel events share one time.
+#define SCROLL_TIME_US 500000LL
+
+// Wheel events close together get one time, for the reason in
+// neru_wlr_scroll_notches. Callers hold uinputScrollMu.
+static long long scroll_time_us(void) {
+	static long long last;
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	long long time = now.tv_sec * 1000000LL + now.tv_nsec / 1000;
+	if (time - last >= SCROLL_TIME_US)
+		last = time;
+	return last;
+}
+
 int neru_uinput_scroll_batch(int fd, int axis, int *values, int count) {
 	if (fd < 0 || !values || count <= 0)
 		return 0;
@@ -199,6 +215,8 @@ int neru_uinput_scroll_batch(int fd, int axis, int *values, int count) {
 
 	int rel_code = (axis == 0) ? REL_WHEEL : REL_HWHEEL;
 	int rel_hi_code = (axis == 0) ? REL_WHEEL_HI_RES : REL_HWHEEL_HI_RES;
+
+	long long time = scroll_time_us();
 
 	for (int i = 0; i < count; i++) {
 		int base = i * 3;
@@ -218,6 +236,11 @@ int neru_uinput_scroll_batch(int fd, int axis, int *values, int count) {
 		events[base + 2].type = EV_SYN;
 		events[base + 2].code = SYN_REPORT;
 		events[base + 2].value = 0;
+
+		for (int j = base; j < base + 3; j++) {
+			events[j].input_event_sec = time / 1000000;
+			events[j].input_event_usec = time % 1000000;
+		}
 	}
 
 	ssize_t written = write(fd, events, total);

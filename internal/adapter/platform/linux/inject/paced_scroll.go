@@ -27,7 +27,7 @@ type pacedScroll struct {
 }
 
 // pacedScroller runs unanimated scrolls one at a time, in order. A long
-// one takes about 180 ms, and a scroll sent meanwhile waits its turn.
+// one takes 180 to 290 ms, and a scroll sent meanwhile waits its turn.
 type pacedScroller struct {
 	// run sends one scroll and returns when it has gone out.
 	run func(pacedScroll)
@@ -154,7 +154,22 @@ func scrollFrames(deltaX, deltaY int) int {
 		return wheelFrames(distance)
 	}
 
-	return linuxplatform.LibeiScrollFrames(float64(distance))
+	onLibei, err := linuxplatform.ScrollsOnLibei()
+	if err != nil || !onLibei {
+		return 0
+	}
+
+	return libeiFrames(distance)
+}
+
+// libeiFrames is scrollFrames for libei.
+func libeiFrames(distance int) int {
+	events := min(scrollNotches(distance), maxWaylandEvents)
+	if events <= waylandPerFrame {
+		return 0
+	}
+
+	return (events + waylandPerFrame - 1) / waylandPerFrame
 }
 
 // wheelFrames is scrollFrames for the uinput wheel.

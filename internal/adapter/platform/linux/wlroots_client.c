@@ -1915,6 +1915,12 @@ int neru_wlr_click(NeruWlrootsClient *c, int button) {
 	return 1;
 }
 
+// NERU_WLR_NOTCH_DISTANCE is the axis distance libinput reports for one notch of
+// a real wheel.
+#define NERU_WLR_NOTCH_DISTANCE 15
+// NERU_WLR_SCROLL_TIME_MS is how long notches share one time.
+#define NERU_WLR_SCROLL_TIME_MS 500
+
 // NERU_WLR_DRAIN_WAIT_MS bounds the wait for the compositor to read.
 #define NERU_WLR_DRAIN_WAIT_MS 100
 
@@ -1940,34 +1946,26 @@ static int neru_wlr_flush_all(NeruWlrootsClient *c) {
 	return 1;
 }
 
-int neru_wlr_scroll_continuous(NeruWlrootsClient *c, int axis, const double *values, int count) {
-	if (!c || !c->vptr || !values || count <= 0)
+int neru_wlr_scroll_notches(NeruWlrootsClient *c, int axis, const int *notches, int count) {
+	if (!c || !c->vptr || !notches || count <= 0)
 		return 0;
 
-	pthread_mutex_lock(&c->display_mutex);
-	for (int i = 0; i < count; i++) {
-		// Source "continuous". A toolkit may round "wheel" values to detents,
-		// and "finger" implies kinetic scrolling and needs axis_stop.
-		zwlr_virtual_pointer_v1_axis_source(c->vptr, WL_POINTER_AXIS_SOURCE_CONTINUOUS);
-		// Plain axis. wlroots leaves delta_discrete zero for it, so the
-		// compositor forwards the fraction without holding it in a v120
-		// accumulator.
-		zwlr_virtual_pointer_v1_axis(c->vptr, 0, (uint32_t)axis, wl_fixed_from_double(values[i]));
-		zwlr_virtual_pointer_v1_frame(c->vptr);
-	}
-	int ok = neru_wlr_flush_all(c);
-	pthread_mutex_unlock(&c->display_mutex);
-	return ok;
-}
-
-int neru_wlr_scroll_batch(NeruWlrootsClient *c, int axis, int *deltas, int *discretes, int count) {
-	if (!c || !c->vptr || !deltas || !discretes || count <= 0)
-		return 0;
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	uint32_t time = (uint32_t)(now.tv_sec * 1000LL + now.tv_nsec / 1000000);
 
 	pthread_mutex_lock(&c->display_mutex);
+	// Notches close together share one time. Firefox gets each event twice, and
+	// scrolls 2.5 times as far when a notch with another time arrives in between.
+	// A time of 0 has the same effect. Two notches can still fall on both sides of
+	// the limit, which is rare.
+	if (time - c->scroll_time < NERU_WLR_SCROLL_TIME_MS)
+		time = c->scroll_time;
+	c->scroll_time = time;
 	for (int i = 0; i < count; i++) {
-		zwlr_virtual_pointer_v1_axis_source(c->vptr, 0);
-		zwlr_virtual_pointer_v1_axis_discrete(c->vptr, 0, (uint32_t)axis, wl_fixed_from_int(deltas[i]), discretes[i]);
+		zwlr_virtual_pointer_v1_axis_source(c->vptr, WL_POINTER_AXIS_SOURCE_WHEEL);
+		zwlr_virtual_pointer_v1_axis_discrete(
+		    c->vptr, time, (uint32_t)axis, wl_fixed_from_int(notches[i] * NERU_WLR_NOTCH_DISTANCE), notches[i]);
 		zwlr_virtual_pointer_v1_frame(c->vptr);
 	}
 	int ok = neru_wlr_flush_all(c);

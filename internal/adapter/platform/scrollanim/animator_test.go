@@ -12,11 +12,13 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-// testNotch and testMaxUnits are the Linux X11 notch and per request cap.
+// testNotch and testMaxUnits are a granular backend's notch and cap per request.
 const (
 	testNotch    = 30
 	testMaxUnits = 1000
 )
+
+func testCap() int { return testMaxUnits }
 
 // fakeScrollSession fakes a backend so the schedule runs without a compositor.
 type fakeScrollSession struct {
@@ -257,7 +259,7 @@ func TestAnimator_AnimateDistance(t *testing.T) {
 	session := &fakeScrollSession{}
 	animator := New(
 		func(_ action.Modifiers) (Session, error) { return session, nil },
-		testMaxUnits,
+		testCap,
 	)
 
 	t.Cleanup(animator.Stop)
@@ -294,7 +296,7 @@ func TestAnimator_AnimateRunningModifiers(t *testing.T) {
 		guard.Unlock()
 
 		return session, nil
-	}, testMaxUnits)
+	}, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -326,7 +328,7 @@ func TestAnimator_AnimateNoSession(t *testing.T) {
 		guard.Unlock()
 
 		return nil, derrors.New(derrors.CodeNotSupported, "no backend")
-	}, testMaxUnits)
+	}, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -362,7 +364,7 @@ func TestAnimator_AnimateEmpty(t *testing.T) {
 		guard.Unlock()
 
 		return &fakeScrollSession{}, nil
-	}, testMaxUnits)
+	}, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -382,7 +384,7 @@ func TestAnimator_Stop(t *testing.T) {
 	session := &fakeScrollSession{}
 	animator := New(
 		func(_ action.Modifiers) (Session, error) { return session, nil },
-		testMaxUnits,
+		testCap,
 	)
 
 	// Long enough that Stop is called mid-animation.
@@ -412,7 +414,7 @@ func TestAnimator_AnimateFailedChunk(t *testing.T) {
 	session := &fakeScrollSession{injectErr: derrors.New(derrors.CodeActionFailed, "gone")}
 	animator := New(
 		func(_ action.Modifiers) (Session, error) { return session, nil },
-		testMaxUnits,
+		testCap,
 	)
 
 	t.Cleanup(animator.Stop)
@@ -520,7 +522,7 @@ func TestAnimator_AnimateHeldRepeat(t *testing.T) {
 
 	// A continuous backend (Wayland) has granularity 0. The total is exact.
 	log := &scrollLog{}
-	animator := New(log.begin, testMaxUnits)
+	animator := New(log.begin, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -554,7 +556,7 @@ func TestAnimator_AnimateHeldRepeatGranular(t *testing.T) {
 	)
 
 	log := &scrollLog{gran: notch}
-	animator := New(log.begin, testMaxUnits)
+	animator := New(log.begin, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -599,7 +601,7 @@ func TestAnimator_AnimateBoundedBacklog(t *testing.T) {
 	)
 
 	log := &scrollLog{}
-	animator := New(log.begin, testMaxUnits)
+	animator := New(log.begin, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -629,7 +631,7 @@ func TestAnimator_AnimateModifierChange(t *testing.T) {
 	)
 
 	log := &scrollLog{}
-	animator := New(log.begin, testMaxUnits)
+	animator := New(log.begin, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -659,7 +661,7 @@ func TestAnimator_AnimateReversal(t *testing.T) {
 	const stride = 600
 
 	log := &scrollLog{}
-	animator := New(log.begin, testMaxUnits)
+	animator := New(log.begin, testCap)
 
 	t.Cleanup(animator.Stop)
 
@@ -682,6 +684,43 @@ func TestAnimator_AnimateReversal(t *testing.T) {
 
 	if got := log.traveled(); math.Abs(got) > 1e-6 {
 		t.Errorf("a scroll of -%d reversed by +%d netted %v, want 0", stride, stride, got)
+	}
+}
+
+// gg right after G goes all the way up, and k after a half page takes back one
+// step.
+func TestComposeUndelivered(t *testing.T) {
+	tests := []struct {
+		name            string
+		next, remainder float64
+		want            float64
+	}{
+		{"j while j goes out", -50, -30, -80},
+		{"k while a half page goes out", 50, -400, -350},
+		{"gg while G goes out", 1_000_000, -860_000, 1_000_000},
+		{"gg with a lower scroll_step_full", 50_000, -43_000, 50_000},
+		{"G again while G goes out", -1_000_000, -860_000, -1_860_000},
+		{"k while G goes out", 50, -860_000, -859_950},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := composeUndelivered(
+				scrollRequest{deltaX: testCase.next, deltaY: testCase.next},
+				scrollRequest{},
+				testCase.remainder,
+				testCase.remainder,
+			)
+
+			if got.deltaX != testCase.want || got.deltaY != testCase.want {
+				t.Errorf(
+					"travels (%v, %v), want %v on both axes",
+					got.deltaX,
+					got.deltaY,
+					testCase.want,
+				)
+			}
+		})
 	}
 }
 
@@ -709,7 +748,7 @@ func TestAnimator_EnqueueLocked(t *testing.T) {
 				func(_ action.Modifiers) (Session, error) {
 					return &fakeScrollSession{}, nil
 				},
-				testMaxUnits,
+				testCap,
 			)
 			animator.reqCh = make(chan scrollRequest, 1)
 
@@ -772,7 +811,7 @@ func TestAnimator_StopTakenRequest(t *testing.T) {
 		guard.Unlock()
 
 		return &fakeScrollSession{}, nil
-	}, testMaxUnits)
+	}, testCap)
 
 	// Hold the fence so the worker takes the request and waits before opening a
 	// session.
@@ -866,7 +905,7 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 					open.Add(1)
 
 					return &modifierSession{open: &open}, nil
-				}, testMaxUnits)
+				}, testCap)
 
 				if !isClosed(animator.Done()) {
 					t.Error("Done() is open before the first scroll")

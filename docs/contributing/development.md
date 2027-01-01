@@ -236,6 +236,7 @@ and resets the machine before each check.
 | ----- | ------------ |
 | `hints` | Presses the hints hotkey, types the label of a button in Firefox, and clicks it. The label must be on the screen with the page behind it, and go away after `Escape`. |
 | `grid` | Does the same with the recursive grid, which does not use the accessibility tree. |
+| `scroll-distance` | One `j` must scroll Firefox as far as one notch of the mouse wheel. |
 | `long-page` | Scrolls to the end of a page of 30,000 px with `Shift+G`. The page must get there and take a key within seconds. |
 | `modifiers` | Scrolls with Ctrl, which must zoom the page. Then taps Super in a mode, which must open nothing. After the mode, the page must get a letter without a modifier. |
 | `window-grid` | Opens the recursive grid with `--capture-scope window`. It must end where the window does. |

@@ -16,11 +16,15 @@ import (
 // probeNotchPixels is one wheel notch, hardcoded so the test doesn't inherit
 // the conversion it checks. TestScrollNotches_Rounding fails if
 // the package constant drifts.
-const probeNotchPixels = 30
+const probeNotchPixels = 120
 
-// axisSourceContinuous is wl_pointer.axis_source's `continuous` member,
-// hardcoded for the same reason.
-const axisSourceContinuous = 2
+const (
+	// axisSourceWheel is wl_pointer.axis_source's `wheel` member, hardcoded for
+	// the same reason.
+	axisSourceWheel = 0
+	// wheelNotchDistance is the axis distance of one notch of a real wheel.
+	wheelNotchDistance = 15
+)
 
 // useSmoothScroll sets the smooth scroll settings for the rest of the test.
 func useSmoothScroll(t *testing.T, scroll motion.SmoothScroll) {
@@ -89,93 +93,55 @@ func aimAtTheProbe(t *testing.T, probe *scrollProbe) {
 	t.Fatal("the pointer never entered the probe window; nothing could be measured")
 }
 
-// TestScrollAtCursor_SmoothSubNotch needs Wayland. X11
-// scrolls in whole notches only.
-func TestScrollAtCursor_SmoothSubNotch(t *testing.T) {
+// TestScrollAtCursor_WheelNotches needs Wayland. An app gets what a real wheel
+// sends, with smooth scroll on too, since it scales anything else its own way.
+func TestScrollAtCursor_WheelNotches(t *testing.T) {
 	requireDesktop(t)
 
-	probe := startProbe(t)
-	aimAtTheProbe(t, probe)
+	const notches = 3
 
-	useSmoothScroll(t, motion.SmoothScroll{
-		Enabled:          true,
-		Steps:            16,
-		MaxDuration:      200,
-		DurationPerPixel: 1.0,
-	})
-
-	// One notch over sixteen steps. A backend limited to notches would deliver one
-	// event or none.
-	err := ScrollAtCursor(0, -probeNotchPixels, 0)
-	if err != nil {
-		t.Fatalf("ScrollAtCursor with smooth scroll on failed: %v", err)
+	tests := []struct {
+		name   string
+		scroll motion.SmoothScroll
+	}{
+		{name: "at once"},
+		{name: "smooth", scroll: motion.SmoothScroll{
+			Enabled:          true,
+			Steps:            16,
+			MaxDuration:      200,
+			DurationPerPixel: 1.0,
+		}},
 	}
 
-	pump(probe, 3*time.Second)
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			probe := startProbe(t)
+			aimAtTheProbe(t, probe)
 
-	delivered := probe.axisEvents()
-	if len(delivered) < 2 {
-		t.Fatalf("the probe received %d scroll events; an animated scroll arrives as several",
-			len(delivered))
-	}
+			useSmoothScroll(t, testCase.scroll)
 
-	var (
-		subNotch int
-		total    float64
-	)
+			err := ScrollAtCursor(0, -notches*probeNotchPixels, 0)
+			if err != nil {
+				t.Fatalf("ScrollAtCursor() = %v, want no error", err)
+			}
 
-	for _, event := range delivered {
-		total += math.Abs(event.value)
+			pump(probe, 2*time.Second)
 
-		if event.hasStep {
-			t.Errorf("a delivered event carried a wheel-step count (%v); "+
-				"an animated step is a distance, not a notch", event.value)
-		}
+			var total float64
 
-		// A wheel source invites the app to round the fraction back to a
-		// detent.
-		if event.source != axisSourceContinuous {
-			t.Errorf("a delivered event declared axis source %d, want %d (continuous)",
-				event.source, axisSourceContinuous)
-		}
+			for _, event := range probe.axisEvents() {
+				total += event.value
 
-		if event.value != 0 && math.Abs(event.value) < probeNotchPixels {
-			subNotch++
-		}
-	}
+				if !event.hasStep || event.source != axisSourceWheel {
+					t.Errorf("an event of %v has a step: %v, and source %d, want a wheel step",
+						event.value, event.hasStep, event.source)
+				}
+			}
 
-	if subNotch == 0 {
-		t.Fatalf("every delivered event was a whole notch or more (%d events, %v total); "+
-			"the sub-notch deltas did not survive the compositor", len(delivered), total)
-	}
-}
-
-// TestScrollAtCursor_WholeNotches is the control for
-// the test above.
-func TestScrollAtCursor_WholeNotches(t *testing.T) {
-	requireDesktop(t)
-
-	probe := startProbe(t)
-	aimAtTheProbe(t, probe)
-
-	useSmoothScroll(t, motion.SmoothScroll{})
-
-	err := ScrollAtCursor(0, -probeNotchPixels, 0)
-	if err != nil {
-		t.Fatalf("ScrollAtCursor with smooth scroll off failed: %v", err)
-	}
-
-	pump(probe, 2*time.Second)
-
-	delivered := probe.axisEvents()
-	if len(delivered) == 0 {
-		t.Fatal("the probe received no scroll at all; the session cannot inject")
-	}
-
-	for _, event := range delivered {
-		if math.Abs(event.value) < probeNotchPixels {
-			t.Errorf("an unanimated scroll delivered %v, less than one notch", event.value)
-		}
+			if want := float64(notches * wheelNotchDistance); total != want {
+				t.Errorf("the app was scrolled by %v, want %v", total, want)
+			}
+		})
 	}
 }
 

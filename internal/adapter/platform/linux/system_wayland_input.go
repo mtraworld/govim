@@ -5,9 +5,8 @@ package linux
 import (
 	"context"
 	"image"
-	"math"
 	"os"
-	"sync"
+	"slices"
 	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
@@ -207,53 +206,34 @@ func WaylandButtonRelease(button int) error {
 	return libeiButtonRelease(button)
 }
 
-// waylandScrollChunk is the most pixels one scroll event carries, the size of
-// a uinput wheel notch. Firefox scrolls at most one page per event, so a long
-// scroll goes out as many short ones.
-const waylandScrollChunk = 30
-
-// libeiStep is one wheel step to libei. It scrolls waylandScrollChunk pixels.
-const libeiStep = 120
-
-// waylandScrollMaxEvents caps the events one unanimated scroll sends. Past it
-// each event carries more, so go_bottom doesn't leave Firefox seconds behind.
-const waylandScrollMaxEvents = 1000
-
 // waylandScrollBatch caps the events per wlroots flush so the socket isn't
-// flooded. It also caps one animation frame, so an animated go_bottom stays
-// near waylandScrollMaxEvents in all.
+// flooded.
 const waylandScrollBatch = 50
 
-// WaylandScrollContinuous scrolls delta pixels on the virtual pointer, or on
-// libei without one. Both carry fractions and deliver each event at once, so
-// the distance arrives exact.
+// libeiNotchDistance is the distance that scrolls a GTK4 app as far as a notch.
+// Browsers scroll further for it.
+const libeiNotchDistance = 40
+
+// WaylandScrollNotches sends one wheel event per entry on the virtual pointer,
+// or on libei without one. Positive scrolls down or right.
 //
-// inSteps sends wheel steps to libei. cosmic-comp reports every libei scroll
-// as a wheel scroll, and Firefox ignores a wheel scroll without steps.
-func WaylandScrollContinuous(axis int, delta float64, inSteps bool) error {
-	return waylandScroll(axis, delta, waylandScrollMaxEvents, inSteps)
-}
-
-// WaylandScrollFrame scrolls one animation frame, as WaylandScrollContinuous
-// does in fewer events.
-func WaylandScrollFrame(axis int, delta float64, inSteps bool) error {
-	return waylandScroll(axis, delta, waylandScrollBatch, inSteps)
-}
-
-func waylandScroll(axis int, delta float64, maxEvents int, inSteps bool) error {
-	hasVirtualPointer, err := wlrootsHasVirtualPointer()
+// Only whole notches scroll every app as far as a real wheel does. An app
+// scales any other distance its own way (Firefox 13 times as far as asked, GTK4
+// 2.5 times), and GNOME holds back part of a notch.
+//
+// splitsNotches says that the compositor turns one event of several notches into
+// one event each, as GNOME does. Thousands of them kept Firefox busy for ten
+// seconds, so such an event goes to libei as a distance. Only the longest
+// scrolls have them, where the exact distance doesn't matter.
+func WaylandScrollNotches(axis int, notches []int, splitsNotches bool) error {
+	onLibei, err := ScrollsOnLibei()
 	if err != nil {
 		return err
 	}
 
-	chunks := scrollChunks(delta, maxEvents)
-
-	if hasVirtualPointer {
-		for start := 0; start < len(chunks); start += waylandScrollBatch {
-			err = wlrootsScrollContinuous(
-				axis,
-				chunks[start:min(start+waylandScrollBatch, len(chunks))],
-			)
+	if !onLibei {
+		for batch := range slices.Chunk(notches, waylandScrollBatch) {
+			err = wlrootsScrollNotches(axis, batch)
 			if err != nil {
 				return err
 			}
@@ -264,16 +244,11 @@ func waylandScroll(axis int, delta float64, maxEvents int, inSteps bool) error {
 
 	// Stop at the first failure. Without a session each event would wait out
 	// the connect timeout.
-	for _, chunk := range chunks {
-		if inSteps {
-			steps := libeiSteps(axis, chunk)
-			if steps == 0 {
-				continue
-			}
-
-			err = libeiScrollSteps(axis, steps)
+	for _, count := range notches {
+		if splitsNotches && max(count, -count) > 1 {
+			err = libeiScrollDistance(axis, float64(count*libeiNotchDistance))
 		} else {
-			err = libeiScrollContinuous(axis, chunk)
+			err = libeiScrollNotches(axis, count)
 		}
 
 		if err != nil {
@@ -284,83 +259,12 @@ func waylandScroll(axis int, delta float64, maxEvents int, inSteps bool) error {
 	return nil
 }
 
-// libeiStepsLeft is what rounding left unsent on each axis. Animation frames
-// can each be smaller than libei's smallest step.
-var libeiStepsLeft struct {
-	sync.Mutex
-
-	axis [2]float64
-}
-
-// libeiSteps turns pixels into whole 120ths of a wheel step. What rounding
-// drops goes into the next call.
-func libeiSteps(axis int, pixels float64) int {
-	libeiStepsLeft.Lock()
-	defer libeiStepsLeft.Unlock()
-
-	steps := pixels*libeiStep/waylandScrollChunk + libeiStepsLeft.axis[axis]
-	whole := math.Round(steps)
-	libeiStepsLeft.axis[axis] = steps - whole
-
-	return int(whole)
-}
-
-// LibeiScrollFrames is how many animation frames a scroll of delta pixels
-// needs on libei, or 0 when it fits in one burst or the virtual pointer sends
-// it. On KDE a burst over waylandScrollBatch events left the next scrolls
-// landing late or not at all in Firefox and Epiphany.
-func LibeiScrollFrames(delta float64) int {
+// ScrollsOnLibei reports whether scrolls go through libei, because the
+// compositor has no virtual pointer.
+func ScrollsOnLibei() (bool, error) {
 	hasVirtualPointer, err := wlrootsHasVirtualPointer()
-	if err != nil || hasVirtualPointer {
-		return 0
-	}
 
-	events := len(scrollChunks(delta, waylandScrollMaxEvents))
-	if events <= waylandScrollBatch {
-		return 0
-	}
-
-	return (events + waylandScrollBatch - 1) / waylandScrollBatch
-}
-
-// scrollChunks splits delta into events that add up to it exactly, of at most
-// waylandScrollChunk pixels unless that takes more than maxEvents.
-func scrollChunks(delta float64, maxEvents int) []float64 {
-	if delta == 0 {
-		return nil
-	}
-
-	count := min(int(math.Ceil(math.Abs(delta)/waylandScrollChunk)), maxEvents)
-	step := math.Copysign(max(waylandScrollChunk, math.Abs(delta)/float64(maxEvents)), delta)
-	chunks := make([]float64, count)
-
-	for i := range count - 1 {
-		chunks[i] = step
-	}
-
-	// The last takes the remainder, so float error can't add an event.
-	chunks[count-1] = delta - step*float64(count-1)
-
-	return chunks
-}
-
-// WaylandScrollBatch sends several wheel notches on the virtual pointer, in
-// one flush. deltas and discretes must be the same length. Only Hyprland's
-// uinput fallback scrolls in notches, and it always has a virtual pointer.
-func WaylandScrollBatch(axis int, deltas, discretes []int) error {
-	hasVirtualPointer, err := wlrootsHasVirtualPointer()
-	if err != nil {
-		return err
-	}
-
-	if !hasVirtualPointer {
-		return derrors.New(
-			derrors.CodeNotSupported,
-			"wheel notches need the wlroots virtual pointer",
-		)
-	}
-
-	return wlrootsScrollBatch(axis, deltas, discretes)
+	return !hasVirtualPointer, err
 }
 
 func waylandModifierEvent(modifier string, isDown bool) error {

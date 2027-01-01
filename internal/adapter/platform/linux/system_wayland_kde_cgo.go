@@ -183,6 +183,8 @@ func (s *libeiState) execute(
 	clientFn func(client *C.NeruEiClient) bool,
 	errorProvider func() error,
 ) error {
+	waitForWheel()
+
 	err := s.tryAcquire()
 	if err != nil {
 		return err
@@ -213,6 +215,8 @@ func (s *libeiState) execute(
 }
 
 func libeiMoveAbs(posX, posY int) error {
+	defer libeiPending.Store(true)
+
 	return globalLibeiState.execute(
 		func(c *C.NeruEiClient) bool { return C.neru_ei_move_abs(c, C.int(posX), C.int(posY)) != 0 },
 		func() error {
@@ -239,13 +243,13 @@ func libeiButton(button int, pressed bool) error {
 	)
 }
 
-// libeiScrollContinuous emits one scroll of any pixel distance. KWin forwards
-// ei_device_scroll_delta with zero v120, so fractions of a notch arrive at
-// once for smooth scroll.
-func libeiScrollContinuous(axis int, delta float64) error {
+// libeiScrollNotches sends one wheel event of whole notches.
+func libeiScrollNotches(axis, notches int) error {
+	defer libeiPending.Store(true)
+
 	return globalLibeiState.execute(
 		func(c *C.NeruEiClient) bool {
-			return C.neru_ei_scroll(c, C.int(axis), C.double(delta)) != 0
+			return C.neru_ei_scroll_notches(c, C.int(axis), C.int(notches)) != 0
 		},
 		func() error {
 			return derrors.New(derrors.CodeActionFailed, "libei failed to emit scroll event")
@@ -253,11 +257,12 @@ func libeiScrollContinuous(axis int, delta float64) error {
 	)
 }
 
-// libeiScrollSteps emits one scroll in 120ths of a wheel step.
-func libeiScrollSteps(axis, value120 int) error {
+// libeiScrollDistance sends one scroll of a distance that each app scales its own
+// way.
+func libeiScrollDistance(axis int, distance float64) error {
 	return globalLibeiState.execute(
 		func(c *C.NeruEiClient) bool {
-			return C.neru_ei_scroll_steps(c, C.int(axis), C.int(value120)) != 0
+			return C.neru_ei_scroll_distance(c, C.int(axis), C.double(distance)) != 0
 		},
 		func() error {
 			return derrors.New(derrors.CodeActionFailed, "libei failed to emit scroll event")

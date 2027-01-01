@@ -66,7 +66,8 @@ func NewSystemAdapter(backend string) *SystemAdapter {
 }
 
 // SetUinputScroll records whether this session scrolls through the uinput
-// wheel (Hyprland only). The factory sets it.
+// wheel and needs it (Hyprland only). KDE has libei to fall back on. The factory
+// sets it.
 func (s *SystemAdapter) SetUinputScroll(enabled bool) {
 	s.uinputScroll = enabled
 }

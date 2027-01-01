@@ -73,8 +73,8 @@ func LinuxCapabilities() PlatformCapabilities {
 		// linux.SystemAdapter.scrollCapability.
 		Scroll: supportedCapability(
 			"scroll injection via XTest (X11), the wlroots virtual pointer, or " +
-				"libei (KDE/GNOME/COSMIC). On Hyprland a uinput wheel device " +
-				"when /dev/uinput is writable",
+				"libei (KDE/GNOME/COSMIC). On Hyprland and KDE a uinput wheel " +
+				"device when /dev/uinput is writable",
 		),
 		MouseButtons: supportedCapability(
 			"clicks, presses and releases via XTest (X11), the wlroots virtual " +

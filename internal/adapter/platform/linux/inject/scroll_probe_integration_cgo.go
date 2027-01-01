@@ -2,9 +2,9 @@
 
 package inject
 
-// A Wayland client that records delivered scrolls, so the smooth scroll test
-// can check a fractional notch is delivered to an app. Not a _test.go file because Go
-// forbids cgo in tests. The integration tag keeps it out of the binary.
+// A Wayland client that records delivered scrolls, so a test can check what an
+// app gets. Not a _test.go file because Go forbids cgo in tests. The integration
+// tag keeps it out of the binary.
 
 /*
 #cgo pkg-config: wayland-client
@@ -27,10 +27,8 @@ package inject
 
 #define NERU_PROBE_MAX_EVENTS 512
 
-// One delivered scroll frame: the continuous distance, and whether a
-// wheel-step count came with it. A step count is the compositor saying "one
-// notch", which a sub-notch value must arrive without. horizontal is kept
-// apart so the vertical measurements never read it.
+// One delivered scroll frame: the distance, and whether a wheel-step count came
+// with it. horizontal is kept apart so the vertical measurements never read it.
 typedef struct {
 	double value;
 	double horizontal;

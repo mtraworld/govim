@@ -4,10 +4,33 @@ package linux
 
 import (
 	"image"
+	"sync/atomic"
 	"time"
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/compositorcli"
 )
+
+// libeiPending is set by a pointer move or scroll through libei, until
+// WaylandSyncMove waits for it.
+var libeiPending atomic.Bool
+
+// wheelReadDelay is how long KWin gets to read the uinput wheel before the next
+// libei event. It reads them on different threads, and nothing tells when it has.
+const wheelReadDelay = 5 * time.Millisecond
+
+// lastWheel is when the last scroll on KDE's uinput wheel went out, in Unix
+// nanoseconds.
+var lastWheel atomic.Int64
+
+// MarkWheelScroll records a scroll on KDE's uinput wheel, so the next libei event
+// doesn't arrive before it.
+func MarkWheelScroll() { lastWheel.Store(time.Now().UnixNano()) }
+
+// waitForWheel waits out what is left of wheelReadDelay. Otherwise Ctrl pressed
+// for the next action could turn the scroll into a zoom.
+func waitForWheel() {
+	time.Sleep(wheelReadDelay - time.Since(time.Unix(0, lastWheel.Load())))
+}
 
 var globalWlrootsModifierDispatcher = newWlrootsModifierDispatcher(waylandModifierEvent)
 
@@ -25,9 +48,21 @@ func WaylandSyncModifiers(timeout time.Duration) bool {
 }
 
 // WaylandSyncMove waits until the compositor has applied the last pointer move,
-// and returns at once when there was none since the last call. On false the
-// caller waits a fixed period.
+// or the last scroll on libei, and returns at once when there was none since the
+// last call. On false the caller waits a fixed period.
 func WaylandSyncMove(timeout time.Duration) bool {
+	if libeiPending.Swap(false) {
+		// The first answer can come before the compositor reads the libei event in
+		// the same turn of its loop, the second can't.
+		for range 2 {
+			if !wlrootsSync(timeout) {
+				return false
+			}
+		}
+
+		return true
+	}
+
 	return wlrootsSyncMove(timeout)
 }
 

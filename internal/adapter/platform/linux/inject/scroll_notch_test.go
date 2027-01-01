@@ -41,7 +41,7 @@ func animatedTravel(t *testing.T, delta int) float64 {
 	session := &notchSession{done: make(chan struct{})}
 	animator := scrollanim.New(
 		func(action.Modifiers) (scrollanim.Session, error) { return session, nil },
-		maxScrollNotches,
+		func() int { return maxScrollNotches },
 	)
 
 	defer animator.Stop()
@@ -68,14 +68,12 @@ func TestScrollNotches_Rounding(t *testing.T) {
 		want   int
 	}{
 		{pixels: 1, want: 1},
-		{pixels: 29, want: 1},
-		{pixels: 30, want: 1},
-		{pixels: 44, want: 1},
-		{pixels: 45, want: 2},
-		{pixels: 50, want: 2},
-		{pixels: 59, want: 2},
-		{pixels: 60, want: 2},
-		{pixels: 500, want: 17},
+		{pixels: 50, want: 1},
+		{pixels: 120, want: 1},
+		{pixels: 179, want: 1},
+		{pixels: 180, want: 2},
+		{pixels: 240, want: 2},
+		{pixels: 500, want: 4},
 	}
 
 	for _, testCase := range tests {
@@ -98,6 +96,31 @@ func TestScrollNotches_Rounding(t *testing.T) {
 	}
 }
 
+// A scroll that joins one still going out keeps its notches.
+func TestNotchPixels_Joined(t *testing.T) {
+	tests := map[string][]int{
+		"half a page, then j": {-500, -50},
+		"half a page, then k": {-500, 50},
+		"j held":              {-50, -50, -50, -50, -50, -50},
+		"just under two each": {179, 179},
+	}
+
+	for name, presses := range tests {
+		t.Run(name, func(t *testing.T) {
+			var joined, want int
+
+			for _, delta := range presses {
+				joined += notchPixels(delta)
+				want += sign(delta) * scrollNotches(delta)
+			}
+
+			if got := sign(joined) * scrollNotches(joined); got != want {
+				t.Errorf("joined scrolls travel %d notches, want %d", got, want)
+			}
+		})
+	}
+}
+
 // A smooth scroll and one sent at once travel the same.
 func TestWholeNotches(t *testing.T) {
 	const longest = maxScrollNotches * scrollPixelsPerNotch
@@ -107,9 +130,9 @@ func TestWholeNotches(t *testing.T) {
 		want   float64
 	}{
 		{pixels: 0, want: 0},
-		{pixels: 1, want: 30},
-		{pixels: -50, want: -60},
-		{pixels: -1_800, want: -1_800},
+		{pixels: 1, want: 120},
+		{pixels: -200, want: -240},
+		{pixels: -7_200, want: -7_200},
 		{pixels: 1_000_000, want: longest},
 		{pixels: -1_000_000, want: -longest},
 	}
@@ -136,11 +159,11 @@ func TestWheelEvents(t *testing.T) {
 		wantEvents int
 		wantTotal  int
 	}{
-		{name: "one notch each", delta: -50, wantEvents: 2, wantTotal: -2},
+		{name: "one notch each", delta: -200, wantEvents: 2, wantTotal: -2},
 		{name: "under a notch", delta: 1, wantEvents: 1, wantTotal: 1},
-		{name: "at the cap", delta: 300, wantEvents: 10, wantTotal: 10},
-		{name: "over the cap", delta: 500, wantEvents: 10, wantTotal: 17},
-		{name: "go_bottom", delta: -1000000, wantEvents: 10, wantTotal: -33333},
+		{name: "at the cap", delta: 1200, wantEvents: 10, wantTotal: 10},
+		{name: "over the cap", delta: 2000, wantEvents: 10, wantTotal: 17},
+		{name: "go_bottom", delta: -1000000, wantEvents: 10, wantTotal: -8333},
 	}
 
 	for _, testCase := range tests {
@@ -166,10 +189,10 @@ func TestWheelFrames(t *testing.T) {
 		delta int
 		want  int
 	}{
-		{name: "a page goes out at once", delta: -1500, want: 0},
-		{name: "over a page", delta: -1800, want: 12},
-		{name: "one event per notch", delta: 3000, want: 16},
-		{name: "go_bottom", delta: -1000000, want: 16},
+		{name: "a page goes out at once", delta: -6000, want: 0},
+		{name: "over a page", delta: -7200, want: 12},
+		{name: "one event per notch", delta: 12000, want: 20},
+		{name: "go_bottom", delta: -1000000, want: 32},
 	}
 
 	for _, testCase := range tests {
@@ -192,43 +215,14 @@ func TestWheelFrames(t *testing.T) {
 	}
 }
 
-func TestWlrootsScrollNotch_StepVsDiscrete(t *testing.T) {
-	const step = 30
+// A long scroll on libei goes out over several frames, since a burst leaves the
+// next scrolls late on KDE.
+func TestLibeiFrames(t *testing.T) {
+	tests := map[int]int{50: 0, 6_000: 0, 6_120: 2, 1_000_000: 20}
 
-	tests := []struct {
-		name     string
-		axis     int
-		delta    int
-		wantStep int
-		wantDisc int
-	}{
-		{
-			name: "vertical scroll down", axis: uinputScrollAxisVertical,
-			delta: -50, wantStep: step, wantDisc: 1,
-		},
-		{
-			name: "vertical scroll up", axis: uinputScrollAxisVertical,
-			delta: 50, wantStep: -step, wantDisc: -1,
-		},
-		{
-			name: "horizontal scroll right", axis: uinputScrollAxisHorizontal,
-			delta: 50, wantStep: step, wantDisc: 1,
-		},
-		{
-			name: "horizontal scroll left", axis: uinputScrollAxisHorizontal,
-			delta: -50, wantStep: -step, wantDisc: -1,
-		},
-	}
-
-	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			gotStep, gotDisc := wlrootsScrollNotch(testCase.axis, testCase.delta, step)
-			if gotStep != testCase.wantStep || gotDisc != testCase.wantDisc {
-				t.Fatalf("wlrootsScrollNotch(%d, %d) = (%d, %d), want (%d, %d)",
-					testCase.axis, testCase.delta,
-					gotStep, gotDisc,
-					testCase.wantStep, testCase.wantDisc)
-			}
-		})
+	for distance, want := range tests {
+		if got := libeiFrames(distance); got != want {
+			t.Errorf("libeiFrames(%d) = %d, want %d", distance, got, want)
+		}
 	}
 }

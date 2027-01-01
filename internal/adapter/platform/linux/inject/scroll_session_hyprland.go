@@ -4,8 +4,11 @@ package inject
 
 import (
 	"math"
+	"time"
 
+	linuxplatform "github.com/y3owk1n/neru/v2/internal/adapter/platform/linux"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform/scrollanim"
+	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
@@ -16,6 +19,10 @@ import (
 type hyprlandScrollSession struct {
 	pressed action.Modifiers
 	restore func()
+	// answers waits for an answer from Hyprland, and returns false without one.
+	answers func(timeout time.Duration) bool
+	// unread counts the wheel events sent since Hyprland last answered.
+	unread int
 }
 
 // newHyprlandScrollSession presses the modifiers and holds them for the whole
@@ -36,8 +43,13 @@ func newHyprlandScrollSession(modifiers action.Modifiers) (scrollanim.Session, e
 	}
 
 	waitForWaylandModifierPress()
+	waitForPointerMove()
 
-	return &hyprlandScrollSession{pressed: pressed, restore: restore}, nil
+	return &hyprlandScrollSession{
+		pressed: pressed,
+		restore: restore,
+		answers: linuxplatform.WaylandSyncModifiers,
+	}, nil
 }
 
 func (s *hyprlandScrollSession) Granularity() float64 { return scrollPixelsPerNotch }
@@ -71,5 +83,20 @@ func (s *hyprlandScrollSession) notchAxis(axis int, delta float64) error {
 		return nil
 	}
 
-	return uinputScrollBatch(axis, wheelEvents(int(math.Round(delta)), wheelPerFrame))
+	events := wheelEvents(int(math.Round(delta)), wheelPerFrame)
+
+	// Hyprland reads input and answers on one thread, so an answer means that it
+	// has read the earlier events. Without one, more events could make the kernel
+	// drop them all.
+	if s.unread+len(events) > maxUnreadWheelEvents {
+		if !s.answers(inputSyncTimeout) {
+			return derrors.New(derrors.CodeActionFailed, "Hyprland did not read the scroll in time")
+		}
+
+		s.unread = 0
+	}
+
+	s.unread += len(events)
+
+	return uinputScrollBatch(axis, events)
 }

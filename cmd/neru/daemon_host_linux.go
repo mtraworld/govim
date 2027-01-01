@@ -40,8 +40,10 @@ func (linuxDaemonHost) Run(application *app.App) error {
 		}()
 
 		// Create the scroll wheel now so its startup delay happens at launch.
-		// A failure is reported by the first scroll. Only Hyprland uses the wheel.
-		if platform.IsHyprlandSession() {
+		// A failure is reported by the first scroll. Only Hyprland and KDE use
+		// the wheel.
+		if platform.IsHyprlandSession() ||
+			platform.DetectLinuxBackend() == platform.BackendWaylandKDE {
 			go func() {
 				err := eventtaplinux.WarmScrollDevice()
 				if err != nil {
