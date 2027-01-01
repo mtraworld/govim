@@ -841,6 +841,8 @@ type simAXPort struct {
 	cursor     *simCursor
 	scrolls    []image.Point
 	scrollMods []action.Modifiers
+	// scrollTakes is how long a scroll holds its caller.
+	scrollTakes time.Duration
 	// scrolling is a smooth scroll still going out, nil when there is none.
 	scrolling chan struct{}
 	releases  int
@@ -946,6 +948,8 @@ func (a *simAXPort) Scroll(
 	deltaX, deltaY int,
 	modifiers action.Modifiers,
 ) error {
+	time.Sleep(a.scrollTakes)
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
