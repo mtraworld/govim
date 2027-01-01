@@ -26,6 +26,9 @@ const (
 	// doesn't outrun the app. It limits keys. The read waits for the screen to
 	// stop moving.
 	vimScrollSettle = 150 * time.Millisecond
+	// vimParkedSlack is how far a parked pointer may be from where it was put,
+	// in pixels, since a scaled screen rounds the position.
+	vimParkedSlack = 3
 	// vimClickSettle gives the app time to handle a click, or each step of a
 	// drag. Chromium drops a drag whose steps arrive with no gap.
 	vimClickSettle = 60 * time.Millisecond
@@ -405,7 +408,7 @@ func (h *handlerState) vimApplyEdits(edits []vim.Edit) {
 		return
 	}
 
-	held, heldErr := h.actionService.CursorPosition(h.ctx)
+	held, heldErr := h.takeVimPointer()
 
 	// after is the previous change made (later in the text). typed is how far
 	// past its start the caret sits.
@@ -618,8 +621,8 @@ func (h *handlerState) vimUndo(chord string) {
 
 // vimScroll scrolls the app under the vim cursor and marks the text stale.
 // Scroll goes to the window under the pointer, so a held pointer moves there
-// and back. The screen is read off h.mu once it stops moving. The next scroll
-// cancels that read.
+// and goes back once the scroll has gone out. The screen is read off h.mu once
+// it stops moving. The next scroll cancels that read.
 func (h *handlerState) vimScroll(scroll vimScrollKey) {
 	session := h.vim
 
@@ -652,7 +655,7 @@ func (h *handlerState) vimScroll(scroll vimScrollKey) {
 		step = scroll.lines * max(box.Dy()*vimLineSpacing/vimHalf, 1)
 	}
 
-	held, heldErr := h.actionService.CursorPosition(h.ctx)
+	held, heldErr := h.takeVimPointer()
 	if !session.follow {
 		_ = h.actionService.MoveCursorToPoint(h.ctx, point)
 	}
@@ -663,7 +666,7 @@ func (h *handlerState) vimScroll(scroll vimScrollKey) {
 	}
 
 	if !session.follow && heldErr == nil {
-		_ = h.actionService.MoveCursorToPoint(h.ctx, held)
+		h.returnVimPointer(vimParkedPointer{at: point, home: held})
 	}
 
 	near := point
@@ -698,6 +701,96 @@ func (h *handlerState) vimScroll(scroll vimScrollKey) {
 	h.readVimAfterScroll()
 }
 
+// vimParkedPointer is a held pointer that stays at the vim cursor until a scroll
+// has gone out.
+type vimParkedPointer struct {
+	at, home image.Point
+}
+
+// takeVimPointer returns where the user holds the pointer, also while a scroll
+// keeps it at the vim cursor. The caller puts it back.
+func (h *handlerState) takeVimPointer() (image.Point, error) {
+	parked := h.parked
+	h.parked = nil
+
+	pointer, err := h.actionService.CursorPosition(h.ctx)
+	if err == nil && parked != nil && parked.holds(pointer) {
+		pointer = parked.home
+	}
+
+	return pointer, err
+}
+
+// holds reports whether pointer is still where the scroll put it. On Wayland
+// Neru doesn't see a move of the physical mouse.
+func (p *vimParkedPointer) holds(pointer image.Point) bool {
+	return pointer.In(image.Rectangle{Min: p.at, Max: p.at}.Inset(-vimParkedSlack))
+}
+
+// returnVimPointer puts the pointer back once the scroll has gone out. Every
+// part of a smooth scroll goes to the window under the pointer at that moment.
+func (h *handlerState) returnVimPointer(parked vimParkedPointer) {
+	done := h.scrollService.Done()
+
+	select {
+	case <-done:
+		h.movePointerHome(parked.home)
+
+		return
+	default:
+	}
+
+	outer, ctx := h.outer, h.ctx
+	h.parked = &parked
+
+	go func() {
+		select {
+		case <-done:
+			outer.unparkVimPointer(&parked)
+		case <-ctx.Done():
+		}
+	}()
+}
+
+// unparkVimPointer puts the pointer back unless a later scroll or a click took
+// it over.
+func (h *Handler) unparkVimPointer(parked *vimParkedPointer) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.parked == parked {
+		h.returnHeldPointer()
+	}
+}
+
+// ReturnHeldPointer puts back a pointer that a vim scroll keeps at the vim
+// cursor, so an action runs where the user holds it. The rest of the scroll
+// goes to the window there.
+func (h *Handler) ReturnHeldPointer() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.returnHeldPointer()
+}
+
+// returnHeldPointer leaves a pointer that moved since the scroll put it there.
+func (h *handlerState) returnHeldPointer() {
+	if h.parked == nil {
+		return
+	}
+
+	home, err := h.takeVimPointer()
+	if err == nil {
+		h.movePointerHome(home)
+	}
+}
+
+// movePointerHome skips smooth cursor, or the next scroll would read the
+// pointer on its way.
+func (h *handlerState) movePointerHome(home image.Point) {
+	_ = h.actionService.MoveCursorToPointAndWait(h.ctx, home, true)
+}
+
 // vimMouseAtCursor runs a mouse action at the vim cursor times times, at most
 // vimMaxClicks, so two clicks make a double click. The mode stays open and
 // re-reads the screen. A press only redraws, since reading with the button
@@ -718,6 +811,9 @@ func (h *handlerState) vimMouseAtCursor(name action.Name, times int) {
 		name == action.NameMiddleMouseDown {
 		after = func() { h.redrawFrame(h.vimFrame(), "update vim overlay") }
 	}
+
+	// The click leaves the pointer at the vim cursor.
+	h.parked = nil
 
 	// Glide the real cursor there first under smooth_cursor and wait for it,
 	// or the click's warp makes it jump.

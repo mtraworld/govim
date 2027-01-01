@@ -567,6 +567,8 @@ func (h *handlerState) startMotion(key string, actions []string) bool {
 		tracker.ClearSelectionPoint()
 	}
 
+	// The glide starts where the pointer is.
+	h.returnHeldPointer()
 	h.motion.Press(motionKeyOf(key), dir, step)
 
 	return true

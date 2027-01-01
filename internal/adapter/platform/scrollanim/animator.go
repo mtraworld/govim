@@ -154,6 +154,8 @@ type Animator struct {
 	// pending counts the requests that are queued or running. modified counts
 	// the ones with a modifier.
 	pending, modified int
+	// done is closed while nothing is pending.
+	done chan struct{}
 
 	// injectSem is a size-1 semaphore held across each session open, chunk
 	// and close. Once Stop holds it, no chunk is in flight or will start. It
@@ -166,7 +168,15 @@ type Animator struct {
 // maxUnits caps travel in units of Granularity, zero for uncapped. begin
 // errors are dropped, so callers must check the backend before Animate.
 func New(begin func(action.Modifiers) (Session, error), maxUnits int) *Animator {
-	return &Animator{begin: begin, maxUnits: maxUnits, injectSem: make(chan struct{}, 1)}
+	done := make(chan struct{})
+	close(done)
+
+	return &Animator{
+		begin:     begin,
+		maxUnits:  maxUnits,
+		injectSem: make(chan struct{}, 1),
+		done:      done,
+	}
 }
 
 // NewWholePixels is New for a backend that posts whole pixels, as macOS
@@ -214,6 +224,14 @@ func (a *Animator) Busy() bool {
 	return a.pending > 0
 }
 
+// Done returns a channel that closes once no scroll is queued or running.
+func (a *Animator) Done() <-chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.done
+}
+
 // HoldsModifier reports whether a scroll with a modifier is queued or running.
 func (a *Animator) HoldsModifier() bool {
 	a.mu.Lock()
@@ -255,7 +273,15 @@ func (a *Animator) Animate(
 // countLocked adds change to the counts that req belongs to. Caller must hold
 // a.mu.
 func (a *Animator) countLocked(req scrollRequest, change int) {
+	before := a.pending
 	a.pending += change
+
+	switch {
+	case before == 0 && a.pending > 0:
+		a.done = make(chan struct{})
+	case before > 0 && a.pending == 0:
+		close(a.done)
+	}
 
 	if req.modifiers != 0 {
 		a.modified += change

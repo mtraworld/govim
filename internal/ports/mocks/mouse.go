@@ -12,6 +12,7 @@ import (
 type MockMousePort struct {
 	PerformActionAtPointFunc func(context.Context, action.Type, image.Point, action.Modifiers) error
 	ScrollFunc               func(context.Context, int, int, action.Modifiers) error
+	ScrollDoneFunc           func() <-chan struct{}
 	ReleaseHeldButtonsFunc   func(context.Context) error
 }
 
@@ -40,6 +41,18 @@ func (m *MockMousePort) Scroll(
 	}
 
 	return nil
+}
+
+// ScrollDone implements ports.MousePort.
+func (m *MockMousePort) ScrollDone() <-chan struct{} {
+	if m.ScrollDoneFunc != nil {
+		return m.ScrollDoneFunc()
+	}
+
+	done := make(chan struct{})
+	close(done)
+
+	return done
 }
 
 // ReleaseHeldButtons implements ports.MousePort.

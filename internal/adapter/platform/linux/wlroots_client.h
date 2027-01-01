@@ -154,6 +154,7 @@ typedef struct NeruWlrootsClient {
 	// so a waiter can't be satisfied by an earlier id.
 	unsigned int sync_issued;  // guarded by display_mutex
 	_Atomic unsigned int sync_completed;
+	int moved;  // a pointer move went out since neru_wlr_sync_move, guarded by display_mutex
 
 	int connected;
 } NeruWlrootsClient;
@@ -181,6 +182,11 @@ int neru_wlr_modifier_event(NeruWlrootsClient *c, const char *modifier, int is_d
 // Lets a caller that just injected a virtual keyboard modifier know it's
 // applied, without a sleep.
 int neru_wlr_sync(NeruWlrootsClient *c, int timeout_ms);
+
+// neru_wlr_sync when a pointer move went out since the last call, 1 at once
+// otherwise.
+int neru_wlr_sync_move(NeruWlrootsClient *c, int timeout_ms);
+
 int neru_wlr_get_cursor(NeruWlrootsClient *c, int *x, int *y);
 void neru_wlr_set_cursor(NeruWlrootsClient *c, int x, int y);
 int neru_wlr_screen_count(NeruWlrootsClient *c);

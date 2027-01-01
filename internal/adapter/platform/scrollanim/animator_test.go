@@ -824,6 +824,15 @@ type modifierSession struct {
 
 func (s *modifierSession) Close() { s.open.Add(-1) }
 
+func isClosed(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
+
 func TestAnimator_HoldsModifier(t *testing.T) {
 	const ctrl = action.ModCtrl
 
@@ -859,6 +868,10 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 					return &modifierSession{open: &open}, nil
 				}, testMaxUnits)
 
+				if !isClosed(animator.Done()) {
+					t.Error("Done() is open before the first scroll")
+				}
+
 				for index, modifiers := range test.sent {
 					animator.Animate(0, -300, modifiers, 20, 180, 1)
 
@@ -881,8 +894,14 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 					animator.Stop()
 				}
 
+				done := animator.Done()
+
 				deadline := time.Now().Add(time.Second)
 				for animator.Busy() {
+					if isClosed(done) && animator.Busy() {
+						t.Fatal("Done() closed during a scroll")
+					}
+
 					if !animator.HoldsModifier() && open.Load() > 0 {
 						t.Fatal("HoldsModifier() = false while a session holds Ctrl")
 					}
@@ -892,6 +911,10 @@ func TestAnimator_HoldsModifier(t *testing.T) {
 					}
 
 					time.Sleep(time.Millisecond)
+				}
+
+				if !isClosed(done) || !isClosed(animator.Done()) {
+					t.Error("Done() stays open after the scroll")
 				}
 
 				if animator.HoldsModifier() || open.Load() > 0 {

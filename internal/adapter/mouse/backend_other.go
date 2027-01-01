@@ -26,6 +26,12 @@ func platformBackend() backend {
 		scroll: func(int, int, action.Modifiers) error {
 			return errNotSupported()
 		},
+		scrollDone: func() <-chan struct{} {
+			done := make(chan struct{})
+			close(done)
+
+			return done
+		},
 	}
 }
 

@@ -118,6 +118,12 @@ func (s *ScrollService) Scroll(
 	return nil
 }
 
+// Done returns a channel that closes once every scroll has gone out
+// (ports.MousePort.ScrollDone).
+func (s *ScrollService) Done() <-chan struct{} {
+	return s.mouse.ScrollDone()
+}
+
 // Health returns the accessibility port's health error.
 func (s *ScrollService) Health(ctx context.Context) map[string]error {
 	return map[string]error{
