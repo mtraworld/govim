@@ -63,6 +63,8 @@ package.
 - **cairo**, **fontconfig**, **xkbcommon**, the Wayland client library and
   `libX11`, `libXtst`, `libXrandr`, `libXrender`, `libXext`, `libXfixes` draw
   overlays and talk to the display server.
+- **libXi** is optional and only used on X11. Without it, a modifier you let go
+  of during a smooth scroll can stay pressed.
 - **DejaVu fonts** are the overlay fonts when `font_family` is unset. They
   include the sticky modifier symbols `❖⇧⌥⌃`.
 

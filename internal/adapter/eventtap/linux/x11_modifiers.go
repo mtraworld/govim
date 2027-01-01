@@ -14,17 +14,23 @@ type x11ModifierTrack struct {
 	// modifier Neru holds through XTest is left out, so a tap of its other key
 	// still clears it.
 	physical linuxModifierState
+	// onKeyboards reads the modifiers real keyboards hold now, or false when the
+	// server can't tell.
+	onKeyboards func() (linuxModifierState, bool)
 }
 
 // x11BeginModifiers starts tracking with the modifiers held at grab time, so
 // their releases don't arm detection early. With none held it arms now, as
 // evdev does.
-func (et *EventTap) x11BeginModifiers(held linuxModifierState) x11ModifierTrack {
+func (et *EventTap) x11BeginModifiers(
+	held linuxModifierState,
+	onKeyboards func() (linuxModifierState, bool),
+) x11ModifierTrack {
 	if held.allZero() {
 		et.stickyArmDetection()
 	}
 
-	return x11ModifierTrack{held: held}
+	return x11ModifierTrack{held: held, onKeyboards: onKeyboards}
 }
 
 // x11ModifierKey handles a modifier press or release that isn't a repeat, and
@@ -36,10 +42,20 @@ func (et *EventTap) x11ModifierKey(track *x11ModifierTrack, modifier string, isD
 		et.stickyArmDetection()
 	}
 
+	lifted := !track.held.held(modifier) && track.physical.held(modifier)
 	track.held.update(modifier, isDown)
 
 	if et.consumeSyntheticModifierEvent(modifier, isDown) {
 		return
+	}
+
+	// The server hides a release the user makes while an injection has the key
+	// up, so count the keys that were down before this one.
+	if isDown && lifted {
+		if now, ok := track.onKeyboards(); ok {
+			now.update(modifier, false)
+			track.physical.capAt(now)
+		}
 	}
 
 	wasHeld := track.physical.held(modifier)

@@ -186,6 +186,29 @@ func TestPlan_RestoreKeyDownAgain(t *testing.T) {
 	}
 }
 
+// A key the user let go of stays up. One that only a program held is pressed
+// back, since no keyboard can tell.
+func TestPlan_WithoutReleased(t *testing.T) {
+	keys := []modifierstate.Key{
+		{Keycode: shiftLeft, Modifier: action.ModShift, Held: true},
+		{Keycode: controlLeft, Modifier: action.ModCtrl, Held: true},
+		{Keycode: altLeft, Modifier: action.ModAlt, Held: true},
+	}
+
+	plan := modifierstate.PlanFor(keys, 0)
+	plan.MarkPhysical([]uint32{shiftLeft, controlLeft})
+
+	got := plan.WithoutReleased([]uint32{controlLeft}).Restore(nil)
+
+	want := []modifierstate.Edit{
+		{Keycode: controlLeft, Modifier: action.ModCtrl, Physical: true},
+		{Keycode: altLeft, Modifier: action.ModAlt},
+	}
+	if !equalEdits(got, want) {
+		t.Fatalf("pressed back %v, want %v", got, want)
+	}
+}
+
 // equalEdits reports whether got matches want exactly, in order.
 func equalEdits(got, want []modifierstate.Edit) bool {
 	if len(got) != len(want) {

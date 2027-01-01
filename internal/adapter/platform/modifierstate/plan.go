@@ -27,6 +27,15 @@ type Edit struct {
 	Keycode uint32
 	// Modifier is the modifier this key presents.
 	Modifier action.Modifiers
+	// Physical is whether a real keyboard held the key, once MarkPhysical said so.
+	// A key that only a program holds is not physical.
+	Physical bool
+}
+
+// LetGo reports whether the user let go of a marked key, given the keycodes real
+// keyboards hold now.
+func (e Edit) LetGo(physical []uint32) bool {
+	return e.Physical && !slices.Contains(physical, e.Keycode)
 }
 
 // Plan is the pair of edits that make the keyboard present exactly the
@@ -103,6 +112,29 @@ func distinctKeys(keys []Key) []Key {
 	}
 
 	return distinct
+}
+
+// MarkPhysical marks the suppressed keys that real keyboards hold.
+func (p Plan) MarkPhysical(physical []uint32) {
+	for index := range p.Suppress {
+		p.Suppress[index].Physical = slices.Contains(physical, p.Suppress[index].Keycode)
+	}
+}
+
+// WithoutReleased drops the marked keys the user let go of since, given the
+// keycodes real keyboards hold now. Pressing one back would leave it stuck.
+func (p Plan) WithoutReleased(physical []uint32) Plan {
+	var kept []Edit
+
+	for _, edit := range p.Suppress {
+		if !edit.LetGo(physical) {
+			kept = append(kept, edit)
+		}
+	}
+
+	p.Suppress = kept
+
+	return p
 }
 
 // Restore reports which suppressed keys to press again after the injection,

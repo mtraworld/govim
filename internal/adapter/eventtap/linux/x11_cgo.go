@@ -7,6 +7,7 @@ package linux
 #include <stdlib.h>
 #include "../../platform/linux/wayland_keymap.h"
 #include "../../platform/linux/x11_eventtap.h"
+#include "../../platform/linux/x11_physical_keys.h"
 */
 import "C"
 
@@ -58,10 +59,26 @@ var x11WarnedLayout atomic.Pointer[string]
 // x11QueryModifierState counts the modifier keys held now, so keys held at
 // grab time count down to zero on release and don't arm detection early.
 func x11QueryModifierState(display *C.Display) linuxModifierState {
-	var state linuxModifierState
-
 	var keymap [32]C.char
 	C.XQueryKeymap(display, &keymap[0])
+
+	return x11ModifierState(display, &keymap)
+}
+
+// x11PhysicalModifierState counts the modifier keys real keyboards hold now. It
+// returns false when the server can't tell.
+func x11PhysicalModifierState(display *C.Display) (linuxModifierState, bool) {
+	var keymap [32]C.char
+	if C.neru_x11_physical_keymap(display, &keymap[0]) == 0 {
+		return linuxModifierState{}, false
+	}
+
+	return x11ModifierState(display, &keymap), true
+}
+
+// x11ModifierState counts the modifier keys that are down in keymap.
+func x11ModifierState(display *C.Display, keymap *[32]C.char) linuxModifierState {
+	var state linuxModifierState
 
 	// Map X11 modifier keysyms to our canonical modifier names.
 	type modifierKeysym struct {
@@ -181,7 +198,10 @@ func (et *EventTap) runX11() {
 	et.x11Grabbed.Store(true)
 	defer et.x11Grabbed.Store(false)
 
-	modifiers := et.x11BeginModifiers(x11QueryModifierState(display))
+	modifiers := et.x11BeginModifiers(
+		x11QueryModifierState(display),
+		func() (linuxModifierState, bool) { return x11PhysicalModifierState(display) },
+	)
 
 	// Read per activation, so a layout change applies at the next mode start.
 	asciiGroups := uint(C.neru_eventtap_ascii_groups(display))

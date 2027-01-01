@@ -5,6 +5,7 @@ package inject
 /*
 #cgo linux pkg-config: x11 xtst
 #include "../x11_accessibility.h"
+#include "../x11_physical_keys.h"
 */
 import "C"
 
@@ -50,8 +51,8 @@ type x11ModifierHold struct {
 // Caller must release the hold on every path, including failure.
 //
 // A modifier with no key in the keymap (cmd with no Super) is skipped
-// silently. Each hold costs a keymap round trip, plus one at release if
-// anything was suppressed. With no grab active the key events reach the
+// silently. Each hold costs a keymap round trip. With a key to suppress,
+// the hold and its release also ask each real keyboard. With no grab active the key events reach the
 // focused window.
 func x11HoldModifiers(display *C.Display, modifiers action.Modifiers) x11ModifierHold {
 	return x11HoldModifiersFor(display, modifiers, false)
@@ -67,6 +68,15 @@ func x11HoldModifiersFor(
 		display:     display,
 		plan:        modifierstate.PlanFor(x11ModifierKeys(display), modifiers),
 		unannounced: unannounced,
+	}
+
+	if len(hold.plan.Suppress) > 0 {
+		physical, _ := x11PhysicalKeycodes(display)
+
+		// Plan again after asking the keyboards. A key let go of in between would
+		// look like one that a program holds.
+		hold.plan = modifierstate.PlanFor(x11ModifierKeys(display), modifiers)
+		hold.plan.MarkPhysical(physical)
 	}
 
 	for _, edit := range hold.plan.Suppress {
@@ -90,6 +100,11 @@ func (h x11ModifierHold) inject(edit modifierstate.Edit, pressed bool) {
 		recordSyntheticModifier(edit.Modifier, pressed)
 	}
 
+	h.send(edit, pressed)
+}
+
+// send presses or releases one plan key without announcing it.
+func (h x11ModifierHold) send(edit modifierstate.Edit, pressed bool) {
 	state := C.int(0)
 	if pressed {
 		state = 1
@@ -98,8 +113,8 @@ func (h x11ModifierHold) inject(edit modifierstate.Edit, pressed bool) {
 	C.neru_ax_key_event(h.display, C.uint(edit.Keycode), state)
 }
 
-// release lets go of pressed keys and presses back suppressed ones that
-// don't read held now. The user may have changed keys meanwhile.
+// release lets go of pressed keys and presses back the suppressed ones the user
+// still holds. The user may have changed keys meanwhile.
 func (h x11ModifierHold) release() {
 	for _, edit := range h.plan.Press {
 		h.inject(edit, false)
@@ -109,8 +124,28 @@ func (h x11ModifierHold) release() {
 		return
 	}
 
-	for _, edit := range h.plan.Restore(x11HeldModifierKeycodes(h.display)) {
+	plan := h.plan
+	if physical, ok := x11PhysicalKeycodes(h.display); ok {
+		plan = plan.WithoutReleased(physical)
+	}
+
+	restored := plan.Restore(x11HeldModifierKeycodes(h.display))
+	if len(restored) == 0 {
+		return
+	}
+
+	for _, edit := range restored {
 		h.inject(edit, true)
+	}
+
+	// The user may have let go just before that press. The release isn't
+	// announced, since the tap should take it as the user's.
+	if physical, ok := x11PhysicalKeycodes(h.display); ok {
+		for _, edit := range restored {
+			if edit.LetGo(physical) {
+				h.send(edit, false)
+			}
+		}
 	}
 }
 
@@ -120,8 +155,7 @@ var x11DragModifiers modifierstate.Stash
 
 // keepForRelease keeps this hold until button (the X11 button number) is
 // released, so a shift+drag stays shifted. The release replays this plan so
-// the drag's modifiers are decided once. A suppressed key let go during the
-// drag is still pressed back at the end.
+// the drag's modifiers are decided once.
 func (h x11ModifierHold) keepForRelease(button C.uint) {
 	x11DragModifiers.Put(uint32(button), h.plan)
 }
@@ -174,4 +208,24 @@ func x11HeldModifierKeycodes(display *C.Display) []uint32 {
 	}
 
 	return held
+}
+
+// x11PhysicalKeycodes returns the keycodes real keyboards hold now, or false when
+// the server can't tell.
+func x11PhysicalKeycodes(display *C.Display) ([]uint32, bool) {
+	var keymap [C.NERU_AX_KEYMAP_BYTES]C.char
+
+	if C.neru_x11_physical_keymap(display, &keymap[0]) == 0 {
+		return nil, false
+	}
+
+	var held []uint32
+
+	for keycode := range uint32(C.NERU_AX_KEYMAP_BITS) {
+		if C.neru_ax_keycode_is_held(&keymap[0], C.uint(keycode)) != 0 {
+			held = append(held, keycode)
+		}
+	}
+
+	return held, true
 }
