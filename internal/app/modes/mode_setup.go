@@ -15,20 +15,32 @@ func (h *handlerState) CurrModeString() string {
 	return domain.ModeString(h.appState.CurrentMode())
 }
 
-// ModeStatus reads the mode name, vim state and cursor follow preference
-// together so a switch cannot mix two sessions in one snapshot.
-func (h *Handler) ModeStatus() (string, string, *bool) {
+// ModeStatus is the active mode as status reports it.
+type ModeStatus struct {
+	Mode string
+	// VimState is empty outside vim.
+	VimState string
+	// CursorFollowSelection is nil when the mode has no such setting.
+	CursorFollowSelection *bool
+}
+
+// ModeStatus reads every field in one hold, so a switch can't mix two modes.
+func (h *Handler) ModeStatus() ModeStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	var following *bool
-	if enabled, ok := h.cursorFollowSelection(); ok {
-		following = &enabled
+	status := ModeStatus{Mode: h.appState.ModeName(), VimState: h.activeVimState()}
+
+	if follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState); ok {
+		if enabled, ok := follower.CursorFollowSelection(); ok {
+			status.CursorFollowSelection = &enabled
+		}
 	}
 
-	return h.appState.ModeName(), h.activeVimState(), following
+	return status
 }
 
+// activeVimState returns the open vim session's state, empty outside vim.
 func (h *handlerState) activeVimState() string {
 	reporter, ok := activeModeExtension[vimStateReporter](h)
 	if !ok {
@@ -40,8 +52,8 @@ func (h *handlerState) activeVimState() string {
 
 func (h *handlerState) publishModeEnter(current string) {
 	h.events.Publish(event.Event{
-		Name:    event.ModeEnter,
-		Mode:    current,
+		Name:     event.ModeEnter,
+		Mode:     current,
 		VimState: h.activeVimState(),
 	})
 }

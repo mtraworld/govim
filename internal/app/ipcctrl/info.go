@@ -7,6 +7,7 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
 	"github.com/y3owk1n/neru/v2/internal/adapter/platform"
+	"github.com/y3owk1n/neru/v2/internal/app/modes"
 	"github.com/y3owk1n/neru/v2/internal/config"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 )
@@ -83,12 +84,12 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		return ipc.StatusData{}, false
 	}
 
-	mode, vimState, following := c.modeStatus()
+	mode := c.modeStatus()
 
 	return ipc.StatusData{
 		Enabled:              c.AppState.IsEnabled(),
-		Mode:                 mode,
-		VimState:              vimState,
+		Mode:                 mode.Mode,
+		VimState:             mode.VimState,
 		Config:               c.ResolveConfigPath(),
 		HintsEnabled:         cfg.Hints.Enabled,
 		GridEnabled:          cfg.Grid.Enabled,
@@ -100,7 +101,7 @@ func (c *Controller) statusData() (ipc.StatusData, bool) {
 		// Runtime toggles, named as their toggle-* commands name them.
 		ScrollInverted:        c.AppState.IsScrollInverted(),
 		HiddenForScreenShare:  c.AppState.IsHiddenForScreenShare(),
-		CursorFollowSelection: following,
+		CursorFollowSelection: mode.CursorFollowSelection,
 		SavedCursorSlots:      c.savedCursorSlots(),
 		StickyModifiers:       c.stickyModifiers(),
 	}, true
@@ -116,11 +117,11 @@ func (c *Controller) stickyModifiers() string {
 	return c.Modes.StickyModifiers().Canonical()
 }
 
-// modeStatus reports the mode, vim state and cursor follow preference.
-// The preference is nil when the active mode has none.
-func (c *Controller) modeStatus() (string, string, *bool) {
+// modeStatus reports the active mode, or only its name before the mode handler
+// is set.
+func (c *Controller) modeStatus() modes.ModeStatus {
 	if c.Modes == nil {
-		return c.AppState.ModeName(), "", nil
+		return modes.ModeStatus{Mode: c.AppState.ModeName()}
 	}
 
 	return c.Modes.ModeStatus()

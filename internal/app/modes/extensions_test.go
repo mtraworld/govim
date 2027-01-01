@@ -312,7 +312,7 @@ func TestActiveModeExtension_NoGetter(t *testing.T) {
 		t.Fatal("scroll mode reported a selection point")
 	}
 
-	if _, ok := handler.CursorFollowSelection(); ok {
+	if handler.ModeStatus().CursorFollowSelection != nil {
 		t.Fatal("scroll mode reported a cursor-follow preference")
 	}
 
