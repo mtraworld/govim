@@ -520,7 +520,9 @@ the hooks named beside it.
   `NERU_BUNDLE_ID`, which the app sets, and on X11 any program can. A value such
   as `x; rm -rf ~` stays plain text.
 - **On Windows** the default shell is `cmd.exe`, which writes them as
-  `%NERU_MODE%`.
+  `%NERU_MODE%`. A variable can be empty, such as `NERU_HELD_MOUSE_BUTTONS` when Neru
+  holds no button. `cmd.exe` then leaves the text `%NERU_HELD_MOUSE_BUTTONS%` in the
+  command. Check for that with `if defined NERU_HELD_MOUSE_BUTTONS`.
 - **`--on-exit` steps** get the same variables as `on_select`, so `NERU_EVENT`
   is `select`. They are not a hook, and do not run while Neru is stopped.
 
