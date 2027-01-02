@@ -20,7 +20,10 @@ const (
 )
 
 func vimEntered() event.Event {
-	return event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimState: vimStateNormal}
+	enter := modeEnter(domain.ModeNameVim)
+	enter.VimState = vimStateNormal
+
+	return enter
 }
 
 func vimChanged(state string) event.Event {

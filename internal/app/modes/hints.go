@@ -516,5 +516,6 @@ func (h *Handler) resumeHintActivationAfterPermission(
 		}
 
 		h.activateHintModeInternal(activation)
+		h.publishCursorFollow()
 	}
 }

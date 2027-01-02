@@ -336,6 +336,13 @@ func TestController_WatchEventFields(t *testing.T) {
 			want: map[string]any{keyMode: domain.ModeNameVim, "vim_state": "visual"},
 		},
 		{
+			name: "mode opened with the cursor held",
+			evt: event.Event{
+				Name: event.ModeEnter, Mode: actionGrid, CursorFollowSelection: new(false),
+			},
+			want: map[string]any{keyMode: actionGrid, "cursor_follow_selection": false},
+		},
+		{
 			name: "completed exit names its action",
 			evt: event.Event{
 				Name: event.ModeExit, Mode: actionHints,

@@ -216,6 +216,7 @@ func PlatformSupport() parity.Declaration {
 			"hooks.on_mode_enter",
 			"hooks.on_mode_exit",
 			"hooks.on_vim_state_change",
+			"hooks.on_cursor_follow_selection",
 			"hooks.on_select",
 			"hooks.on_app_focus",
 			"hooks.on_enable",

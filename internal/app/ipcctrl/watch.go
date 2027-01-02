@@ -217,6 +217,8 @@ func watchLineFor(evt event.Event) ipc.WatchLine {
 		BundleID: evt.BundleID,
 		Slot:     evt.Slot,
 		Monitor:  evt.Monitor,
+
+		CursorFollowSelection: evt.CursorFollowSelection,
 	}
 
 	if evt.Name == event.ConfigReload {

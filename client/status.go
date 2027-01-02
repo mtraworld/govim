@@ -68,6 +68,10 @@ type WatchLine struct {
 	Dropped   uint64      `json:"dropped,omitempty"`
 	Status    *StatusData `json:"status,omitempty"`
 
+	// CursorFollowSelection is nil on other events, and on a mode_enter for a
+	// mode without the preference.
+	CursorFollowSelection *bool `json:"cursor_follow_selection,omitempty"` //nolint:tagliatelle // snake_case like the status keys.
+
 	// HeldMouseButtons is the set Neru holds now, empty when none are held.
 	// Nil on other events.
 	HeldMouseButtons *string `json:"held_mouse_buttons,omitempty"` //nolint:tagliatelle // snake_case like the status keys.

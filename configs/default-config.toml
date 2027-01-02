@@ -93,6 +93,7 @@ text = "#E8EEFF"
 # on_mode_enter = "exec sketchybar --trigger neru_mode MODE=\"$NERU_MODE\""
 # on_mode_exit = "exec [ \"$NERU_REASON\" = switched ] || sketchybar --trigger neru_mode MODE=idle"
 # on_vim_state_change = []              # NERU_MODE, NERU_VIM_STATE
+# on_cursor_follow_selection = []       # NERU_MODE, NERU_CURSOR_FOLLOW_SELECTION
 # on_select = []                        # NERU_MODE, NERU_ACTION, NERU_X, NERU_Y
 # on_app_focus = []
 # on_enable = []

@@ -32,21 +32,28 @@ func (h *Handler) ModeStatus() ModeStatus {
 	defer h.mu.Unlock()
 
 	status := ModeStatus{
-		Mode:            h.appState.ModeName(),
-		VimState:        h.activeVimState(),
-		StickyModifiers: h.stickyModifiers().Canonical(),
+		Mode:                  h.appState.ModeName(),
+		VimState:              h.activeVimState(),
+		CursorFollowSelection: h.activeCursorFollow(),
+		StickyModifiers:       h.stickyModifiers().Canonical(),
 	}
 	if h.actionService != nil {
 		status.HeldMouseButtons = h.actionService.HeldMouseButtons()
 	}
 
-	if follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState); ok {
+	return status
+}
+
+// activeCursorFollow returns the open mode's cursor follow preference, nil
+// when it has none.
+func (h *handlerState) activeCursorFollow() *bool {
+	if follower, ok := activeModeExtension[cursorFollowSelector](h); ok {
 		if enabled, ok := follower.CursorFollowSelection(); ok {
-			status.CursorFollowSelection = &enabled
+			return &enabled
 		}
 	}
 
-	return status
+	return nil
 }
 
 // activeVimState returns the open vim session's state, empty outside vim.
@@ -60,10 +67,32 @@ func (h *handlerState) activeVimState() string {
 }
 
 func (h *handlerState) publishModeEnter(current string) {
+	follow := h.activeCursorFollow()
+	if follow != nil {
+		h.publishedFollow = *follow
+	}
+
 	h.events.Publish(event.Event{
-		Name:     event.ModeEnter,
-		Mode:     current,
-		VimState: h.activeVimState(),
+		Name:                  event.ModeEnter,
+		Mode:                  current,
+		VimState:              h.activeVimState(),
+		CursorFollowSelection: follow,
+	})
+}
+
+// publishCursorFollow publishes the open mode's cursor follow preference if it
+// changed since mode_enter or the last publish. Caller must hold h.mu.
+func (h *handlerState) publishCursorFollow() {
+	follow := h.activeCursorFollow()
+	if follow == nil || *follow == h.publishedFollow {
+		return
+	}
+
+	h.publishedFollow = *follow
+	h.events.Publish(event.Event{
+		Name:                  event.CursorFollowSelection,
+		Mode:                  h.appState.ModeName(),
+		CursorFollowSelection: follow,
 	})
 }
 

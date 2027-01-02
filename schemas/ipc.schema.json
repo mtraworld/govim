@@ -703,6 +703,9 @@
         "bundle_id": {
           "type": "string"
         },
+        "cursor_follow_selection": {
+          "type": "boolean"
+        },
         "dropped": {
           "type": "integer"
         },

@@ -116,6 +116,33 @@ func TestSimulation_SelectWith_RunsEntry(t *testing.T) {
 	}
 }
 
+// A step that switches the cursor follow preference keeps it when hints reopen.
+func TestSimulation_SelectWith_CursorFollow(t *testing.T) {
+	cfg := simConfig()
+	cfg.Hotkeys.Bindings[hintsHotkey] = []string{stepHintsRepeatClicks}
+	cfg.Hints.SelectWith = map[string]config.StringOrStringArray{
+		selectWithCtrl: {"toggle-cursor-follow-selection"},
+	}
+
+	save := simElement(t, "save", image.Rect(100, 100, 220, 140), "Save")
+	sim := newSimHarness(t, cfg, []*element.Element{save})
+
+	label := sim.openHints()[0]
+	drawsBefore := sim.overlay.hintDrawCount()
+
+	sim.typeLabelWith("Ctrl", label)
+	sim.waitFor("hints reopened", func() bool {
+		return sim.overlay.hintDrawCount() > drawsBefore
+	})
+
+	resp := sim.app.HandleCommand(t.Context(), ipc.Command{Action: domain.CommandStatus})
+
+	status, ok := resp.Data.(ipc.StatusData)
+	if !ok || status.CursorFollowSelection == nil || *status.CursorFollowSelection {
+		t.Errorf("status = %+v, want the cursor follow preference still off", status)
+	}
+}
+
 func TestSimulation_SelectWith_LongerLabel(t *testing.T) {
 	cfg := simConfig()
 	cfg.Hints.HintCharacters = "sd"

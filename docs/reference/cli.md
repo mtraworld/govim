@@ -1435,8 +1435,9 @@ Every key is stable.
 | `seq`       | every line                     | Rises by one with each event.                                         |
 | `event`     | every line                     | `snapshot`, or the event, such as `mode_enter`                        |
 | `status`    | `snapshot`                     | The `neru status --json` object                                       |
-| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `select` | The mode, named as `neru status` names it    |
+| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `cursor_follow_selection`, `select` | The mode, named as `neru status` names it    |
 | `vim_state` | `mode_enter` for vim, `vim_state_change` | Vim mode's state now, one of the values [`neru status`](#neru-status) lists |
+| `cursor_follow_selection` | `mode_enter` for a mode that has it, `cursor_follow_selection` | Whether the cursor follows the selection now, `true` or `false` |
 | `reason`    | `mode_exit`                    | `completed`, `switched` or `canceled`, as `NERU_REASON` has them      |
 | `action`    | `select`, and `mode_exit` when `completed` | The action the selection ran, such as `left_click`        |
 | `bundle_id` | `app_focus`                    | The application, as [`bundle_id`](configuration.md#app-identity-across-platforms-bundle_id) names it |
