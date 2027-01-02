@@ -182,7 +182,7 @@ func swayFocusedWindowBounds() (image.Rectangle, bool, error) {
 
 // niriFocusedWindowBounds combines `niri msg -j focused-window` (size, tile
 // position, border offset) with `niri msg -j focused-output` (logical origin).
-// Tiled windows get tile_pos_in_workspace_view from niri#4711 (after 26.04).
+// Tiled windows get tile_pos_in_workspace_view from niri#4711 (26.12).
 // Older niri reports not found with no error for them (niri#2381).
 func niriFocusedWindowBounds() (image.Rectangle, bool, error) {
 	var win struct {

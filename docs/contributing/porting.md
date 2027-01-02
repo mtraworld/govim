@@ -320,18 +320,24 @@ on each desktop you touched.
 
 Update docs in the same PR. Each fact has one home. Update it there, and link
 to it from other pages. Do not copy a list, path, default, value or procedure.
-Two things may be restated in passing:
+Three things may be restated in passing:
 
 - a term's short gloss where it is first used (such as "`Primary` is `Cmd` on
   macOS")
+- the default mode hotkeys in getting started, since a new user has to see them
+  there
 - the README's pitch, install command and showcase examples, since it is the
   landing page
+
+Headings are links too. When a section moves to another page, leave a line
+pointing to it on the old page, with the old heading or an `<a id>` for its
+anchor. Released builds, installed skills and the website link to those anchors.
 
 The homes:
 
 | What changed | Owner |
 | --- | --- |
-| A capability's status, label or user-visible limit, a platform exclusive | [platform support](../reference/platform-support.md) |
+| A capability's status, label or user-visible limit, a platform exclusive, a version a desktop needs | [platform support](../reference/platform-support.md) |
 | The API, protocol or mechanism behind a capability | [platform internals](platform-internals.md) |
 | A gap closed or discovered | [Known Gaps](../reference/platform-support.md#known-gaps) |
 | Which platforms an option, mode flag or action does anything on | the `PlatformSupport()` declaration beside that vocabulary, then `just gensupportref` |
@@ -340,16 +346,21 @@ The homes:
 | The schema editors read for `config.toml` | the config structs, then `just genschema` |
 | The IPC schema | the reply types in `client` and the request and response in `internal/adapter/ipc`, then `just genschema`. What counts as a breaking change is in [ADR 0015](../adr/0015-the-wire-protocol-breaks-only-at-a-major.md) |
 | A command or flag | [CLI reference](../reference/cli.md), with mode flags through `just genflagref` |
-| Install methods, prebuilt binaries, from source, uninstall | [installation](../guide/installation.md) |
-| First run, per-OS permissions, first hotkey | [getting started](../guide/getting-started.md) |
+| The install script, Homebrew, updating, uninstalling | [installation](../guide/installation.md) |
+| oku, Nix, prebuilt binaries, from source, shell completions | [other ways to install](../guide/install-other.md) |
+| Install script flags, the files it writes, removing them by hand | [install script](../reference/install-script.md) |
+| First run, per-OS permissions, first hotkey, first click | [getting started](../guide/getting-started.md) |
 | How each mode is used, from the user's side | [using Neru](../guide/using-neru.md) |
 | Config location, layering, reload, `config set` | [configuring Neru](../guide/configuring.md) |
 | What a binding step can be, which binding wins, sequence failure | [how bindings work](../concepts/bindings.md) |
 | A user-facing term's definition | [glossary](../concepts/glossary.md), worded to match `CONTEXT.md` |
 | A workflow recipe | [recipes](../guide/recipes.md) |
+| Choosing a hint strategy, hint search rules, finding a missing role | [better hints](../guide/hints.md) |
+| Using Neru with a key remapper | [key remappers](../guide/key-remappers.md) |
+| The agent skills and `neru agent-guide`, from the user's side | [use an AI agent](../guide/ai-agents.md) |
 | Scripting examples / the IPC wire format | [scripting](../guide/scripting.md) / [IPC protocol](../reference/ipc.md) |
-| Choosing a channel to build on Neru, its use cases, the Go client walkthrough | [build on Neru](../guide/integrations.md) |
-| Linux runtime libraries, input group, uinput, portals, systemd | [Linux guide](../guide/linux.md), kept desktop-agnostic |
+| Choosing an interface to build on Neru, the Go client walkthrough | [build on Neru](../guide/integrations.md) |
+| Linux runtime libraries, input group, uinput, systemd | [Linux guide](../guide/linux.md), kept desktop-agnostic |
 | Desktop-specific setup, protocol support, or a desktop workaround | [Linux desktops](../guide/linux-desktops.md) |
 | A symptom and its fix, log locations | [troubleshooting](../guide/troubleshooting.md) |
 | Layer boundaries, port contracts, data flow, `CodeNotSupported` policy, overlay split, coordinates | [architecture](architecture.md), shape only, never status |
@@ -358,6 +369,7 @@ The homes:
 | Contribution process, commits, PRs, starter tasks | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | Go style, logging, naming | [AGENTS.md](../../AGENTS.md) (Conventions) |
 | A project built on Neru by someone else | [community projects](../project/community-projects.md) |
+| How another tool compares with Neru | [similar tools](../project/comparison.md), from that tool's own site only |
 | What comes next | [roadmap](../project/roadmap.md), intent and priority only |
 
 ## Contributing safely

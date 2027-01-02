@@ -1,23 +1,84 @@
 # Troubleshooting
 
-Fixes for common Neru problems, listed by symptom. Each entry gives the cause
-and the fix. Linux host problems are in
-[Linux setup](linux.md#troubleshooting), and desktop-specific ones in
-[Linux desktops](linux-desktops.md).
+Find what you see in the list, and follow the link to the fix. If nothing fits,
+run the [quick diagnosis](#quick-diagnosis).
+
+## Find your problem
+
+**Nothing opens**
+
+- [My hotkey does nothing](#a-hotkey-does-nothing)
+- [My hotkey works in some apps only](#a-hotkey-works-in-some-apps-but-not-others)
+- [My hotkey also does something else](#a-hotkey-clashes-with-a-system-shortcut)
+- [No labels and no grid appear](#no-hints-or-grids-appear)
+- **macOS:** [Neru does nothing at all](#neru-does-nothing-on-macos)
+- **macOS:** [Modes do not open when I am in a password field](#modes-do-not-open-while-a-password-field-is-focused)
+
+**Hints are missing or wrong**
+
+- [No hints in my browser, or in an app such as Slack or VS Code](#no-hints-in-a-browser-or-electron-app)
+- [One button or link has no hint](#an-element-i-can-see-has-no-hint)
+- [There are hints on things I cannot see](#hints-appear-on-things-i-cannot-see)
+- [The labels sit next to the wrong things](#hints-or-grids-are-misaligned)
+- [The labels take long to appear](#hints-are-slow-to-appear)
+- [No hints on my other monitor](#no-hints-on-my-other-monitor)
+- **macOS:** [No hints in the menu bar or the Dock](#no-hints-in-the-menu-bar-or-dock)
+- **macOS:** [No hints in Mission Control](#no-hints-in-mission-control-macos)
+- **macOS:** [Hints are wrong in Illustrator and other Adobe apps](#hints-are-misaligned-or-missing-in-adobe-apps-macos)
+
+**Something acts in the wrong place or on the wrong key**
+
+- [A mode opens on the wrong monitor](#a-mode-opened-on-the-wrong-monitor)
+- [Keys type the wrong characters](#keys-type-the-wrong-characters)
+- [A key I remapped does the wrong thing](#a-remapped-key-does-the-wrong-thing-in-neru)
+- [My Chinese, Japanese or Korean input method misbehaves](#a-cjk-input-method-misbehaves)
+- **macOS:** [The cursor lands in the wrong place while the screen is zoomed](#the-cursor-lands-in-the-wrong-place-under-accessibility-zoom-macos)
+- **Linux:** [The touchpad stays active while I type](linux.md#the-touchpad-stays-active-while-typing)
+- **Linux:** [The sticky modifier label shows empty boxes](linux.md#sticky-modifier-indicator-shows-boxes)
+
+**My config**
+
+- [My change does nothing](#my-config-changes-do-nothing)
+- [Neru refuses my config file](#configuration-parse-config-file-failed)
+
+**Installing, starting and quitting**
+
+- [The terminal does not find `neru`](#command-not-found-neru)
+- [Neru quits right after it starts](#the-daemon-exits-on-startup)
+- [Every command says that Neru is not running](#the-cli-cannot-reach-the-daemon)
+- [Neru hangs, or does not quit](#the-daemon-stops-responding-or-will-not-quit)
+- [Neru uses a lot of CPU](#neru-uses-a-lot-of-cpu)
+- ["version mismatch" after an update](#version-mismatch-after-an-upgrade)
+- ["client needs protocol N, daemon speaks M"](#client-needs-protocol-n-daemon-speaks-m)
+- **macOS:** ["the developer cannot be verified"](#cannot-open-neru-because-the-developer-cannot-be-verified)
+- **macOS:** [Homebrew fails](#homebrew-install-or-upgrade-fails)
+- **macOS:** [Neru still asks for Screen Recording after I allowed it](#screen-recording-stays-not-granted-after-you-grant-it-macos)
+- **Windows:** ["profile.ps1 cannot be loaded"](#profileps1-cannot-be-loaded-because-running-scripts-is-disabled)
+- **Linux:** ["error while loading shared libraries"](#error-while-loading-shared-libraries)
+- **Linux:** [Other error messages](linux.md#troubleshooting), such as
+  "could not detect a Linux display server"
+
+Each Linux desktop has its own problems under [Linux desktops](linux-desktops.md).
 
 ## Quick diagnosis
 
-Run these three first. Most problems show up in one of them.
+Run these three if you are not sure where the problem is. Most problems show up in
+one of them.
 
 ```bash
 neru status   # is the daemon running?
-neru doctor   # per-component health, platform checks if the daemon is down
-neru hints    # does a mode open from the CLI?
+neru doctor   # does Neru have what it needs?
+neru hints    # does a mode open without the hotkey?
 ```
 
-If the CLI cannot reach the daemon, start it with `neru launch`. For a bug
-report, paste the output of `neru doctor --report`. For more detail, see
-[Collecting diagnostics](#collecting-diagnostics).
+| Result | Go to |
+| :----- | :---- |
+| `neru` is not found | [command not found](#command-not-found-neru) |
+| `neru status` cannot reach the daemon | Run `neru launch`, then [The daemon](#the-daemon) |
+| `neru doctor` reports a permission | [Permissions](#permissions) |
+| `neru hints` opens, but the hotkey does not | [Hotkeys](#hotkeys) |
+| `neru hints` shows no labels, or wrong ones | [Hints and grids](#hints-and-grids) |
+| None of these | [Collecting diagnostics](#collecting-diagnostics), then [ask for help](#getting-help) |
 
 ## Installing
 
@@ -80,12 +141,13 @@ On macOS 27.3, Neru treats a **Choose Apps** grant as not granted. Pick
 If `neru doctor` still reports an error, remove Neru from the list with **-**,
 add it again, and [restart the daemon](#restart-the-daemon).
 
-That button removes the stale entry only when `neru` runs from `Neru.app`. For
+**Open System Settings** removes the stale entry only when `neru` runs from `Neru.app`. For
 a plain binary such as `bin/neru`, remove the old entry with **-** after each
 rebuild.
 
-### Screen Recording stays not granted after you grant it
+### Screen Recording stays not granted after you grant it (macOS)
 
+<a id="screen-recording-stays-not-granted-after-you-grant-it"></a>
 `neru doctor` shows the grant as `screen_recording`. Neru restarts by itself
 when you allow it while its alert is open. If it says `not granted` while Neru
 is switched on in System Settings, [restart the daemon](#restart-the-daemon)
@@ -126,6 +188,19 @@ is open.
 
 ### No hints in a browser or Electron app
 
+Hints come from what the app reports about its controls. Neru can find them in
+a picture of the window instead. To try that, run
+`sleep 3; neru hints --strategy segment` and switch to the app before the three
+seconds are up.
+
+On macOS this needs the Screen Recording permission, see
+[Getting started](getting-started.md#macos).
+
+If it works, set it for that app only. See
+[Change how Neru finds elements](hints.md#change-how-neru-finds-elements).
+
+To get hints from the app itself:
+
 - **macOS:** Neru detects Chromium, Firefox, WebKit and Electron from the app
   bundle. With [file logging](#log-file-locations) and
   [debug logging](#enable-debug-logging) on, show hints in the browser, then
@@ -145,7 +220,7 @@ and run `neru config reload`.
 
 If the default misses it too, the app probably reports the element under a role
 Neru does not hint. See
-[Find a missing role and add it](recipes.md#find-a-missing-role-and-add-it).
+[Find a missing role and add it](hints.md#find-a-missing-role-and-add-it).
 
 ### Hints appear on things I cannot see
 
@@ -228,11 +303,8 @@ To drive Neru from another hotkey tool such as skhd, see
 ### A remapped key does the wrong thing in Neru
 
 Write Neru's hotkeys and mode keys as the keys the remapper sends. If you map
-`caps` to `esc`, bind `Escape`.
-
-AutoHotkey, PowerToys and kanata work with no setup on Windows, and so does
-kanata on macOS. Start order does not matter. On Linux with Wayland, some
-remappers need Neru's devices excluded. See [Linux setup](linux.md).
+`caps` to `esc`, bind `Escape`. On Linux with Wayland, some remappers need Neru's
+devices excluded. See [Key remappers](key-remappers.md).
 
 ### Keys type the wrong characters
 
@@ -275,8 +347,11 @@ issue with the log.
 
 ### The CLI cannot reach the daemon
 
-Run `neru doctor`, then `neru launch`, then `neru status`. Neru removes a stale
-socket file itself, so there is nothing to delete.
+On first launch, Neru asks whether to create a config file. Until you answer,
+every command says that Neru is not running, so look for that window first.
+
+Otherwise run `neru doctor`, then `neru launch`, then `neru status`. Neru removes
+a stale socket file itself, so there is nothing to delete.
 
 If `neru launch` says Neru is already running but other commands still cannot
 reach it, look for a Neru dialog first. The daemon starts responding only once
@@ -310,7 +385,7 @@ The running daemon is still the old binary.
 
 A program built on the Go client, or a script that sends `protocol` over the
 socket, asked for a newer [protocol](../reference/ipc.md#compatibility) than
-the daemon speaks. This happens after a downgrade, or when the program was
+the daemon has. This happens after a downgrade, or when the program was
 updated and the daemon was not. Upgrade Neru and
 [restart the daemon](#restart-the-daemon), or build the program against the
 client of the release you run.
@@ -359,7 +434,9 @@ The file is not valid TOML, or a value has the wrong type. At launch and in
 `neru config validate`, the message follows `Configuration validation failed:`
 and names the line. Common causes:
 
+- the same key or the same `[table]` twice
 - a key containing `+` without quotes
+- a Windows path in double quotes, where single quotes were meant
 - a string where a number belongs, such as `max_depth = "50"`
 
 A value Neru refuses prints `configuration validate configuration failed`
@@ -406,9 +483,9 @@ these for any problem above, or before filing a bug.
 `neru stop` only pauses Neru and leaves the process running. To restart it:
 
 ```bash
-neru services restart                # if you installed the login service
-pkill neru && neru launch            # macOS, Linux
-taskkill /IM neru.exe; neru launch   # Windows PowerShell
+neru services restart                   # if you installed the login service
+pkill neru && neru launch               # macOS, Linux
+taskkill /IM neru.exe /F; neru launch   # Windows PowerShell
 ```
 
 If `neru launch` says Neru is already running, the old daemon is still exiting.

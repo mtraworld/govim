@@ -51,7 +51,7 @@ func Declaration() parity.Declaration {
 func Table() string {
 	var out strings.Builder
 
-	out.WriteString("| Words |")
+	out.WriteString("| Setting |")
 
 	for _, platform := range parity.AllPlatforms {
 		fmt.Fprintf(&out, " %s |", heading(platform))

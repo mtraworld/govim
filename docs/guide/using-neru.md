@@ -1,13 +1,25 @@
 # Using Neru
 
-A tour of each mode, from moving the cursor to clicking, dragging and
-scrolling. It takes about ten minutes. Neru should be running with its
-permissions granted. See [Getting started](getting-started.md).
+A tour of each mode, about ten minutes in all. Neru should be running with its
+permissions granted, see [Getting started](getting-started.md).
 
-The hotkeys below are the macOS and Windows
-[defaults](../reference/configuration.md#global-hotkeys). On Linux, bind them
-first as in [Getting started](getting-started.md#bind-your-first-hotkey), or
-run the command shown next to each one, such as `neru hints`.
+The hotkeys below are the macOS and Windows defaults. On Linux, bind them first
+as in [Getting started](getting-started.md#bind-your-first-hotkey), or run the
+command next to each one, such as `neru hints`.
+
+## Which mode to use
+
+| You want to | Use |
+| :---------- | :-- |
+| Click a button, link or field | [Hints](#hints) |
+| Click something hints do not label, such as in a game or a canvas | [Recursive grid](#recursive-grid) or [bisect](#bisect) |
+| Jump a long way on a large screen | [Grid](#grid) |
+| Scroll | [Scroll](#scroll) |
+| Select, copy or edit text | [Vim](#vim) |
+| Move to another display | [Monitor select](#several-monitors) |
+
+Start with hints and recursive grid. Between them they reach everything on the
+screen.
 
 ## Every mode works the same way
 
@@ -38,20 +50,14 @@ and type. The
 [`[hints]` default hotkeys](../reference/configuration.md#hints-default-hotkeys)
 list all the keys hints mode handles.
 
-Hints read the app's accessibility tree, so they suit native apps, browsers
-and Electron. If an app shows few or no hints, use a grid mode, or try another
-[hint strategy](../reference/configuration.md#hints).
-
-`neru roles --explain` shows which native roles your `clickable_roles` select
-here. [Troubleshooting](troubleshooting.md#hints-and-grids) covers the common
-causes. A tool that knows where the controls are can also
-[supply the targets](../reference/cli.md#supplying-your-own-targets).
-
 **Click on select.** Most people want hints to click as soon as the label is
 typed, like Vimium. Bind `hints --action left_click`, as in
-[Recipes](recipes.md#click-as-soon-as-a-hint-is-typed). To pass the picked
-point to a script, add `--on-exit` steps. They read it from `NERU_X` and
-`NERU_Y`. See [Scripting](scripting.md#hand-the-picked-point-to-a-script).
+[Recipes](recipes.md#click-as-soon-as-a-hint-is-typed).
+
+**No label on what you want?** Hints suit native apps, browsers and Electron apps.
+Elsewhere, use a grid mode for now. Then see
+[Better hints](hints.md), which covers apps with few or no hints, search, and
+adding labels to elements Neru leaves out.
 
 ## Recursive grid
 
@@ -158,18 +164,22 @@ Vim mode uses all keys for vim, so it does not bind the shared keys in the
 next section, such as `Shift+L`. `gc`, `gr` and `gm` click. Put `:leftdown`
 and `:leftup` around a motion to drag.
 
-On macOS vim mode needs the Screen Recording permission. See
-[Getting started](getting-started.md#macos).
+On macOS, vim mode needs the
+[Screen Recording permission](getting-started.md#macos).
+
 [`neru vim`](../reference/cli.md#neru-vim) lists all keys and what an edit
 does to the app. [`[vim.keymaps]`](../reference/configuration.md#vim-keymaps)
 remaps them.
 
-## More than a left click
+## Right click, drag and more
 
+<a id="more-than-a-left-click"></a>
 These work in hints, the grids, bisect and scroll. Vim has its own keys for
 clicks and drags, and monitor select only picks a display. A
 [mode you declare](../reference/configuration.md#modes) starts with only `Escape`
 bound.
+
+**Right and middle click.** `Shift+R` right-clicks, and `Shift+M` middle-clicks.
 
 **Double and triple click.** Bind a chain, such as
 `"Ctrl+Enter" = "action left_click,left_click"`. See
@@ -180,9 +190,9 @@ move to the end point with the same mode or the arrow keys, then press
 `Shift+U` to release. Leaving the mode releases any held button. Right and
 middle drag are in [Recipes](recipes.md#drag-with-any-mouse-button).
 
-**Sticky modifiers.** Tap `Cmd`, `Ctrl`, `Alt` or `Shift` by itself inside a
-mode. It stays held for the following clicks and scrolls, and shows next to
-the cursor. So `Cmd` then `Shift+L` is a Cmd-click. Tap it again to release it.
+**Sticky modifiers.** Tap a modifier, such as `Ctrl` or `Alt`, by itself inside
+a mode. It stays held for the following clicks and scrolls, and shows next to
+the cursor. So `Alt` then `Shift+L` is an Alt-click. Tap it again to release it.
 See [`[sticky_modifiers]`](../reference/configuration.md#sticky_modifiers).
 
 **Glide.** With `[held_repeat] enabled = true`, holding an arrow key glides
@@ -213,11 +223,6 @@ enabled = true
 
 Each display shows a number. Type one and the cursor moves there.
 
-## Next steps
-
-- [Configuring Neru](configuring.md): where the config lives and how to apply
-  changes.
-- [Recipes](recipes.md): ready-made bindings, such as click on select and
-  restoring the cursor after a click.
-- [How bindings work](../concepts/bindings.md): what a binding can run, and
-  which one wins inside a mode.
+<a id="next-steps"></a>
+Next, copy a binding from [Recipes](recipes.md), or read
+[Configuring Neru](configuring.md) to change the keys and options.

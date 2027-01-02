@@ -38,6 +38,8 @@ Neru does what Vimium does in the browser, for every app, window, menu bar and d
 - **Private.** OCR and element detection run on-device. No telemetry, no accounts, and typed text never reaches the log.
 - **Fails loudly.** A mistyped command, action name or mode flag in a binding fails config validation, so you find out before you press the key.
 
+Coming from Homerow, Mouseless, warpd or another tool? See [how they compare](docs/project/comparison.md).
+
 ## Install
 
 ```bash
@@ -50,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/y3owk1n/neru/main/scripts/install.s
 irm https://raw.githubusercontent.com/y3owk1n/neru/main/scripts/install.ps1 | iex
 ```
 
-Run it again to update. Homebrew, oku, Nix, prebuilt binaries, building from source, [agent skills](docs/guide/installation.md#set-up-with-an-agent) and uninstalling are in [Installation](docs/guide/installation.md).
+Run it again to update. Homebrew, oku, Nix, prebuilt binaries, building from source, [agent skills](docs/guide/ai-agents.md) and uninstalling are in [Installation](docs/guide/installation.md).
 
 ## Quick start
 
@@ -154,7 +156,7 @@ status, err := neru.Status(ctx)
 _, err = neru.Send(ctx, "hints", "--action", "left_click")
 ```
 
-Which interface fits which tool is in [Build on Neru](docs/guide/integrations.md). With a coding agent, the `neru-build-integration` [skill](docs/guide/installation.md#set-up-with-an-agent) writes and tests one against your installed version.
+Which interface fits which tool is in [Build on Neru](docs/guide/integrations.md). With a coding agent, the `neru-build-integration` [skill](docs/guide/ai-agents.md) writes and tests one against your installed version.
 
 ## Documentation
 

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/y3owk1n/neru/v2/internal/derrors"
+	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/modecmd"
 	"github.com/y3owk1n/neru/v2/internal/flagref"
 )
@@ -109,6 +110,30 @@ func TestTable_FlagHeadings(t *testing.T) {
 				"%s does not have exactly one heading in the reference",
 				descriptor.Name().Long(),
 			)
+		}
+	}
+}
+
+func TestTable_FlagsByMode(t *testing.T) {
+	t.Parallel()
+
+	rows := map[string]string{}
+
+	for line := range strings.SplitSeq(flagref.Table(), "\n") {
+		if name, flags, found := strings.Cut(strings.TrimPrefix(line, "| [`"), "`]"); found {
+			rows[name] = flags
+		}
+	}
+
+	for _, descriptor := range modecmd.All() {
+		for _, mode := range modecmd.Modes() {
+			name := domain.ModeString(mode)
+			link := "(#" + descriptor.Name().Long() + ")"
+
+			if listed := strings.Contains(rows[name], link); listed != descriptor.AcceptedBy(mode) {
+				t.Errorf("%s in the %s row = %v, want %v",
+					descriptor.Name().Long(), name, listed, descriptor.AcceptedBy(mode))
+			}
 		}
 	}
 }

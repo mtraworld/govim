@@ -58,15 +58,23 @@ had other names, listed in `docs/` at that tag.
 | `reference/configuration.md` | every key with its default and platform column |
 | `reference/platform-support.md` | what each platform supports |
 | `reference/ipc.md` | the IPC protocol |
-| `guide/getting-started.md` | first launch, permissions, first hotkey |
-| `guide/using-neru.md` | how each mode is used, clicks, drag, sticky modifiers |
+| `guide/getting-started.md` | first launch, permissions, first hotkey, first click |
+| `guide/using-neru.md` | which mode to use, how each one works, clicks, drag, sticky modifiers |
 | `guide/recipes.md` | worked recipes, such as click on select, drag with any button, one key that cycles modes, driving Neru from skhd |
 | `guide/configuring.md` | config file location, layering, reloading, `config set` |
 | `guide/scripting.md` | driving Neru from scripts and other hotkey tools |
-| `guide/installation.md` | install methods and login services |
+| `guide/hints.md` | apps with few or no hints, hint strategies, hint search, missing roles |
+| `guide/key-remappers.md` | kanata, keyd, xremap and others next to Neru |
+| `guide/installation.md` | install script, Homebrew, login service, update, uninstall |
+| `guide/install-other.md` | oku, Nix, prebuilt binaries, from source |
+| `reference/install-script.md` | install script flags and files |
 | `guide/linux.md`, `guide/linux-desktops.md` | Linux permissions and per-compositor notes |
 | `concepts/bindings.md` | what a binding can run, and which binding answers a key |
 | `concepts/glossary.md` | the words the docs use |
+
+v2.0.0 and earlier lack `hints.md`, `key-remappers.md`, `install-other.md` and
+`install-script.md`. There, read `recipes.md`, `linux.md` and
+`installation.md` instead.
 
 ## What Neru does
 

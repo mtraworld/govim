@@ -82,10 +82,11 @@ Use the first of these that answers the question:
      switch to the app to see what hints label now. Run it again with
      `--role static_text,heading,image`, the roles most often missing. When it
      lists the elements, add their role for that app. When it does not, find
-     the role as in "Find a missing role and add it" in `guide/recipes.md`. An
-     app whose accessibility tree is empty gets `strategy = "vision"`,
-     `"contour"` or `"segment"`, globally or under `[[hints.app_configs]]`
-     with its `bundle_id`. The per-app table also takes `additional_clickable_roles`,
+     the role as in "Find a missing role and add it" in `guide/hints.md`
+     (`guide/recipes.md` in v2.0.0 and earlier). An app whose accessibility
+     tree is empty gets `strategy = "vision"`, `"contour"` or `"segment"`,
+     globally or under `[[hints.app_configs]]` with its `bundle_id`. The
+     per-app table also takes `additional_clickable_roles`,
      `ignore_clickable_check`, and `label_direction`. Use it to fix one app.
      Do not ask for a code change.
    - **Sequences and custom modes.** `[macros]` names a list of commands to
@@ -141,7 +142,7 @@ Use the first of these that answers the question:
   key.
 
 When the config is right and the key or mode still fails, go to
-`neru-troubleshoot`. A stale macOS permission looks just like a broken hotkey.
+`neru-troubleshoot`. A stale macOS permission looks the same as a broken hotkey.
 
 ## Installing the service
 

@@ -1,66 +1,131 @@
 # Configuration reference
 
-Every option in `config.toml`, with its type and default. Set only what you
-want to change, since anything left out keeps its default.
+Every option you can write in `config.toml`, with its type and default. You only
+write the ones you want to change. Anything you leave out keeps its default.
 
-This page lists facts. To create the file and apply changes, see
-[Configuring Neru](../guide/configuring.md). For how bindings combine, see
-[How bindings work](../concepts/bindings.md). For ready-made configs, see
-[Recipes](../guide/recipes.md).
+New to the file? [Configuring Neru](../guide/configuring.md) shows how to create
+it and apply changes. [Recipes](../guide/recipes.md) has examples to copy.
 
-> [!NOTE]
-> A few options do nothing on some platforms, see
-> [Platform support per word](platform-support.md#platform-support-per-word).
+## Find an option
+
+| I want to change | Look under |
+| --- | --- |
+| The keys that open a mode | [Global hotkeys](#global-hotkeys) |
+| The keys inside a mode | [Per-mode hotkeys](#per-mode-hotkeys) |
+| Something for one app only | [Per-app hotkey overrides](#per-app-hotkey-overrides), and the per-app section of each mode |
+| Apps where Neru stays off | [`excluded_apps`](#general) |
+| Colors | [`[theme]`](#theme) |
+| The letters on hint labels | [Labels](#labels) |
+| How hints find buttons, or what gets a hint | [`[hints]`](#hints) |
+| The size and letters of a grid | [`[grid]`](#grid), [`[recursive_grid]`](#recursive_grid) |
+| How far a key scrolls | [`[scroll]`](#scroll) |
+| Smooth scrolling, or a cursor that travels | [`[smooth_scroll]`](#smooth_scroll), [`[smooth_cursor]`](#smooth_cursor) |
+| What holding a key does | [`[held_repeat]`](#held_repeat) |
+| A mark where a click lands | [`[mouse_action_indicator]`](#mouse_action_indicator) |
+| The label that names the mode | [`[mode_indicator]`](#mode_indicator) |
+| Whether others see Neru in a screen share | [`hide_overlay_in_screen_share`](#general) |
+| A script that runs when something happens | [`[hooks]`](#hooks) |
+| A list of steps with a name | [`[macros]`](#macros) |
+| A mode of my own | [`[modes]`](#modes) |
+| The tray icon, or the log | [`[systray]`](#systray), [`[logging]`](#logging) |
+
+The other tables are [`[bisect]`](#bisect), [`[vim]`](#vim),
+[`[monitor_select]`](#monitor_select), [`[virtual_pointer]`](#virtual_pointer)
+and [`[sticky_modifiers]`](#sticky_modifiers).
+
+A few options do nothing on some systems. They are listed under
+[Platform support](platform-support.md#settings-that-do-nothing-on-some-systems).
+
+## Values several tables share
+
+### Automatic and derived values
+
+A default of `-1` means Neru picks a size that fits. A default of "derived"
+means the color comes from [`[theme]`](#theme), so you can leave it out and it
+follows your theme.
+
+### Capture scope
+
+`capture_scope` says which part of the screen a mode works in. Every mode that
+has it takes the same three values:
+
+| Value | The mode works in |
+| --- | --- |
+| `"window"` | The focused window |
+| `"screen"` | The whole display the cursor is on |
+| `"focused_screen"` | The whole display the focused window is on |
+
+If no window has focus, all three use the display the cursor is on. To change it
+for one run, use [`--capture-scope`](cli.md#mode-flag-reference).
+
+### Color format
+
+A color is a hex value. Two extra digits at the front make it see-through:
+
+| Format | Example | Notes |
+| --- | --- | --- |
+| `#AARRGGBB` | `#F2FF0000` | With alpha. The recommended format |
+| `#RRGGBB` | `#FF0000` | Solid |
+| `#RGB` | `#F00` | Solid, shorthand |
+
+The alpha part is `round(opacity * 255)` in hex. 95% is `F2` and 70% is `B3`.
+
+To use another color in dark mode, write a table:
+
+```toml
+[hints.ui]
+background_color = { light = "#AAFF0000", dark = "#AA00FF00" }
+```
+
+### Fonts
+
+Every `font_family` option takes the name of a font, or one of `sans`, `serif`
+and `mono`, which pick a font your system has. Empty means `sans`, unless the
+option says otherwise. On Linux and Windows, a font the system cannot find falls
+back to DejaVu Sans or Segoe UI.
 
 ## Editor support
 
-Neru publishes a JSON Schema for `config.toml`. An editor that reads it
-completes keys and flags mistakes while you type.
-
-Without an editor, `neru config validate` reports a misspelled key as a
-warning. Neru refuses a wrong type or a malformed color when it loads the file.
-
-Taplo, and the Even Better TOML extension built on it, find the schema through
-a comment on the first line of the file:
+Neru publishes a JSON Schema for `config.toml`. With it, your editor completes
+option names and marks mistakes while you type. Taplo and the Even Better TOML
+extension find it through a comment on the first line of the file:
 
 ```toml
 #:schema https://raw.githubusercontent.com/y3owk1n/neru/main/schemas/config.schema.json
 ```
 
-[`neru config init`](cli.md#neru-config-init) writes that line for you,
-naming the schema of the version you run. To pin an existing file to your
-version, replace `main` with its release tag. Releases from before the schema
-have no copy of it, so an editor cannot load the schema from their URL.
+[`neru config init`](cli.md#neru-config-init) writes that line for you, for the
+version you run. In a file you already have, replace `main` with the tag of your
+release to pin it. Releases from before the schema have no copy of it, so that
+address does not load for them.
 
 ## Validation
 
-Neru checks the file each time it loads it, at launch and on every reload.
-Each problem it finds is either refused or warned about.
+Neru checks the file at launch and on every reload. To check it yourself, run
+`neru config validate`. It does not need the daemon.
 
-- **Refused.** A TOML syntax error, a wrong type, a malformed color, a value
-  out of range, a conflict this page marks as refused, or anything
-  [removed in v2](#removed-in-v2). Neru drops the whole file, not just the bad
-  line. At launch it prints the error, shows an alert where the platform can
-  ([platform support](platform-support.md)), and exits. A reload shows the same
-  alert and keeps the config already running, and [`on_config_reload`](#hooks)
-  sees `NERU_OK=false`.
-- **Warned.** An unknown key, an option that does nothing on this platform, or
-  a setting that loads but cannot take effect. The file loads anyway.
-- **Not checked.** The values under `[grid]`, `[recursive_grid]`, `[bisect]`,
-  `[vim]`, `[monitor_select]` and `[sticky_modifiers]` while that table has
-  `enabled = false`. A mistake there shows up once you turn it on. Neru still
-  checks the table's hotkeys and their steps.
+- **Refused.** Neru ignores the whole file, valid lines included. This happens
+  for a TOML syntax error, a wrong type, a malformed color, a value out of
+  range, anything [removed in v2](#removed-in-v2), and the conflicts this page
+  marks as refused.
+  - At launch, Neru prints the error, shows an alert where it can, and exits.
+  - On a reload, it shows the same alert and keeps the config that is running.
+    [`on_config_reload`](#hooks) then sees `NERU_OK=false`.
+- **Warned.** The file loads, and the log has a line for each problem. This
+  happens for an unknown or misspelled option, an option that does nothing on
+  your system, and a setting that cannot take effect.
+- **Not checked.** While `[grid]`, `[recursive_grid]`, `[bisect]`, `[vim]`,
+  `[monitor_select]` or `[sticky_modifiers]` has `enabled = false`, Neru does
+  not check its values. A mistake there shows up once you turn it on. Its
+  hotkeys and their steps are always checked.
 
-`neru config validate` prints both without touching the daemon. The daemon
-logs each warning when it loads the file. Why a problem is refused or only
-warned about is in [ADR 0002](../adr/0002-severity-tiered-config-validation.md).
+Why a problem is refused or only warned about is in
+[ADR 0002](../adr/0002-severity-tiered-config-validation.md).
 
 ### Removed in v2
 
-Neru refuses a file that still uses one of these, and the error names the
-replacement. That includes the
-[override file](../guide/configuring.md#how-the-layers-combine). Delete the
-line there by hand, since `neru config reset` refuses a removed key.
+Neru refuses a file that still has one of these, and the error names the
+replacement:
 
 | Removed                                | Use instead                            |
 | -------------------------------------- | -------------------------------------- |
@@ -70,12 +135,19 @@ line there by hand, since `neru config reset` refuses a removed key.
 | `mouse_down`, `mouse_up` actions       | `left_mouse_down`, `left_mouse_up`               |
 | `"Shift+:"`, and any other chord that names the character Shift types | `"Shift+;"`, the key Shift is held with |
 
+The same goes for the
+[override file](../guide/configuring.md#how-the-layers-combine) that
+`neru config set` writes. Delete the line there by hand, because
+`neru config reset` refuses a removed option.
+
 ## Hotkeys
 
-The syntax and defaults of each hotkey table. When each table applies, and
-which one handles a key, is in [How bindings work](../concepts/bindings.md).
+This section has the syntax and the default keys. Which table answers a key is
+explained in [How bindings work](../concepts/bindings.md).
 
 ### Global hotkeys
+
+These work in every app, while no mode is open.
 
 ```toml
 [hotkeys]
@@ -83,13 +155,21 @@ which one handles a key, is in [How bindings work](../concepts/bindings.md).
 "Primary+Shift+W"     = ["action save_cursor_pos", "hints --action left_click"]
 ```
 
-The key is a chord, `"Mod1+Mod2+Key"`. The value is one
-[step](../concepts/bindings.md#what-a-step-can-be) or an array of steps.
+On the left is the key, with its modifiers joined by `+`. On the right is one
+[step](../concepts/bindings.md#what-a-step-can-be), or a list of steps.
 
-**Defaults.** macOS and Windows bind `Primary+Shift+Space` (hints),
-`Primary+Shift+G` (grid), `Primary+Shift+C` (recursive grid),
-`Primary+Shift+B` (bisect) and `Primary+Shift+S` (scroll). Linux binds none,
-see [Getting started](../guide/getting-started.md#bind-your-first-hotkey).
+**Defaults on macOS and Windows.** Linux has none, see
+[Getting started](../guide/getting-started.md#bind-your-first-hotkey).
+
+| Key | Opens |
+| --- | --- |
+| `Primary+Shift+Space` | Hints |
+| `Primary+Shift+G` | Grid |
+| `Primary+Shift+C` | Recursive grid |
+| `Primary+Shift+B` | Bisect |
+| `Primary+Shift+S` | Scroll |
+
+**Modifiers.**
 
 | Modifier  | Aliases                                 |
 | --------- | --------------------------------------- |
@@ -98,6 +178,8 @@ see [Getting started](../guide/getting-started.md#bind-your-first-hotkey).
 | `Alt`     | `Option`                                |
 | `Shift`   |                                         |
 | `Primary` | Set per platform by [`general.primary_modifier`](#general), `Cmd` on macOS and `Ctrl` on Linux/Windows by default |
+
+**Keys.**
 
 | Category   | Keys                                                                                                  |
 | ---------- | ----------------------------------------------------------------------------------------------------- |
@@ -108,35 +190,37 @@ see [Getting started](../guide/getting-started.md#bind-your-first-hotkey).
 | Navigation | `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Insert` (Linux and Windows only) |
 | Function   | `F1` to `F24` (`F21` to `F24` on Linux and Windows only)                                              |
 
-- Modifier names are case-sensitive and key names are not. So `Cmd+Space` and
-  `Cmd+space` both work, and Neru refuses `cmd+space`. Write `Escape`, because
-  Neru refuses `Esc`.
-- **Shift with a symbol** names the key, not the character Shift types.
-  `Shift` plus the `;` key is `"Shift+;"`, not `"Shift+:"`. Neru refuses a
-  file that names the character. That covers every symbol Shift types on a US
-  layout, even one with its own key on yours, such as `#` on German or `:` on
-  French.
-- `Delete` and `Backspace` both name the key that erases to the left. Inside
-  a mode the forward-delete key matches them too, including a global
-  `[hotkeys]` binding the mode does not bind. Outside a mode a global binding
-  fires only from the key that erases to the left.
-- The full key list with platform behavior is under
-  [`neru action feed`](cli.md#neru-action-feed).
+- **Spelling.** Modifier names are case-sensitive and key names are not.
+  `Cmd+Space` and `Cmd+space` both work, and Neru refuses `cmd+space`. Write
+  `Escape`, because Neru refuses `Esc`.
+- **Shift with a symbol.** Write the key, not the character it types. `Shift`
+  with the `;` key is `"Shift+;"`. Neru refuses `"Shift+:"`. That covers every
+  symbol Shift types on a US layout, even one that has its own key on yours,
+  such as `#` on German or `:` on French.
+- **Delete.** `Delete` and `Backspace` both name the key that erases to the
+  left. Inside a mode, the forward-delete key matches them too, also for a
+  `[hotkeys]` binding that the mode does not bind itself. Outside a mode, it
+  does not.
+
+The full key list, and what each system does with it, is under
+[`neru action feed`](cli.md#neru-action-feed).
 
 ### Merging behavior
 
-| Config                 | Result                    |
-| ---------------------- | ------------------------- |
-| Section absent         | All defaults used         |
-| Section present, empty | All hotkeys disabled      |
-| Section has entries    | Merged on top of defaults |
+What you write is added to the defaults:
+
+| Your file has | Result |
+| --- | --- |
+| No such section | All defaults |
+| The section, with entries | The defaults, plus your entries |
+| The section, empty | No hotkeys at all |
 
 > [!WARNING]
-> An empty `[<mode>.hotkeys]` or `[modes.<name>.hotkeys]` also removes the
-> default `Escape` binding, so no key leaves that mode until you bind one.
-> [`neru idle`](cli.md#neru-idle) still exits it.
+> n empty `[<mode>.hotkeys]` or `[modes.<name>.hotkeys]` also removes `Escape`,
+> so no key leaves that mode until you bind one. [`neru idle`](cli.md#neru-idle)
+> still leaves it.
 
-Use `__disabled__` to remove one default:
+**Remove one default** with `__disabled__`:
 
 ```toml
 [hotkeys]
@@ -144,31 +228,24 @@ Use `__disabled__` to remove one default:
 "Ctrl+Space"      = "hints"          # moves hints off its default chord
 ```
 
-An entry whose only step opens a built-in mode moves that mode's launcher.
-Neru drops every default chord that opens the same mode, so in the example
-`Primary+Shift+Space` stops opening hints. Bind the default chord again to keep
-both. This holds with flags too, as in `"Ctrl+Space" = "hints --action
-left_click"`.
+**Move a default.** When your entry only opens a built-in mode, Neru drops the
+default key for that mode. In the example, `Primary+Shift+Space` stops opening
+hints. To keep both, write the default one too. Flags do not change this, so
+`"Ctrl+Space" = "hints --action left_click"` also moves it.
 
-Disabling a mode (`enabled = false`) also removes each `[hotkeys]` binding
-whose only step opens it, including one you wrote. `neru <mode>` then fails with
+**Turn a mode off** with `enabled = false`. That also removes every `[hotkeys]`
+binding that only opens it, including your own. `neru <mode>` then fails with
 [`ERR_MODE_DISABLED`](ipc.md#response-codes). Keep at least one of hints, grid,
-recursive grid, bisect and vim enabled, or Neru refuses the file.
+recursive grid, bisect and vim on, or Neru refuses the file.
 
 ### Per-mode hotkeys
 
-`[<mode>.hotkeys]` follows the same [merging rules](#merging-behavior), and
-also accepts two-letter sequences such as `gg`. Neru refuses the file when:
+`[<mode>.hotkeys]` has the keys that work while that mode is open. It
+[merges](#merging-behavior) in the same way, and also takes two-letter sequences
+such as `gg`.
 
-- A single key shadows a sequence that starts with it, such as `"g"` in
-  `[scroll.hotkeys]` beside the default `"gg"`. The single key always matches
-  first, so the sequence could never fire. Disable one of them.
-- Two keys you write name the same chord once aliases are resolved, such as
-  `"Ctrl+Space"` and `"Control+Space"`. `[hotkeys]` refuses this too. A key
-  that matches a default this way replaces the default.
-
-Every built-in mode except `monitor_select` and `vim` ships these, plus the
-defaults listed in its own section:
+Every built-in mode except `monitor_select` and `vim` starts with these. Each
+mode adds its own, listed in its section:
 
 ```toml
 "Escape"    = "idle"
@@ -183,20 +260,24 @@ defaults listed in its own section:
 "Right"     = "action move_mouse_relative --dx=10 --dy=0"
 ```
 
-A binding runs one sequence at a time. Neru drops a press that arrives while
-the binding's sequence still runs, whether the key repeats or you tap it again.
-So a binding whose steps sleep or wait on a mode ignores its own key until the
-run finishes. See [`[held_repeat]`](#held_repeat) for the cadence this gives a
-held key.
+Neru refuses the file when:
 
-Different bindings do not wait for each other. The same key bound in two modes
-counts as two bindings.
+- **One key hides a sequence**, such as `"g"` in `[scroll.hotkeys]` next to the
+  default `"gg"`. The single key always matches first, so the sequence could
+  never run. Disable one of them.
+- **Two of your keys are the same**, such as `"Ctrl+Space"` and
+  `"Control+Space"`. `[hotkeys]` refuses this too. When your key is the same as
+  a default, yours replaces it.
+
+**While a binding is running**, pressing its key again does nothing, and neither
+does holding it. So a binding that sleeps or waits for a mode ignores its own
+key until it is done. Other bindings still run, and the same key in another mode
+counts as another binding. What this means for a held key is under
+[`[held_repeat]`](#held_repeat).
 
 ### Per-app hotkey overrides
 
-`[[<mode>.app_configs]]` overrides `[<mode>.hotkeys]` for `hints`, `grid`,
-`recursive_grid`, `bisect`, `vim`, `scroll` and declared modes
-(`[[modes.<name>.app_configs]]`).
+To change a mode's keys in one app, add an `app_configs` entry for that mode:
 
 ```toml
 [[hints.app_configs]]
@@ -204,23 +285,25 @@ bundle_id = "com.brave.Browser"
 hotkeys = { "Return" = "action left_click", "Shift+L" = "__disabled__" }
 ```
 
-An entry applies while its app is focused. Its `hotkeys` merge over the
-mode's table, and `"__disabled__"` removes one key. An empty `hotkeys` changes
-nothing. Each other field the entry sets replaces the mode's value. A field left
-out, or a string left empty, keeps the mode's value.
+It applies while that app has focus. This works for `hints`, `grid`,
+`recursive_grid`, `bisect`, `vim`, `scroll` and your own modes
+(`[[modes.<name>.app_configs]]`).
 
-The bool fields have a third state, unset. So an entry can write
-`ignore_clickable_check = false` to turn off for one app what `[hints]` turns
-on.
-
-Neru refuses two entries in one mode with the same `bundle_id`, compared
-regardless of case. Write only the fields listed for that mode. Neru refuses
-some others, such as `scroll_step` under `[[hints.app_configs]]`, and ignores
-the rest.
+- **`hotkeys`** is added to the mode's table. `"__disabled__"` removes one key,
+  and an empty `hotkeys` changes nothing.
+- **Other fields** replace the mode's value. One that you leave out, or an empty
+  string, keeps it.
+- **`false` counts.** `ignore_clickable_check = false` turns off for one app
+  what `[hints]` turns on.
+- **One entry per app.** Neru refuses two entries in a mode with the same
+  `bundle_id`, in any letter case.
+- **Only the listed fields work.** Each mode's per-app section lists them. Neru
+  refuses some others, such as `scroll_step` under `[[hints.app_configs]]`, and
+  ignores the rest.
 
 #### Per-app global hotkey overrides
 
-A root-level `[[app_configs]]` entry overrides `[hotkeys]` for one app:
+An entry at the top level does the same for `[hotkeys]`:
 
 ```toml
 [[app_configs]]
@@ -228,40 +311,41 @@ bundle_id = "com.apple.Terminal"
 hotkeys = { "Cmd+Space" = "hints", "Cmd+Shift+Space" = "__disabled__" }
 ```
 
-Here a new chord for a mode does not remove the old one, so the example disables
+Here a new key for a mode does not remove the old one, so the example disables
 it.
 
 #### App identity across platforms (`bundle_id`)
 
-`bundle_id` selects the app for `[[app_configs]]`, every
-`[[<mode>.app_configs]]` and `excluded_apps`. To find it on any platform, run
-`sleep 3; neru query app` and switch to the app before the three seconds are
-up. It prints the exact string Neru matches. What that string is depends on
-the platform:
+`bundle_id` says which app an entry is for, and so does `excluded_apps`. To find
+it, run this and switch to the app before the three seconds are up:
 
-| Platform | Identity Neru matches | How to find it |
+```bash
+sleep 3; neru query app
+```
+
+It prints the exact text to use, on every system. What that text is:
+
+| Platform | What it is | Another way to find it |
 | --- | --- | --- |
-| macOS | Bundle ID, reverse-DNS, such as `com.apple.Safari` | `osascript -e 'id of app "Safari"'` |
-| Linux · X11 | Window `WM_CLASS`, the *class* field | `xprop WM_CLASS`, then click the window |
-| Linux · Wayland | Toplevel `app_id` | `swaymsg -t get_tree` (Sway), `hyprctl activewindow` (Hyprland), `niri msg windows` (niri), or your compositor's window inspector |
-| Windows | Full path of the focused window's executable, such as `C:\Program Files\Google\Chrome\Application\chrome.exe` | Task Manager, Details tab, right-click the process, **Open file location**, or `(Get-Process chrome).Path` in PowerShell |
+| macOS | The bundle ID, such as `com.apple.Safari` | `osascript -e 'id of app "Safari"'` |
+| Linux on X11 | The window's `WM_CLASS`, the *class* field | `xprop WM_CLASS`, then click the window |
+| Linux on Wayland | The window's `app_id` | `swaymsg -t get_tree` (Sway), `hyprctl activewindow` (Hyprland), `niri msg windows` (niri), or your compositor's window inspector |
+| Windows | The full path of the program, such as `C:\Program Files\Google\Chrome\Application\chrome.exe` | `(Get-Process chrome).Path` in PowerShell, or Task Manager, Details tab, right-click the process, **Open file location** |
 
-Matching is case-insensitive and exact, with no globbing or partial matches.
+The whole text has to match, in any letter case. There are no wildcards.
 
-- Linux identity strings vary by toolkit. Examples are `Google-chrome`,
-  `code` and `org.kde.konsole`. Confirm with the commands above.
-- On Windows, write the path as a TOML literal string (`'C:\...'`) or double
-  every backslash. A copy installed elsewhere, such as under `%LOCALAPPDATA%`,
-  needs its own entry. Microsoft Store apps all share the identity
-  `ApplicationFrameHost.exe` and cannot be told apart.
-- On GNOME under Wayland, no entry matches until the Neru GNOME Shell extension
-  loads after your first re-login. See
-  [GNOME (Wayland)](../guide/linux-desktops.md#gnome-wayland).
+- **Linux:** the text differs by toolkit, as in `Google-chrome`, `code` and
+  `org.kde.konsole`, so check it and do not guess.
+- **Windows:** put the path in single quotes (`'C:\...'`), or double every
+  backslash. A copy in another place, such as under `%LOCALAPPDATA%`, needs its
+  own entry. Microsoft Store apps all count as `ApplicationFrameHost.exe` and
+  cannot be told apart.
+- **GNOME on Wayland:** nothing matches until the Neru extension loads, after
+  you log in again once. See [GNOME](../guide/linux-desktops.md#gnome-wayland).
 
 ## [macros]
 
-Named action sequences, invoked from any binding with `macro <name> [args...]`.
-A macro is written, not recorded.
+A macro is a list of steps with a name, which any binding can run.
 
 ```toml
 [macros]
@@ -273,30 +357,29 @@ say = ["exec say \"$1\""]
 "Shift+S" = "macro say hello"
 ```
 
-A worked example with arguments is in
+Run it with the step `macro <name> [args...]`, or from a terminal with
+[`neru macro <name> [args...]`](cli.md#neru-macro). You write a macro yourself.
+Neru does not record one. There is a longer example in
 [Recipes](../guide/recipes.md#add-a-shortcut-for-a-button-an-app-lacks).
 
 - **Names** use letters, digits, `_` and `-`, and start with a letter.
-- **Arguments** are positional: `$1`, `$2`, and so on, with `$$` for a literal
-  dollar sign. Substitution is textual and happens before the step is split, so
-  quote a placeholder that may hold spaces, as in `exec say "$1"`.
-- **Arity is checked at load** wherever an action can be written, including
-  [hooks](#hooks) and nested `run` or `--on-exit` steps. An
-  unknown name or wrong argument count fails `neru config validate`.
-- A placeholder cannot be the command word. `"$1 --action left_click"` is
-  rejected at load.
-- A macro runs as a nested [sequence](../concepts/bindings.md#sequences), so
-  it can call other macros, and its failure counts as one failed step to the
-  caller.
-- A mode's `--action` does not take a macro. Use `--on-exit`.
-- Run a macro from outside with
-  [`neru macro <name> [args...]`](cli.md#neru-macro).
+- **Arguments** are `$1`, `$2` and so on. Write `$$` for a dollar sign. Neru
+  puts the text in before it splits the step, so quote an argument that can have
+  spaces, as in `exec say "$1"`.
+- **The number of arguments has to match.** Neru refuses a wrong number or an
+  unknown name when it loads the file, also in [hooks](#hooks), `run` and
+  `--on-exit` steps.
+- **An argument cannot be the command itself.** Neru refuses
+  `"$1 --action left_click"`.
+- **A macro can run other macros.** It runs as a
+  [sequence](../concepts/bindings.md#sequences) inside the one that called it,
+  and if it fails, that counts as one failed step.
+- **`--action` does not take a macro.** Use `--on-exit`.
 
 ## [modes]
 
-Modes you declare yourself. A declared mode is a name, an indicator label and a
-hotkey table. While it is open, Neru captures the keyboard and looks up each
-key in that table. It works as a layer of bare-letter bindings.
+You can make a mode of your own. While it is open, every key you bind in it
+works without a modifier.
 
 ```toml
 [modes.window]
@@ -311,14 +394,15 @@ indicator = "Window"
 "Primary+Shift+W" = "mode window"
 ```
 
-- **Entering.** Use the step `mode <name>` from any binding, macro or `run`, or
-  [`neru mode <name>`](cli.md#neru-mode). It accepts only `--toggle`. A step
-  naming an undeclared mode is refused at load.
-- **Leaving.** `Escape` is bound to `idle` by default (`"Escape" = "__disabled__"`
-  removes it). Any binding ending in `idle` or another mode also leaves. Unbound
-  Ctrl/Alt/Cmd chords and function keys fall back to `[hotkeys]`, see
-  [Which binding wins](../concepts/bindings.md#which-binding-wins), and
-  unbound bare keys are swallowed.
+- **Open it** with the step `mode <name>`, or with
+  [`neru mode <name>`](cli.md#neru-mode). It takes one flag, `--toggle`. Neru
+  refuses a step that names a mode you did not make.
+- **Leave it** with `Escape`, which is bound for you.
+  `"Escape" = "__disabled__"` removes that. A binding that ends in `idle` or
+  opens another mode also leaves.
+- **Other keys** do nothing. A Ctrl, Alt or Cmd shortcut or a function key that
+  you did not bind here goes to `[hotkeys]`, see
+  [Which binding wins](../concepts/bindings.md#which-binding-wins).
 
 ### Declared mode options
 
@@ -327,10 +411,11 @@ indicator = "Window"
 | `indicator` | string | `""`                    | [Mode indicator](#mode_indicator) text while the mode is open, empty hides it  |
 | `hotkeys`   | map    | `{ "Escape" = "idle" }` | The mode's [hotkeys](#per-mode-hotkeys), merged over the default               |
 
-The name is the table key: letters, digits, `_` and `-`, starting with a
-letter. Neru refuses the built-in mode names (`hints`, `grid`,
-`recursive_grid`, `bisect`, `scroll`, `monitor_select`, `vim`, `idle`) and
-`mode`. The indicator style comes from [`[mode_indicator.ui]`](#mode_indicator).
+The name is part of the table, as in `modes.window`. It uses letters, digits,
+`_` and `-`, and starts with a letter. Neru refuses `mode` and the names of its
+own modes (`hints`, `grid`, `recursive_grid`, `bisect`, `scroll`,
+`monitor_select`, `vim`, `idle`). The look of the indicator comes from
+[`[mode_indicator.ui]`](#mode_indicator).
 
 ### Declared mode per-app config
 
@@ -339,14 +424,14 @@ letter. Neru refuses the built-in mode names (`hints`, `grid`,
 
 ## [hooks]
 
-Steps Neru runs when something happens, written like any
-[binding](../concepts/bindings.md#what-a-step-can-be) and checked at load the
-same way.
+A hook runs steps when something happens, such as a mode opening. You write them
+like any [binding](../concepts/bindings.md#what-a-step-can-be), and Neru checks
+them in the same way.
 
 ```toml
 [hooks]
-on_mode_enter    = "exec sketchybar --trigger neru_mode MODE=\"$NERU_MODE\""
-on_mode_exit     = "exec [ \"$NERU_REASON\" = switched ] || sketchybar --trigger neru_mode MODE=idle"
+on_mode_enter = "exec sketchybar --trigger neru_mode MODE=\"$NERU_MODE\""
+on_mode_exit = "exec [ \"$NERU_REASON\" = switched ] || sketchybar --trigger neru_mode MODE=idle"
 on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not load'"
 ```
 
@@ -376,34 +461,33 @@ on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not loa
 
 <!-- END GENERATED HOOKS -->
 
-A reload takes effect from the next event.
+After a reload, your new hooks run from the next event on.
 
-`on_select` runs once per step. Zooming a recursive grid three levels runs it
-three times, and a `--repeat` mode runs it for each selection. A click from a
-mode key such as `Shift+L` is an action that does not move the target, so it
-does not run `on_select`. A `snap` that moves the cursor runs it once, with
-`NERU_ACTION` set to `snap`, in idle as well as in a mode.
+The two Mission Control hooks need `hints.detect_mission_control = true`.
+Without it they load but never run, and `neru config validate` says so.
 
-A hook runs for every binding. To run steps after one binding's selection
-only, give that binding [`--on-exit`](cli.md#mode-flag-reference). How the
-three compare:
+**`on_select`, `--on-exit` or `on_mode_exit`?** All three can run after you pick
+something:
 
-- `on_select` runs for every binding, once per step that moves the target.
-- `--on-exit` runs for one binding, once, after its action. It never runs on a
-  cancel. Its `exec` steps see the variables `on_select` sets, listed below.
-- `on_mode_exit` runs on every close, a cancel included.
+| | Runs for | When |
+| --- | --- | --- |
+| `on_select` | Every binding | Each time the target moves |
+| [`--on-exit`](cli.md#mode-flag-reference) | The binding it is written on | Once, after the action. Never when you cancel |
+| `on_mode_exit` | Every binding | Each time a mode closes, also when you cancel |
 
-`--on-exit` and `on_select` both start after the selection, in no set order,
-so do not give both a step that opens a mode.
-
-`on_mission_control_activated` and `on_mission_control_deactivated` need
-`hints.detect_mission_control = true`. With it off they load, and `neru config
-validate` warns that they never run.
+- Zooming a recursive grid three levels runs `on_select` three times. A
+  `--repeat` mode runs it for each thing you pick.
+- A click key such as `Shift+L` does not move the target, so it does not run
+  `on_select`.
+- A `snap` that moves the cursor runs `on_select` once, with `NERU_ACTION` set
+  to `snap`, also while no mode is open.
+- `on_select` and `--on-exit` start in no set order, so do not open a mode from
+  both.
 
 ### What a hook's steps see
 
-`exec` steps get the event as environment variables. Each is set only for the
-events listed beside it.
+`exec` steps get the details as environment variables. Each one is set only for
+the hooks named beside it.
 
 <!-- BEGIN GENERATED HOOK VARIABLES: edit internal/domain/event/catalog.go, then run `just genhookref` -->
 
@@ -425,44 +509,39 @@ events listed beside it.
 
 <!-- END GENERATED HOOK VARIABLES -->
 
-A binding's `--on-exit` steps get the same variables as the `on_select` hook
-for that selection, so `NERU_EVENT` is `select`. They are not a hook, so they
-do not run while Neru is stopped.
-
-Use them in the command as shell variables, in double quotes, such as
-`"$NERU_MODE"`. Neru passes them to the shell as environment variables and
-does not write their values into the command text. This matters for
-`NERU_BUNDLE_ID`, which the application sets. On X11 any program can set it. A
-crafted value such as `x; rm -rf ~` stays plain text and does not run as a
-command.
+- **Quote them** in the command, as in `"$NERU_MODE"`. Neru does not paste the
+  value into the command, so a strange value cannot run as one. That matters for
+  `NERU_BUNDLE_ID`, which the app sets, and on X11 any program can. A value such
+  as `x; rm -rf ~` stays plain text.
+- **On Windows** the default shell is `cmd.exe`, which writes them as
+  `%NERU_MODE%`.
+- **`--on-exit` steps** get the same variables as `on_select`, so `NERU_EVENT`
+  is `select`. They are not a hook, and do not run while Neru is stopped.
 
 ### When a hook runs
 
-- A slow hook does not delay a mode. It runs after the change it reports,
-  apart from key handling.
-- A busy hook misses events. An event raised while its hook is still running
-  does not start that hook again. So a hook cannot keep another program in
-  step with every change. Use it to act on an event, and
+- **It does not slow Neru down.** It runs after the change, apart from key
+  handling.
+- **A busy hook misses events.** While a hook runs, the same event does not
+  start it again. So use a hook to react, and
   [`neru watch`](../guide/scripting.md#keep-a-status-bar-in-sync) to follow
-  state. The same rule stops `on_mode_enter = "grid"` from looping, so it
-  enters grid once.
-- Each hook runs once at a time, and hooks for different events can run
-  together.
-- Two hooks that keep triggering each other loop until the config changes,
-  and Neru does not catch it. An example is `on_mode_exit = "hints"` with
-  `on_mode_enter = "idle"`.
-- While Neru is stopped, the only hooks that run are `on_enable`, `on_disable`,
-  `on_ready`, `on_quit`, and `on_mode_exit` for the mode the pause closed.
-  Their `exec` steps run even though Neru is stopped. Neru refuses their other
-  steps, such as opening a mode, until it starts.
-- `on_quit` runs before anything shuts down. Neru runs only its `exec` steps
-  and skips the rest, such as a step that opens a mode. `neru config validate`
-  warns about each step it will skip. Shutdown waits at most one second for
-  the hook, then continues without it.
+  every change. This is also why `on_mode_enter = "grid"` opens the grid once
+  and does not loop.
+- **Different hooks can run at the same time.**
+- **Two hooks can loop.** With `on_mode_exit = "hints"` and
+  `on_mode_enter = "idle"`, each starts the other until you change the config.
+  Neru does not catch this.
+- **While Neru is stopped**, only `on_enable`, `on_disable`, `on_ready`,
+  `on_quit`, and `on_mode_exit` for the mode that the pause closed still run.
+  Their `exec` steps work. Neru refuses their other steps, such as opening a
+  mode, until it starts again.
+- **`on_quit`** runs before anything shuts down, and runs `exec` steps only.
+  `neru config validate` warns about each step it will skip. Neru waits for it
+  at most one second.
 
 ## [general]
 
-Behavior not tied to one mode.
+Settings that are not about one mode.
 
 ```toml
 [general]
@@ -470,26 +549,25 @@ excluded_apps = ["com.apple.Terminal"]
 passthrough_unbounded_keys = true
 ```
 
-| Option                                 | Type   | Default       | Description                                                                                 |
-| -------------------------------------- | ------ | ------------- | ------------------------------------------------------------------------------------------- |
-| `excluded_apps`                        | array  | `[]`          | Apps where Neru won't activate, by [app identity](#app-identity-across-platforms-bundle_id) |
-| `kb_layout_to_use`                     | per platform | `""`    | Keyboard layout keys are named in, as the platform names it (auto if empty). See below      |
-| `hide_overlay_in_screen_share`         | bool   | `false`       | Hide overlay in screen sharing apps. On Windows it also leaves the overlay out of screenshots and recordings |
-| `passthrough_unbounded_keys`           | bool   | `false`       | Let unbound Cmd/Ctrl/Alt shortcuts pass through                                             |
-| `should_exit_after_passthrough`        | bool   | `false`       | Exit mode after a passthrough shortcut                                                      |
-| `passthrough_unbounded_keys_blacklist` | array  | `[]`          | Shortcuts to keep consumed when passthrough is on. Each needs Cmd, Ctrl or Alt              |
-| `shell`                                | per platform | see below | The shell and arguments an `exec` step runs, with the command string appended last. See below |
-| `primary_modifier`                     | per platform | see below | The modifier `Primary` stands for. See below                                          |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `excluded_apps` | array | `[]` | Apps where Neru stays off, by [`bundle_id`](#app-identity-across-platforms-bundle_id) |
+| `hide_overlay_in_screen_share` | bool | `false` | Keep Neru out of screen shares. On Windows, also out of screenshots and recordings |
+| `passthrough_unbounded_keys` | bool | `false` | While a mode is open, pass Cmd, Ctrl and Alt shortcuts that you did not bind on to the app |
+| `should_exit_after_passthrough` | bool | `false` | Leave the mode after passing one on |
+| `passthrough_unbounded_keys_blacklist` | array | `[]` | Shortcuts never to pass on. Each needs Cmd, Ctrl or Alt |
+| `primary_modifier` | per platform | `Cmd` on macOS, else `Ctrl` | The modifier that `Primary` stands for |
+| `shell` | per platform | see [below](#the-shell-for-exec) | The shell that runs `exec` steps |
+| `kb_layout_to_use` | per platform | `""` | The [keyboard layout](#the-keyboard-layout) that key names refer to. Empty picks one |
 
-`passthrough_unbounded_keys` and `should_exit_after_passthrough` work on macOS,
-Windows and Wayland with the evdev keyboard proxy. X11 cannot pass a grabbed
-chord through.
+Passing shortcuts on works on macOS, Windows, and Wayland with
+[both permissions](platform-support.md#permissions-on-wayland). X11 cannot do
+it.
 
 ### Per-platform options
 
-`kb_layout_to_use`, `shell` and `primary_modifier` take a separate value on
-each platform, so one config file works on all your machines. Write a table
-keyed by `darwin`, `linux` and `windows`:
+`primary_modifier`, `shell` and `kb_layout_to_use` can have a different value on
+each system, so you can use one file everywhere. Write `darwin` for macOS:
 
 ```toml
 [general]
@@ -501,52 +579,56 @@ darwin = ["/bin/zsh", "-lc"]
 linux = ["/bin/bash", "-lc"]
 ```
 
-Or write one value, which every platform takes, such as
-`shell = ["/bin/zsh", "-lc"]`.
+- **A single value**, such as `shell = ["/bin/zsh", "-lc"]`, is used on every
+  system.
+- **A system you leave out** keeps its default.
+- **Other names**, such as `macos`, are refused. Systems other than macOS and
+  Windows read `linux`.
+- **From a terminal**, name the system, as in
+  `neru config set general.shell.linux '["/bin/zsh", "-c"]'`. Without one, as in
+  `neru config set general.kb_layout_to_use 00010409`, every system gets the
+  value.
 
-A platform the table leaves out keeps its default. Neru refuses a key that
-names no platform, such as `macos`. Platforms other than macOS and Windows read
-`linux`.
+#### The primary modifier
 
-To change one entry at runtime, name it, as in
-`neru config set general.shell.linux '["/bin/zsh", "-c"]'`. Naming the option
-alone, as in `neru config set general.kb_layout_to_use 00010409`, gives every
-platform that value.
+Each value is `Cmd`, `Ctrl` or `Alt`, or another name for one from the
+[modifier table](#global-hotkeys). After a reload or `neru config set`, every
+`Primary` hotkey uses it at once.
 
-Each `shell` entry needs at least one argument. The entry for the platform Neru
-runs on has to start with an absolute path. So `shell = ["/bin/zsh", "-lc"]`
-loads on macOS and Linux, and Windows refuses it.
+#### The shell for `exec`
 
-The default is `["/bin/bash", "-lc"]` on macOS and Linux and
-`['C:\Windows\System32\cmd.exe', "/c"]` on Windows. If Windows is installed on
-another drive, set the `windows` entry.
+Write the program and its arguments. Neru adds the command at the end.
 
-`primary_modifier` names the modifier a `Primary` hotkey uses. Each entry is
-one of `Cmd`, `Ctrl` or `Alt`, or an alias of one from the
-[modifier table](#global-hotkeys). The defaults are `Cmd` on macOS and `Ctrl`
-on Linux and Windows. A reload or `neru config set` applies a change at once,
-to every `Primary` hotkey in every table.
+| System | Default |
+| --- | --- |
+| macOS, Linux | `["/bin/bash", "-lc"]` |
+| Windows | `['C:\Windows\System32\cmd.exe', "/c"]` |
 
-`kb_layout_to_use` sets which physical key a binding matches. Empty picks a
-layout with Latin letters, so bindings stay on the same keys while you type in
-another language. To force a layout, set the entry for that platform in the
-name the platform uses:
+It needs at least one argument, and the value for the system you are on has to
+start with a full path. So `shell = ["/bin/zsh", "-lc"]` loads on macOS and
+Linux, and Windows refuses it. If Windows is on another drive than `C:`, set
+`windows`.
 
-| Platform | Value                                       | Example                      |
-| -------- | ------------------------------------------- | ---------------------------- |
-| macOS    | Input source ID                             | `com.apple.keylayout.Dvorak` |
-| Linux    | XKB layout name, matched regardless of case | `English (Dvorak)`           |
-| Windows  | Keyboard layout identifier                  | `00010409`                   |
+#### The keyboard layout
 
-The `keyboard_layouts` row of `neru doctor` lists the layouts Neru sees, in
-this option's form, and the one in use. An unmatched value is reported there and
-in the log, and Neru keeps its automatic choice.
+Neru matches a binding by the place of the key. Left empty, it uses a layout
+with Latin letters, so your bindings stay on the same keys while you type in
+another language. To choose one yourself, use the name your system has for it:
+
+| Platform | Value | Example |
+| --- | --- | --- |
+| macOS | Input source ID | `com.apple.keylayout.Dvorak` |
+| Linux | XKB layout name, in any letter case | `English (Dvorak)` |
+| Windows | Keyboard layout identifier | `00010409` |
+
+`neru doctor` lists the layouts it sees under `keyboard_layouts`, in this form,
+and the one in use. If yours is not found, it says so there and in the log, and
+Neru keeps choosing by itself.
 
 ## [theme]
 
-Base colors from which all component defaults are derived, set in
-`[theme.light]` and `[theme.dark]`. Use solid `#RRGGBB` or `#RGB` (no alpha).
-An explicit component color overrides the derived one.
+Five colors that every part of Neru takes its own colors from. Change these
+first. A color you set on one part, such as `[hints.ui]`, wins over the theme.
 
 ```toml
 [theme.light]
@@ -556,57 +638,20 @@ accent = "#465FBC"
 accent = "#6E82D6"
 ```
 
-| Key             | Role                                                | Light default | Dark default |
-| --------------- | --------------------------------------------------- | ------------- | ------------ |
-| `surface`       | Translucent fills, badges, indicator backgrounds    | `#EEF2FF`     | `#0A1338`    |
-| `accent`        | Borders, lines, primary chrome                      | `#465FBC`     | `#6E82D6`    |
-| `accent_alt`    | Active/emphasis states, highlights, virtual pointer | `#0B2377`     | `#8FA2F0`    |
-| `on_accent_alt` | Foreground text/icon on `accent_alt` surfaces       | `#F8FAFF`     | `#081022`    |
-| `text`          | Foreground text on `surface` backgrounds            | `#17327A`     | `#E8EEFF`    |
+`[theme.light]` and `[theme.dark]` follow the system's appearance. Use solid
+colors here, `#RRGGBB` or `#RGB`.
 
-### Color format
-
-Every color option takes hex with optional alpha. The alpha byte is
-`round(opacity * 255)`, so 95% is `F2` and 70% is `B3`. A color is a string,
-or a table with `light` and `dark` keys such as
-`{ light = "#AAFF0000", dark = "#AA00FF00" }`. A color you leave out is derived
-from `[theme]` and follows the system appearance.
-
-| Format      | Example     | Alpha | Notes              |
-| ----------- | ----------- | ----- | ------------------ |
-| `#AARRGGBB` | `#FF000000` | Yes   | Recommended format |
-| `#RRGGBB`   | `#FF0000`   | No    | Fully opaque       |
-| `#RGB`      | `#F00`      | No    | Shorthand          |
-
-### Fonts
-
-Every `font_family` option takes a family name, or one of the generic aliases
-`sans`, `serif` and `mono`, which resolve to each platform's own faces. Empty
-means sans. On Linux and Windows, a family the system cannot find falls back
-to DejaVu Sans or Segoe UI.
+| Key | Used for | Light default | Dark default |
+| --- | --- | --- | --- |
+| `surface` | Backgrounds of labels and badges | `#EEF2FF` | `#0A1338` |
+| `accent` | Borders and lines | `#465FBC` | `#6E82D6` |
+| `accent_alt` | What is active or highlighted, and the virtual pointer | `#0B2377` | `#8FA2F0` |
+| `on_accent_alt` | Text and icons on `accent_alt` | `#F8FAFF` | `#081022` |
+| `text` | Text on `surface` | `#17327A` | `#E8EEFF` |
 
 ## [hints]
 
-Labels clickable elements. The default `axtree` strategy reads the platform
-accessibility tree. Three screen-capture strategies cover apps with a thin tree.
-Each scans the focused window by default and adds the system surfaces the
-`include_*` options ask for.
-
-- `vision`: one OCR pass per activation, so hint search (`--search`) and
-  `--split-word` work. What it finds on each platform is in
-  [Platform support](platform-support.md#notes).
-- `contour`: edge analysis from [wl-kbptr](https://github.com/moverest/wl-kbptr),
-  a few milliseconds with no dependency. Its hints have no text, so search and
-  word splitting do not apply. Tune it under [`[hints.contour]`](#contour-options).
-- `segment`: splits the screen image into controls, pictures and words, in a
-  few milliseconds with no dependency. It puts one hint on each button, field
-  or chip, including controls drawn over a photo or a wallpaper. By default
-  each word of text gets a hint too. Every link is reachable, and dense text
-  gets many hints. Like `contour`, its hints have no text. Choose what it hints
-  under [`[hints.segment]`](#segment-options).
-
-Press `/` in hints mode to filter hints by text. See the
-[hints search recipe](../guide/recipes.md#search-hints-by-text).
+Hints put a label on everything you can click.
 
 ```toml
 [hints]
@@ -619,59 +664,99 @@ font_size = 12
 
 ### Hints options
 
-| Option                             | Type         | Default                  | Description                                                                                                                                                |
-| ---------------------------------- | ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`                          | bool         | `true`                   | Turn hints mode on or off                                                                                                                                  |
-| `strategy`                         | string       | `"axtree"`               | Element detection: `"axtree"`, `"vision"`, `"contour"` or `"segment"`. Overridable per app                                                                              |
-| `capture_scope`                    | string       | `"window"`               | Region `vision`, `contour` and `segment` scan: `"window"` (the screen if nothing is focused), `"screen"` or `"focused_screen"`. It also picks the display hints open on, which is the active one for `"screen"` and the focused window's otherwise. Overridable per app and with `neru hints --capture-scope` |
-| `hint_characters`                  | string       | `"asdfghjkl"`            | Characters used for labels. Refused if fewer than 2, non-ASCII, or repeated in either case, such as `aA`                                                   |
-| `label_direction`                  | string       | `"normal"`               | `"normal"` or `"reverse"`, see [Choosing a label direction](#choosing-a-label-direction). Overridable per app and with `neru hints --label-direction`      |
-| `label_alternation`                | string       | `"none"`                 | `"none"` or `"halves"`, see [Alternating hands](#alternating-hands) |
-| `max_depth`                        | int          | `50`                     | Deepest accessibility tree level to read, `0` for unlimited                                                                                                               |
-| `include_menubar_hints`            | bool         | `false`                  | Show hints on menubar items                                                                                                                                |
-| `include_dock_hints`               | bool         | `false`                  | Show hints on Dock items, and on Mission Control's windows and desktops while `detect_mission_control` is on                                              |
-| `include_nc_hints`                 | bool         | `false`                  | Show hints in Notification Center                                                                                                                          |
-| `include_stage_manager_hints`      | bool         | `false`                  | Show hints in Stage Manager                                                                                                                                |
-| `include_pip_hints`                | bool         | `false`                  | Show hints on Picture in Picture controls                                                                                                                  |
-| `include_screen_capture_hints`     | bool         | `false`                  | Show hints on Screen Capture controls                                                                                                                      |
-| `detect_mission_control`           | bool         | `false`                  | Detect Mission Control, so hints target its windows and desktops instead of the frontmost window. Refused without `include_dock_hints = true` |
-| `additional_menubar_hints_targets` | array        | macOS-specific defaults  | Extra menubar bundle IDs                                                                                                                                   |
-| `clickable_roles`                  | array        | shared semantic defaults | Roles that generate hints. Cannot be empty. See [Clickable roles](#clickable-roles)                                                                        |
-| `ignore_clickable_check`           | bool         | `false`                  | Hint elements of the clickable roles even when the app reports them as disabled. On macOS it also skips the press-action, hidden and hit tests |
-| `visible_check_enabled`            | bool         | `false`                  | Enable visibility hit-test (slower but fewer noisy hints)                                                                                                  |
-| `select_with`                      | table        | none                     | Steps to run in place of the session's `--action` when a label is finished with modifiers held. See [Select with modifiers](#select-with-modifiers). Overridable per app |
+<a id="strategy"></a>
+
+**How hints find things.** `strategy` is the option to change when an app has no
+hints or too few. [Better hints](../guide/hints.md) helps you choose.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn hints on or off |
+| `strategy` | string | `"axtree"` | How Neru finds things to click, see below. Can be set per app |
+| `capture_scope` | string | `"window"` | Where to look, see [Capture scope](#capture-scope). Can be set per app |
+
+| Strategy | How it works | Hint search |
+| --- | --- | --- |
+| `axtree` | Asks the app what is on screen, through the system's accessibility service | Yes |
+| `vision` | Takes a picture and reads the text in it, and finds button shapes. Also allows `--split-word`. See [Vision](#vision) | Yes |
+| `segment` | Takes a picture and splits it into controls, pictures and words. One hint for each, also on top of a photo. Takes a few milliseconds. See [Segment options](#segment-options) | No |
+| `contour` | Takes a picture and finds shapes by their edges, as [wl-kbptr](https://github.com/moverest/wl-kbptr) does. Takes a few milliseconds. See [Contour options](#contour-options) | No |
+
+- `vision`, `segment` and `contour` look in the region `capture_scope` names,
+  and in the parts of macOS you turn on below. With `"window"` and no focused
+  window, they look at the whole display.
+- With `axtree`, hints cover the focused window, and `capture_scope` only picks
+  the display they open on.
+- None of them needs anything else installed. How `vision` reads the screen is
+  under [Platform support](platform-support.md#how-vision-finds-things).
+
+**What gets a hint.**
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `clickable_roles` | array | a shared list | The kinds of element that get a hint, see [Clickable roles](#clickable-roles). Cannot be empty |
+| `ignore_clickable_check` | bool | `false` | Also hint elements the app reports as disabled. On macOS it also skips the press-action, hidden and hit tests |
+| `visible_check_enabled` | bool | `false` | Check that each element can be seen. Fewer stray hints, but slower |
+| `max_depth` | int | `50` | How many levels deep to read an app, `0` for no limit |
+
+**Parts of macOS.** These do nothing on other systems.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `include_menubar_hints` | bool | `false` | Also hint the menu bar |
+| `additional_menubar_hints_targets` | array | a list of macOS apps | More apps whose menu bar items get a hint, by bundle ID |
+| `include_dock_hints` | bool | `false` | Also hint the Dock. With `detect_mission_control`, also the windows and desktops in Mission Control |
+| `detect_mission_control` | bool | `false` | Notice Mission Control, and hint it instead of the window behind it. Refused without `include_dock_hints = true` |
+| `include_nc_hints` | bool | `false` | Also hint Notification Center |
+| `include_stage_manager_hints` | bool | `false` | Also hint Stage Manager |
+| `include_pip_hints` | bool | `false` | Also hint Picture in Picture controls |
+| `include_screen_capture_hints` | bool | `false` | Also hint the screen capture controls |
+
+### Labels
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `hint_characters` | string | `"asdfghjkl"` | The letters labels are made of, at least 2. Neru refuses non-ASCII and repeats, and `aA` counts as a repeat |
+| `label_direction` | string | `"normal"` | Which labels get two letters first, `"normal"` or `"reverse"`. Can be set per app |
+| `label_alternation` | string | `"none"` | `"halves"` makes two-letter labels use one key from each hand |
+| `select_with` | table | none | What a held modifier does on the last letter, see [Select with modifiers](#select-with-modifiers). Can be set per app |
 
 #### Choosing a label direction
 
-`label_direction` sets how multi-character labels are enumerated once
-single-character labels run out. With `asdf` and 5 elements:
+When there are more hints than letters, some labels need two. With `asdf` and
+five hints:
 
-| Direction          | Sequence         | Notes                                                                              |
-| ------------------ | ---------------- | ---------------------------------------------------------------------------------- |
-| `normal` (default) | `A S D FA FS`    | Keeps 3 single-char labels, then expands the 4th alphabet slot into 2-char labels. |
-| `reverse`          | `AA SA DA FA AS` | Fills the 2-char tier uniformly from the first alphabet character.                 |
+| Direction | Labels | Good for |
+| --- | --- | --- |
+| `normal` (default) | `A S D FA FS` | Most apps. As many one-letter labels as possible, so fewer keys to press |
+| `reverse` | `AA SA DA FA AS` | Windows that often have more hints than letters. First letters are spread out, so neighbors differ |
 
-Use `normal` for most workflows and for short alphabets. It needs fewer
-keystrokes. Use `reverse` when many hints cluster in one region, or when you
-often need more than `len(hint_characters)` hints. It spreads first characters
-evenly. Set it per app in the [per-app config](#hints-per-app-config) or per
-activation with [`neru hints --label-direction`](cli.md#neru-hints).
+Set it for [one app](#hints-per-app-config), or for one run with
+[`neru hints --label-direction`](cli.md#neru-hints).
 
 #### Alternating hands
 
-`label_alternation = "halves"` makes each key of a multi-character label come
-from the opposite hand to the key before it. The first half of
-`hint_characters` is one hand and the second half the other. For an odd count,
-the extra character goes in the first half. So write each hand's characters
-together. The default `asdfghjkl` splits into `asdfg` and `hjkl`. The order
-within each half still sets which keys are preferred.
+With `label_alternation = "halves"`, each key of a longer label is for the other
+hand than the key before. Neru takes the first half of `hint_characters` as one
+hand and the second half as the other, so write each hand's letters together.
+The default `asdfghjkl` splits into `asdfg` and `hjkl`. With an odd number, the
+first half gets the extra letter. The order inside each half still sets which
+keys are used first.
 
-Alternation fits fewer labels of each length. With L and R characters in the
-two halves and N in all, it applies from N+1 hints up to `L*R*N`, which is 180
-for the default. Labels reach three characters after `2*L*R` hints (40).
-Without alternation they reach three after `N*N` (81). Above `L*R*N` hints, or with fewer than
-four characters, labels are the same as with `"none"`. It works with both label
-directions.
+The cost is that labels get longer sooner. With the default letters:
+
+| Hints on screen | Without | With `"halves"` |
+| --- | --- | --- |
+| Up to 9 | One letter | One letter |
+| 10 to 40 | Two letters or fewer | Two letters or fewer, alternating |
+| 41 to 81 | Two letters or fewer | Up to three, alternating |
+| 82 to 180 | Up to three | Up to three, alternating |
+| More than 180 | Three or more | The same as without |
+
+For other letters, with L and R in the two halves and N in all, it works from
+N+1 hints up to `L*R*N`. Labels reach three letters after `2*L*R` hints, and
+without it after `N*N`. With fewer than four letters it does nothing. It works
+with both label directions.
 
 ### Clickable roles
 
@@ -724,12 +809,13 @@ differs from the shipped list, and always for `additional_clickable_roles`.
 `neru roles --explain` and `neru doctor` always report it.
 
 † A subrole. AppKit reports it in the element's subrole while the role stays
-generic. For example, a search field is an `AXTextField` with subrole `AXSearchField`.
-Neru matches names against both role and subrole, so these work as written.
+generic. For example, a search field is an `AXTextField` with subrole
+`AXSearchField`. Neru matches names against both role and subrole, so these work
+as written.
 
 ‡ GTK 3 reports its entries and text views as `text`, which other toolkits use
-for read-only text. Neru reads a `text` element as `entry` when AT-SPI marks
-it editable, and as `text` otherwise.
+for read-only text. Neru reads a `text` element as `entry` when AT-SPI marks it
+editable, and as `text` otherwise.
 
 #### Native roles
 
@@ -755,6 +841,8 @@ hints.clickable_roles: unknown role "AXButton": use "button"
 
 ### Hints UI
 
+How labels look, in `[hints.ui]`.
+
 | Option               | Type   | Default    | Description                                                                                                                   |
 | -------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `font_size`          | int    | `10`       | Font size in points                                                                                                           |
@@ -771,15 +859,15 @@ hints.clickable_roles: unknown role "AXButton": use "button"
 | `matched_text_color` | color  | derived    | Text color for matched characters                                                                                             |
 | `border_color`       | color  | derived    | Border color                                                                                                                  |
 
-Neru measures `placement` from the middle of the element, so a `bottom` label
-can cover part of the element's own text. With `y_offset = 4` the label covers
-much less of that text, but in a tight list it covers more of the row below.
-The offsets move the label and its arrow. The click stays in the middle of the
-element. An offset can move a label partly off the screen.
+`bottom` starts at the middle of the element, so the label can cover part of its
+text. `y_offset = 4` covers much less of it, but in a tight list it covers more
+of the row below. Only the label and its arrow move. The click stays in the
+middle of the element. An offset can push a label partly off the screen.
 
 ### Boundary highlight
 
-Element outlines for dense layouts, in `[hints.boundary_highlight]`.
+Draws an outline around each element, which helps in crowded windows. In
+`[hints.boundary_highlight]`.
 
 | Option             | Type  | Default | Description                    |
 | ------------------ | ----- | ------- | ------------------------------ |
@@ -791,8 +879,10 @@ Element outlines for dense layouts, in `[hints.boundary_highlight]`.
 
 ### Search input UI
 
-`[hints.search_input_ui]` also takes the [hints UI](#hints-ui) options except
-`placement` and `matched_text_color`.
+The box you type in when you
+[search hints](../guide/hints.md#search-hints-by-text), in
+`[hints.search_input_ui]`. It also takes the [hints UI](#hints-ui) options
+except `placement` and `matched_text_color`.
 
 | Option     | Type   | Default           | Description                                                                                             |
 | ---------- | ------ | ----------------- | ------------------------------------------------------------------------------------------------------- |
@@ -801,11 +891,148 @@ Element outlines for dense layouts, in `[hints.boundary_highlight]`.
 | `y_offset` | int    | `24`              | Vertical offset from anchor                                                                             |
 | `width`    | int    | `320`             | Width in pixels                                                                                         |
 
+### Select with modifiers
+
+Hold a modifier while you type the last letter of a label, and something else
+happens than usual. You choose what, in `[hints.select_with]`:
+
+```toml
+[hints.select_with]
+ctrl = ["action session_action", "idle"]   # the session's action, then exit
+alt = "action right_click"
+cmd = "action left_click --modifier cmd"   # open a link in a new tab
+"ctrl+alt" = ["action copy_text", "idle"]  # copy the hint's text, then exit
+```
+
+- **On the left** is one modifier or more: `cmd`, `ctrl`, `alt`, `shift` and
+  `primary`, joined with `+`. Other names such as `command`, `control` and
+  `option` work too. You have to hold exactly those.
+- **On the right** are steps, as in a hotkey. They run after the cursor moves to
+  the hint, in place of the `--action` that hints were opened with.
+- **`action session_action`** runs that `--action` after all, with its
+  `--modifier`. Use it to do the usual thing and then something more.
+
+**Holding the modifier**
+
+- You can hold it for the whole label. Only the last letter decides.
+- It has to be a key you hold down yourself. A [sticky modifier](#sticky_modifiers)
+  still means "hold this on the next click".
+- On Linux, Shift turns a symbol into the one above it, so use letters as
+  `hint_characters` with `shift`.
+
+**What happens after**
+
+- Hints opened with `--repeat`, or without an `--action`, open again. Any other
+  session ends and runs its `--on-exit`.
+- A step that leaves hints ends the session early. Leaving with `idle` still
+  runs `--on-exit`. Opening another mode does not.
+- Until the steps are done, Neru ignores the labels you type. Bindings such as
+  `Escape` still work.
+
+**Keys that clash**
+
+A modifier from this table with a letter from `hint_characters` is now part of a
+label. Neru refuses a binding on the same keys, because it could never run. It
+checks `[hints.hotkeys]` and `[hotkeys]`, also for single apps. With the
+defaults:
+
+- `shift` clashes with `Shift+L`.
+- `cmd+shift` on macOS and `ctrl+shift` on Windows clash with the keys that open
+  grid and scroll.
+
+Move the key, or take the letter out of `hint_characters`. A modifier that is
+not in the table works as a normal binding.
+
+### Auto-refresh options
+
+Hints label what was on screen when they opened. With this on, Neru looks again
+when the app changes, such as when a page finishes loading or a menu opens.
+
+```toml
+[hints.auto_refresh]
+enabled = true
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Look again when the app changes, while hints are open |
+
+**What makes Neru look again:**
+
+- a change that the app reports
+- a switch to another app, and on Windows and Linux also to another window of
+  the same app
+- a menu that opens or closes
+- Mission Control that opens or closes
+- a scroll that Neru does
+
+Text that changes, such as a clock, does not count. On Linux some Qt apps report
+less, see [Platform support](platform-support.md#hints-that-do-not-update).
+
+**When it scans.** Once the app has reported no change for 150 ms, or every 2
+seconds if the changes never stop. Web pages often keep drawing after that, so Neru checks up to
+three more times in about a second, and stops when nothing changed. It does not
+scan while you type a label or a search, and if it finds nothing, hints stay
+open.
+
+**What it misses.** A later change that the app does not report, such as a
+button that Safari adds to a page. Run `action refresh_hints` to look again
+yourself.
+
+### Hints default hotkeys
+
+```toml
+[hints.hotkeys] # plus the shared defaults under Per-mode hotkeys
+"/" = "action search_hints"
+"Backspace" = "action backspace"
+"Tab" = "action cycle_hint"
+"Shift+Tab" = "action cycle_hint --backward"
+```
+
+### Hints per-app config
+
+Settings for one app, in `[[hints.app_configs]]`. How an entry is applied is
+under [Per-app hotkey overrides](#per-app-hotkey-overrides).
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bundle_id` | string | The app, see [App identity](#app-identity-across-platforms-bundle_id) |
+| `strategy` | string | `"axtree"`, `"vision"`, `"contour"` or `"segment"` |
+| `capture_scope` | string | `"window"`, `"screen"` or `"focused_screen"` |
+| `label_direction` | string | `"normal"` or `"reverse"` |
+| `additional_clickable_roles` | array | More [roles](#clickable-roles) that get a hint in this app |
+| `ignore_clickable_check` | bool | As in [`[hints]`](#hints-options), for this app |
+| `visible_check_enabled` | bool | As in [`[hints]`](#hints-options), for this app |
+| `hotkeys` | map | [Keys](#per-app-hotkey-overrides) for this app |
+| `select_with` | map | Entries that replace the [`select_with`](#select-with-modifiers) ones for the same modifiers. `"__disabled__"` removes one |
+
+### Segment options
+
+In `[hints.segment]`, for the `segment` strategy.
+
+```toml
+[hints.segment]
+targets = "phrases"
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `targets` | string | `"words"` | What gets a hint besides buttons, fields, icons and pictures |
+
+| `targets` | Text gets |
+| --- | --- |
+| `"words"` | A hint on every word, so you can reach every link. Many hints where there is much text |
+| `"phrases"` | One hint for words of the same color next to each other. Fewer hints |
+| `"controls"` | No hints |
+
 ### Vision
 
-Neru reads `[hints.vision]` only for a `vision` scan, whether the config or
-`--strategy` chose it. Turning off both `detect_text` and `detect_rectangles`
-refuses the file, whatever the strategy.
+Fine tuning for the `vision` strategy, in `[hints.vision]`. Most people never
+need it.
+
+Neru reads these only when `vision` runs, from the config or from `--strategy`.
+It always refuses a file that turns off both `detect_text` and
+`detect_rectangles`.
 
 | Option                             | Type  | Default | Description                                                                   |
 | ---------------------------------- | ----- | ------- | ----------------------------------------------------------------------------- |
@@ -831,11 +1058,16 @@ refuses the file, whatever the strategy.
 
 ### Contour options
 
-`[hints.contour]` works on all three platforms. Defaults are wl-kbptr's. Sizes
-are logical pixels (points on Retina). Edge thresholds are Sobel gradient
-magnitudes on a 0 to 255 grayscale frame, at most 1530. Lower them for faint
-outlines on low-contrast themes, and widen the target bounds to hint
-notification cards and toasts.
+Fine tuning for the `contour` strategy, in `[hints.contour]`. The defaults are
+those of wl-kbptr. Most people never need to change them.
+
+- **Faint outlines are missed:** lower the two edge thresholds.
+- **Large things such as notifications are missed:** raise the two maximum
+  sizes.
+
+Sizes are in logical pixels, which are points on a Retina display. The edge
+thresholds say how strong a change in brightness has to be, as a Sobel gradient
+on a picture with 256 grays, at most 1530.
 
 | Option                | Type  | Default | Description                                                                             |
 | --------------------- | ----- | ------- | --------------------------------------------------------------------------------------- |
@@ -852,136 +1084,9 @@ notification cards and toasts.
 | `square_icon_size`    | float | `40.0`  | A roughly square parent smaller than this keeps its box and drops its inner detail      |
 | `square_icon_slack`   | float | `5.0`   | How far from square (width minus height) that parent may be                             |
 
-### Segment options
-
-`[hints.segment]` works on all three platforms.
-
-| Option    | Type   | Default   | Description                                                                                                                                                                                                                        |
-| --------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets` | string | `"words"` | What `segment` hints. `"words"` puts a hint on every word, so every link is reachable. `"phrases"` joins words of one color into phrases, for fewer hints on dense text. `"controls"` hints buttons, fields, icons and pictures, and no text |
-
-```toml
-[hints.segment]
-targets = "phrases"
-```
-
-### Auto-refresh options
-
-Hints label what was on screen when they opened. A page that finishes loading,
-a menu that opens or a panel that appears leaves them out of date.
-`[hints.auto_refresh]` scans again while hints are open.
-
-These trigger a scan:
-
-- an accessibility change in the focused app
-- a switch to another app
-- a menu opening or closing
-- Mission Control opening or closing
-- a scroll Neru performs
-
-On Windows and Linux a switch to another window of the same app counts too.
-Rewritten text, such as a ticking clock, does not. On Linux some Qt apps
-report less, see [Platform support](platform-support.md#known-gaps).
-
-A scan runs once the app has reported no change for 150 ms, so a run of
-changes costs one scan. An app whose UI keeps changing is scanned at most
-every 2 seconds.
-
-Web pages often keep drawing after their last notification. So after each
-scan Neru checks again up to three times over about a second, and stops at
-the first check that finds the page unchanged. After that, Neru misses a
-change the app does not report, such as a button Safari adds to a page later.
-Run `action refresh_hints` to pick it up.
-
-No scan runs while you type a label or a search. A scan that finds nothing
-keeps hints open.
-
-| Option    | Type | Default | Description                                               |
-| --------- | ---- | ------- | --------------------------------------------------------- |
-| `enabled` | bool | `false` | Scan again while hints are open when the app's UI changes |
-
-```toml
-[hints.auto_refresh]
-enabled = true
-```
-
-### Hints default hotkeys
-
-```toml
-[hints.hotkeys]  # plus the shared defaults under Per-mode hotkeys
-"/"         = "action search_hints"
-"Backspace" = "action backspace"
-"Tab"       = "action cycle_hint"
-"Shift+Tab" = "action cycle_hint --backward"
-```
-
-### Select with modifiers
-
-`[hints.select_with]` lets the key that finishes a label choose what the
-selection does. Hold a modifier set while typing that key, and the steps for
-that set run in place of the session's `--action`.
-
-```toml
-[hints.select_with]
-ctrl = ["action session_action", "idle"]   # the session's action, then exit
-alt = "action right_click"
-cmd = "action left_click --modifier cmd"   # open a link in a new tab
-"ctrl+alt" = ["action copy_text", "idle"]  # copy the hint's text, then exit
-```
-
-- **Keys** are modifier sets: one or more of `cmd`, `ctrl`, `alt`, `shift` and
-  `primary`, joined with `+`, as in `"ctrl+alt"`. Aliases such as `command`,
-  `control` and `option` work too. A set matches only when exactly those
-  modifiers are held.
-- **Values** are steps, written as in a hotkey binding, so actions, macros,
-  `exec` and mode commands all work. They run after the cursor moves to the
-  hint, so a click step acts on it.
-- **`action session_action`** runs the session's own `--action` there, with
-  its `--modifier`. Use it when an entry should do what the session does and
-  then something more, such as exiting a `--repeat` session in one key.
-- **Afterwards** the session ends as its `--action` would have. A `--repeat`
-  session, or one opened without `--action`, reopens hints. Any other session
-  exits and runs its binding's `--on-exit`. A step that leaves the mode ends
-  it early. Leaving to idle still runs `--on-exit`. Entering another mode runs
-  nothing. Until the steps finish, Neru ignores labels you type, but bindings
-  such as `Escape` still work.
-- **Hold the modifier for the whole label if you like.** Every hint character
-  typed with a set that has an entry goes into the label. Only the key that
-  finishes the label picks the entry. A chord whose modifiers have no entry is
-  a key binding as usual.
-- **Neru refuses a binding for one of those chords at load.** A mapped set
-  plus a hint character is label input, so a binding for that chord could
-  never run. Rebind the key or drop the character from `hint_characters`. With
-  the defaults, `shift` collides with `Shift+L`, since `l` is a hint
-  character. `cmd+shift` on macOS and `ctrl+shift` on Windows collide with the
-  default launchers for grid and scroll. Neru checks `[hints.hotkeys]` and
-  `[hotkeys]`, with their per-app overrides.
-- **Only a physically held modifier selects an entry.** A sticky modifier
-  still means "hold this on the next click", so a label typed with one runs
-  the session's action holding it.
-- On Linux a held Shift turns a symbol hint character into its shifted
-  symbol, so use letters with `shift`.
-
-### Hints per-app config
-
-An empty string or an unset bool keeps the `[hints]` value. How an entry
-applies is under [Per-app hotkey overrides](#per-app-hotkey-overrides).
-
-| Field                        | Type   | Description                                                                                  |
-| ---------------------------- | ------ | -------------------------------------------------------------------------------------------- |
-| `bundle_id`                  | string | App bundle ID                                                                                |
-| `strategy`                   | string | `"axtree"`, `"vision"`, `"contour"` or `"segment"`                                           |
-| `capture_scope`              | string | `"window"`, `"screen"` or `"focused_screen"`                                                 |
-| `label_direction`            | string | `"normal"` or `"reverse"`                                                                    |
-| `additional_clickable_roles` | array  | Extra roles to treat as clickable, same vocabulary as [`clickable_roles`](#clickable-roles) |
-| `ignore_clickable_check`     | bool   | Hint elements of the clickable roles in this app even when it reports them as disabled. On macOS it also skips the press-action, hidden and hit tests |
-| `visible_check_enabled`      | bool   | Enable visibility hit-test for this app                                                      |
-| `hotkeys`                    | map    | [per-app hotkey overrides](#per-app-hotkey-overrides)                                        |
-| `select_with`                | map    | Entries that replace [`select_with`](#select-with-modifiers) ones for the same modifier set while this app is focused. `"__disabled__"` removes one |
-
 ## [grid]
 
-Settings for grid mode. How the mode behaves is in
+Grid covers the screen with labeled cells. How to use it is under
 [`neru grid`](cli.md#neru-grid).
 
 ```toml
@@ -992,37 +1097,37 @@ capture_scope = "window"
 
 ### Grid options
 
-| Option              | Type   | Default                       | Description                                                                                                       |
-| ------------------- | ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `enabled`           | bool   | `true`                        | Turn grid mode on or off                                                                                          |
-| `capture_scope`     | string | `"screen"`                    | Region the grid covers. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it   |
-| `characters`        | string | `"abcdefghijklmnpqrstuvwxyz"` | Primary grid labels. Cannot be empty or contain non-ASCII                                                        |
-| `sublayer_keys`     | string | `"abcdefghijklmnpqrstuvwxyz"` | Subgrid labels, first 9 used (3×3). Empty uses the grid's label characters. Cannot contain non-ASCII             |
-| `max_label_length`  | int    | `4`                           | Maximum coarse-grid label length (2 to 4). A lower limit enlarges the coarse grid to still cover the screen      |
-| `row_labels`        | string | `""`                          | Custom row labels. Empty infers them from `characters`                                                            |
-| `col_labels`        | string | `""`                          | Custom column labels. Empty infers them from `characters`                                                         |
-| `live_match_update` | bool   | `true`                        | Has no effect. Neru always highlights cells as you type                                                           |
-| `hide_unmatched`    | bool   | `true`                        | Hide non-matching cells                                                                                           |
-| `prewarm_enabled`   | bool   | `true`                        | Pre-compute grid on startup                                                                                       |
-| `enable_gc`         | bool   | `false`                       | Periodic memory cleanup. Needs a daemon restart |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn grid on or off |
+| `capture_scope` | string | `"screen"` | What the grid covers, see [Capture scope](#capture-scope) |
+| `characters` | string | `"abcdefghijklmnpqrstuvwxyz"` | The letters labels are made of. Cannot be empty or have non-ASCII |
+| `max_label_length` | int | `4` | Most letters in a label, 2 to 4. Fewer letters means larger cells |
+| `row_labels` | string | `""` | Letters for the rows. Empty uses `characters` |
+| `col_labels` | string | `""` | Letters for the columns. Empty uses `characters` |
+| `sublayer_keys` | string | `"abcdefghijklmnpqrstuvwxyz"` | Keys for the small 3×3 grid inside a cell, the first 9 are used. Empty uses `characters`. Cannot have non-ASCII |
+| `hide_unmatched` | bool | `true` | Hide cells that no longer match what you typed |
+| `prewarm_enabled` | bool | `true` | Work out the grid when Neru starts, so it opens faster. macOS only |
+| `enable_gc` | bool | `false` | Free memory now and then. Needs a daemon restart |
+| `live_match_update` | bool | `true` | Does nothing. Neru always highlights cells as you type |
 
-Neru checks the label sets at three levels.
+**Letters Neru accepts.** It refuses a file with an empty `characters`, or with
+non-ASCII in `characters` or `sublayer_keys`. These load, with a warning from
+`neru config validate`:
 
-- **Refused.** An empty `characters`, non-ASCII in `characters` or
-  `sublayer_keys`, or a `max_label_length` outside 2 to 4.
-- **Warned.** `neru config validate` warns, and the file loads, when
-  `characters`, `row_labels` or `col_labels` has a single character, a repeat
-  (case-folded, so `aA` repeats), whitespace or a control character. It also
-  warns when `row_labels` or `col_labels` has non-ASCII.
+- a single letter, a repeat (`aA` counts), a space or a control character in
+  `characters`, `row_labels` or `col_labels`
+- non-ASCII in `row_labels` or `col_labels`
 
-  The grid then drops each repeat. A `characters` with fewer than two distinct
-  characters falls back to the default set. Short row or column labels limit the
-  grid to the cells they can name. Neru infers an empty `row_labels` or
-  `col_labels` from `characters`, so it reports their faults as `characters`.
-- **Silent.** `sublayer_keys` gets no warning. The grid drops its repeats, so a
-  9-character set with a repeat leaves one subgrid cell unlabeled.
+Neru then leaves the repeats out. With fewer than two different letters,
+`characters` goes back to the default. Too few row or column labels give a
+smaller grid. An empty `row_labels` or `col_labels` takes its letters from
+`characters`, so the warning names that one. A repeat in `sublayer_keys` gives
+no warning, and nine letters with a repeat leave one cell without a key.
 
 ### Grid UI
+
+In `[grid.ui]`.
 
 | Option                     | Type   | Default | Description                                                                                                                |
 | -------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -1055,43 +1160,34 @@ Neru checks the label sets at three levels.
 
 ## [recursive_grid]
 
-Settings for recursive grid mode. How the mode behaves is in
+Recursive grid splits the screen into a few cells, then splits the one you pick
+again. How to use it is under
 [`neru recursive_grid`](cli.md#neru-recursive_grid).
 
 ```toml
 [recursive_grid]
 grid_cols = 2
 grid_rows = 2
-keys = "uijk"   # one key per cell
+keys = "uijk" # one key per cell
 ```
 
 ### Recursive grid options
 
-| Option            | Type   | Default       | Description                                                                                                     |
-| ----------------- | ------ | ------------- | --------------------------------------------------------------------------------------------------------------- |
-| `enabled`         | bool   | `true`        | Turn the mode on or off                                                                                             |
-| `capture_scope`   | string | `"screen"`    | Region the first level covers. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
-| `grid_cols`       | int    | `3`           | Columns, at least 1. Columns times rows must be at least 2 |
-| `grid_rows`       | int    | `3`           | Rows, at least 1. Columns times rows must be at least 2 |
-| `keys`            | string | `"rtyfghvbn"` | Cell selection keys, exactly `grid_cols` times `grid_rows` characters |
-| `min_size_width`  | int    | `1`           | Minimum cell width, in points (scaled with the display on Windows and X11)                                      |
-| `min_size_height` | int    | `1`           | Minimum cell height, in points (scaled with the display on Windows and X11)                                     |
-| `max_depth`       | int    | `10`          | Maximum recursion levels, at least 1 |
-| `layers`          | array  | `[]`          | Per-depth layout overrides (see below)                                                                          |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn the mode on or off |
+| `grid_cols` | int | `3` | Columns, at least 1. There have to be at least 2 cells |
+| `grid_rows` | int | `3` | Rows, at least 1. There have to be at least 2 cells |
+| `keys` | string | `"rtyfghvbn"` | One key for each cell, row by row. The number has to match |
+| `capture_scope` | string | `"screen"` | What the first level covers, see [Capture scope](#capture-scope) |
+| `max_depth` | int | `10` | Most levels, at least 1 |
+| `min_size_width` | int | `1` | Smallest cell width, in points (scaled with the display on Windows and X11) |
+| `min_size_height` | int | `1` | Smallest cell height, in points (scaled with the display on Windows and X11) |
+| `layers` | array | `[]` | Another layout for some levels, see [Layers](#layers) |
 
 #### Layers
 
-Each entry overrides the grid dimensions and keys at one depth. A depth with
-no entry uses the top-level `grid_cols`, `grid_rows` and `keys`. An entry must
-set all three, under the same rules as the top-level ones, or Neru refuses the
-file.
-
-| Field       | Type   | Default  | Description                              |
-| ----------- | ------ | -------- | ---------------------------------------- |
-| `depth`     | int    | `0`      | Depth to override, counted from 0        |
-| `grid_cols` | int    | required | Columns at this depth                    |
-| `grid_rows` | int    | required | Rows at this depth                       |
-| `keys`      | string | required | Selection keys, one per cell at this depth |
+Each level can have its own columns, rows and keys:
 
 ```toml
 [recursive_grid]
@@ -1101,7 +1197,19 @@ layers = [
 ]
 ```
 
+A level without an entry uses the settings above. An entry has to set all three,
+under the same rules, or Neru refuses the file.
+
+| Field       | Type   | Default  | Description                              |
+| ----------- | ------ | -------- | ---------------------------------------- |
+| `depth`     | int    | `0`      | Depth to override, counted from 0        |
+| `grid_cols` | int    | required | Columns at this depth                    |
+| `grid_rows` | int    | required | Rows at this depth                       |
+| `keys`      | string | required | Selection keys, one per cell at this depth |
+
 ### Recursive grid animation
+
+In `[recursive_grid.animation]`.
 
 | Option        | Type | Default | Description                                                |
 | ------------- | ---- | ------- | ---------------------------------------------------------- |
@@ -1110,11 +1218,13 @@ layers = [
 
 ### Recursive grid UI
 
-Labels shrink to fit narrowing cells, keeping each cell at least
-`label_autohide_multiplier` times the font size, and hide below
-`min_font_size`. All labels in one draw share a size. Set `min_font_size` to
-`font_size` to never shrink. The sub-key preview follows the same rule with its
-own size and multiplier.
+In `[recursive_grid.ui]`.
+
+Labels get smaller as cells do, all at one size. They shrink so that a cell
+stays at least `label_autohide_multiplier` times the font size, and disappear
+below `min_font_size`. Set `min_font_size` to the same value as `font_size` to
+keep one size. The preview of the next level's keys follows the same rule, with
+its own size and multiplier.
 
 | Option                                | Type   | Default | Description                                                                  |
 | ------------------------------------- | ------ | ------- | ---------------------------------------------------------------------------- |
@@ -1156,7 +1266,7 @@ own size and multiplier.
 
 ## [bisect]
 
-Settings for bisect mode. How the mode behaves is in
+Bisect cuts the screen in half with each key. How to use it is under
 [`neru bisect`](cli.md#neru-bisect).
 
 ```toml
@@ -1166,10 +1276,10 @@ capture_scope = "window"
 
 ### Bisect options
 
-| Option          | Type   | Default    | Description                                                                                                        |
-| --------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| `enabled`       | bool   | `true`     | Turn the mode on or off                                                                                                |
-| `capture_scope` | string | `"screen"` | Region the session starts from. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn the mode on or off |
+| `capture_scope` | string | `"screen"` | What you start with, see [Capture scope](#capture-scope) |
 
 ### Bisect default hotkeys
 
@@ -1193,6 +1303,8 @@ quadrant cuts.
 
 ### Bisect animation
 
+In `[bisect.animation]`.
+
 | Option        | Type | Default | Description                                              |
 | ------------- | ---- | ------- | -------------------------------------------------------- |
 | `enabled`     | bool | `true`  | Native transition between cuts on supported platforms    |
@@ -1200,10 +1312,10 @@ quadrant cuts.
 
 ### Bisect UI
 
-The same options and defaults as [`[recursive_grid.ui]`](#recursive-grid-ui). `label_char`
-overrides the four quadrant labels, and `label_autohide_multiplier` and
-`min_font_size` shrink and then hide them. The `sub_key_preview*` options are
-accepted and do nothing.
+`[bisect.ui]` takes the same options and defaults as
+[`[recursive_grid.ui]`](#recursive-grid-ui). `label_char` sets the four quadrant
+labels, and `label_autohide_multiplier` and `min_font_size` shrink and then hide
+them. The `sub_key_preview*` options are accepted and do nothing.
 
 ### Bisect per-app config
 
@@ -1212,7 +1324,7 @@ accepted and do nothing.
 
 ## [vim]
 
-Settings for vim mode. How the mode behaves is in
+Vim mode puts a vim cursor in the text on screen. How to use it is under
 [`neru vim`](cli.md#neru-vim).
 
 ```toml
@@ -1231,12 +1343,14 @@ cursor_color = "#FF8800AA"
 
 ### Vim options
 
-| Option          | Type   | Default    | Description                                                                                         |
-| --------------- | ------ | ---------- | --------------------------------------------------------------------------------------------------- |
-| `enabled`       | bool   | `true`     | Turn the mode on or off                                                                             |
-| `capture_scope` | string | `"window"` | What is read. `screen` is the active display, `window` the focused window, and `focused_screen` the whole display that window is on. The last two use the active display if nothing is focused. `--capture-scope` overrides it |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn the mode on or off |
+| `capture_scope` | string | `"window"` | What vim reads, see [Capture scope](#capture-scope) |
 
 ### Vim UI
+
+In `[vim.ui]`.
 
 | Option                    | Type   | Default | Description                                                                                                  |
 | ------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
@@ -1249,21 +1363,18 @@ cursor_color = "#FF8800AA"
 | `status_background_color` | color  | derived | Background of the status bar                                                                                 |
 | `status_text_color`       | color  | derived | Text of the status bar, and of the mode chip while vim waits on input                                        |
 
-Vim draws jump labels and the lens as hint badges, in the font, colors,
-border and padding of [`[hints.ui]`](#hints). The waiting notice uses the
-hint badge's colors, border and corners, in the font above.
-
-The status bar's mode chip is `theme.accent` in normal mode and
-`theme.accent_alt` in visual mode, with text in `theme.on_accent_alt`. While
-vim waits on a command, a jump, a motion or typing, the chip is an outline in
-the hint border color.
+- Jump labels and the lens look like hint labels, with the font, colors, border
+  and padding of [`[hints.ui]`](#hints-ui). The notice while vim waits has their
+  colors, border and corners, in the font above.
+- The mode name in the status bar is `theme.accent` in normal mode and
+  `theme.accent_alt` in visual mode, with text in `theme.on_accent_alt`. While
+  vim waits for a command, a jump, a motion or typing, it is an outline in the
+  hint border color.
 
 ### Vim keymaps
 
-`[vim.keymaps.normal]` and `[vim.keymaps.visual]` map keys to other keys
-inside vim, the way vim's `nnoremap` and `xnoremap` do. Both sides are in
-vim's notation, such as `"<Space>j"`, `"<C-j>"` or `"<CR>"`, and letter case
-counts, so `H` and `h` are different keys. Both tables ship empty.
+`[vim.keymaps.normal]` and `[vim.keymaps.visual]` change what a key does inside
+vim, like vim's `nnoremap` and `xnoremap`. Both start empty.
 
 ```toml
 [vim.keymaps.normal]
@@ -1277,32 +1388,41 @@ counts, so `H` and `h` are different keys. Both tables ship empty.
 "H" = "^"
 ```
 
-- The keys a mapping runs are vim's built-in keys and are not mapped again.
-  So mapping `"<Space>j" = "s"` runs vim's built-in `s`, which changes a
-  character. Write vim mode's commands as `<Plug>(name)`, with the names in
-  the table below.
-- One mapping can run several commands, in order, as `S` above reads the
-  screen and then starts a jump. One key runs at most eight of them.
-- `"<Nop>"` makes the keys do nothing.
-- A key that starts a longer mapping waits one second for the rest of it,
-  then runs as typed.
-- Your mapping of a key replaces vim mode's default mapping of it, listed in
-  the table below. A default key you map to something else no longer runs its
-  command.
-- Mappings apply in normal and visual mode. Vim mode does not map keys typed
-  on the `:` line, after an operator such as `d`, after `f` or `r`, during an
-  `s` jump, or into the app after `i`.
-- `"<Esc>" = "<Nop>"` in `[vim.keymaps.normal]` stops `Escape` from leaving
-  vim mode. It still cancels what is pending, and `:q` leaves.
-- Neru refuses any other mapping of `Escape`. It also refuses:
-  - keys it does not read, such as `<Del>` and `<S-Left>`
-  - a name vim does not know, such as `<M-j>`
-  - a `<Plug>` name vim mode does not have
-  - two spellings of one sequence, such as `"<Space>j"` and `"<space>j"`
+**How to write a mapping**
 
-  Write `<lt>` for a literal `<`. A refused mapping refuses the whole file, as
-  any invalid option does.
-- `[vim.hotkeys]` runs first. A key bound there never reaches these tables.
+- Both sides use vim's names, such as `"<Space>j"`, `"<C-j>"` or `"<CR>"`.
+  Letter case counts, so `H` and `h` are different keys. Write `<lt>` for a
+  literal `<`.
+- On the right are vim's built-in keys, or vim mode's own commands as
+  `<Plug>(name)`, from the table below.
+- The right side is not mapped again. `"<Space>j" = "s"` runs vim's built-in
+  `s`, which changes a character, and not the jump.
+- You can put up to eight commands in a row, as `S` does above.
+- `"<Nop>"` makes a key do nothing.
+
+**How it behaves**
+
+- Your mapping replaces the default one for that key.
+- A key that also starts a longer mapping waits one second for the rest, then
+  runs as typed.
+- Mappings work in normal and visual mode. They do not work on the `:` line,
+  after an operator such as `d`, after `f` or `r`, during an `s` jump, or while
+  you type into the app after `i`.
+- [`[vim.hotkeys]`](#vim-hotkeys) comes first. A key bound there never gets
+  here.
+
+**Escape.** `"<Esc>" = "<Nop>"` in `[vim.keymaps.normal]` stops `Escape` from
+leaving vim mode. It still cancels what you started, and `:q` leaves. Neru
+refuses any other mapping of it.
+
+**What Neru refuses.** One bad mapping refuses the whole file:
+
+- keys vim mode does not read, such as `<Del>` and `<S-Left>`
+- a name vim does not know, such as `<M-j>`
+- a `<Plug>` name that is not in the table
+- the same keys written twice, such as `"<Space>j"` and `"<space>j"`
+
+#### Vim mode's own commands
 
 | Command                     | Mapped by default to | Does                                                              |
 | --------------------------- | -------------------- | ----------------------------------------------------------------- |
@@ -1330,15 +1450,17 @@ Visual mode maps `<CR>` to `gs`, the drag operator.
 
 ### Vim hotkeys
 
-`[vim.hotkeys]` ships empty, because vim mode uses every key. A key you bind
-there runs its action, and vim does not see it. Binding `"Escape"` means
-Escape no longer leaves visual mode either. To keep that and stop Escape from
-leaving vim mode, map it to `<Nop>` in [`[vim.keymaps.normal]`](#vim-keymaps).
+`[vim.hotkeys]` starts empty, because vim uses every key. A key you bind here
+runs its step, and vim does not see it.
 
-A two-letter sequence such as `"jk"` takes its first key as the start of the
-sequence, so `j` alone would no longer move. While vim types into the app, the
-keys bound here type as they would without vim. Otherwise the table follows
-[per-mode hotkeys](#per-mode-hotkeys).
+- **`Escape`** bound here no longer leaves visual mode either. To keep that and
+  only stop it from leaving vim mode, map it to `<Nop>` in
+  [`[vim.keymaps.normal]`](#vim-keymaps).
+- **A sequence such as `"jk"`** takes over its first key, so `j` alone no longer
+  moves.
+- **While you type into the app**, these keys type as usual.
+
+The rest works as in [Per-mode hotkeys](#per-mode-hotkeys).
 
 ### Vim per-app config
 
@@ -1347,7 +1469,7 @@ keys bound here type as they would without vim. Otherwise the table follows
 
 ## [scroll]
 
-Keyboard-driven scrolling.
+How far each scroll key goes.
 
 ```toml
 [scroll]
@@ -1357,16 +1479,16 @@ invert_scroll = true
 
 ### Scroll options
 
-| Option             | Type | Default   | Description                                                                       |
-| ------------------ | ---- | --------- | --------------------------------------------------------------------------------- |
-| `scroll_step`      | int  | `50`      | Pixels per line scroll action, at least 1                                         |
-| `scroll_step_half` | int  | `500`     | Pixels per half-page action, at least 1                                           |
-| `scroll_step_full` | int  | `1000000` | Pixels for top/bottom jump actions, at least 1                                    |
-| `invert_scroll`    | bool | `false`   | Invert scroll direction (for tools like Mos that reverse synthetic scroll events) |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `scroll_step` | int | `50` | Pixels for one line, as with `j` and `k`. At least 1 |
+| `scroll_step_half` | int | `500` | Pixels for half a page, as with `d` and `u`. At least 1 |
+| `scroll_step_full` | int | `1000000` | Pixels for a jump to the top or bottom. At least 1 |
+| `invert_scroll` | bool | `false` | Scroll the other way. For tools such as Mos that reverse Neru's scrolling |
 
-Linux and Windows round each distance to whole notches of the mouse wheel, at
-least one. A notch counts as 120 px on Linux and 100 px on Windows. So
-`scroll_step` scrolls one notch up to 179 on Linux and 149 on Windows.
+Linux and Windows scroll in whole notches of the mouse wheel, at least one. A
+notch counts as 120 px on Linux and 100 px on Windows. So a `scroll_step` of up
+to 179 on Linux, or 149 on Windows, scrolls one notch.
 
 ### Scroll default hotkeys
 
@@ -1396,8 +1518,8 @@ least one. A notch counts as 120 px on Linux and 100 px on Windows. So
 
 ## [monitor_select]
 
-Picks a display by typing the label on its badge. Monitors are ordered top to
-bottom, then left to right.
+Shows a label on each display. Type it, and the cursor moves there. Displays are
+ordered from top to bottom, then from left to right.
 
 ```toml
 [monitor_select]
@@ -1405,12 +1527,14 @@ enabled = true
 characters = "asdf"
 ```
 
-| Option       | Type   | Default       | Description                        |
-| ------------ | ------ | ------------- | ---------------------------------- |
-| `enabled`    | bool   | `false`       | Enable interactive monitor picking |
-| `characters` | string | `"123456789"` | Characters used for monitor labels, at least 2 |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Turn the mode on or off |
+| `characters` | string | `"123456789"` | The characters used as labels, at least 2 |
 
 ### Monitor select UI
+
+In `[monitor_select.ui]`.
 
 | Option                 | Type   | Default | Description                                                                                  |
 | ---------------------- | ------ | ------- | -------------------------------------------------------------------------------------------- |
@@ -1441,10 +1565,9 @@ characters = "asdf"
 
 ## [virtual_pointer]
 
-Styles the pointer character Neru draws in place of the cursor. The standalone
-overlay, drawn when `hide_cursor` hides the system cursor, is macOS-only. On
-every platform, a mode's overlay marks a selection the real cursor does not
-follow, using the same options.
+How the pointer looks that Neru draws itself. You see it in two places: where a
+mode points while the real cursor stays put, and on macOS in place of the cursor
+after [`hide_cursor`](cli.md#action-names).
 
 ```toml
 [virtual_pointer.ui]
@@ -1463,8 +1586,9 @@ font_size = 12
 
 ## [mouse_action_indicator]
 
-A transient marker drawn where a mouse action happens. Works on all platforms,
-and animation timing may differ slightly between them.
+Draws a mark where a click lands, for screen shares and recordings. It works on
+every system, though the animation can take slightly longer on one than on
+another.
 
 ```toml
 [mouse_action_indicator]
@@ -1475,13 +1599,10 @@ actions = ["left_click", "right_click"]
 shape = "square"
 ```
 
-| Option    | Type     | Default                                        | Description        |
-| --------- | -------- | ---------------------------------------------- | ------------------ |
-| `enabled` | bool     | `false`                                        | Enable indicators  |
-| `actions` | string[] | every click, press, release, and toggle action | Triggering actions |
-
-`actions` accepts any mouse button action from the
-[action names](cli.md#action-names) that a mode `--action` accepts.
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Turn the mark on or off |
+| `actions` | string[] | every click, press, release and toggle | The [mouse button actions](cli.md#action-names) that draw it |
 
 ### Mouse action indicator UI
 
@@ -1504,12 +1625,12 @@ shape = "square"
 | `end_opacity`   | float  | `0.0`        | Ending opacity, 0 to 1                         |
 | `easing`        | string | `"ease_out"` | `linear`, `ease_in`, `ease_out`, `ease_in_out` |
 
-On macOS, the indicator fades without scaling while Reduce Motion is on in
-System Settings.
+On macOS, the mark fades and does not grow while Reduce Motion is on in System
+Settings.
 
 ## [mode_indicator]
 
-A floating label that follows the cursor and shows the current mode.
+A small label next to the cursor that names the open mode.
 
 ```toml
 [mode_indicator.hints]
@@ -1519,20 +1640,20 @@ text = "H"
 
 ### Per-mode
 
-Each mode has a `[mode_indicator.<mode>]` table for `scroll`, `hints`, `grid`,
-`recursive_grid`, `bisect`, `monitor_select` and `vim`. Only `scroll` is shown by
-default, and the default `text` is the mode's name in title case, such as
-`Recursive Grid`.
+Each of `scroll`, `hints`, `grid`, `recursive_grid`, `bisect`, `monitor_select`
+and `vim` has its own `[mode_indicator.<mode>]` table.
 
-| Option             | Type   | Default        | Description                       |
-| ------------------ | ------ | -------------- | --------------------------------- |
-| `enabled`          | bool   | varies by mode | Show the indicator for this mode |
-| `text`             | string | varies by mode | Label text                        |
-| `background_color` | color  | derived        | Override background color. Unset takes the one in `[mode_indicator.ui]` |
-| `text_color`       | color  | derived        | Override text color. Unset takes the one in `[mode_indicator.ui]` |
-| `border_color`     | color  | derived        | Override border color. Unset takes the one in `[mode_indicator.ui]` |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | on for `scroll` only | Show the label in this mode |
+| `text` | string | the mode's name, such as `Recursive Grid` | What it says |
+| `background_color` | color | derived | Background in this mode. Unset uses the one in `[mode_indicator.ui]` |
+| `text_color` | color | derived | Text in this mode. Unset uses the one in `[mode_indicator.ui]` |
+| `border_color` | color | derived | Border in this mode. Unset uses the one in `[mode_indicator.ui]` |
 
 ### Mode indicator UI
+
+In `[mode_indicator.ui]`, for every mode.
 
 | Option               | Type   | Default | Description                                                                                                                |
 | -------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -1548,34 +1669,36 @@ default, and the default `text` is the mode's name in title case, such as
 | `indicator_x_offset` | int    | `20`    | X offset from cursor, positive to the right                                                                                    |
 | `indicator_y_offset` | int    | `20`    | Y offset from cursor, positive downward                                                                                     |
 
-The badge is centered on the cursor plus these offsets and kept on the cursor's screen.
+The label stays on the display the cursor is on.
 
 ## [sticky_modifiers]
 
-Tap a modifier inside a mode to hold it for the following actions.
+Tap a modifier inside a mode, and Neru holds it for what you do next, such as a
+Shift+click.
 
 ```toml
 [sticky_modifiers]
 tap_max_duration = 200
 ```
 
-| Option             | Type | Default | Description                                         |
-| ------------------ | ---- | ------- | --------------------------------------------------- |
-| `enabled`          | bool | `true`  | Enable sticky modifiers                             |
-| `tap_max_duration` | int  | `300`   | Longest press that counts as a tap, in ms. `0` always toggles |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Turn sticky modifiers on or off |
+| `tap_max_duration` | int | `300` | Longest press that still counts as a tap, in ms. With `0` any press counts |
 
 ### Sticky modifiers UI
 
 `[sticky_modifiers.ui]` takes the same options and defaults as
-[`[mode_indicator.ui]`](#mode-indicator-ui), except `indicator_x_offset` defaults
-to `-40` (left of the cursor).
+[`[mode_indicator.ui]`](#mode-indicator-ui), except that `indicator_x_offset` is
+`-40`, left of the cursor.
 
-On Linux the indicator draws `❖⇧⌥⌃`. If they show as boxes, set `font_family`
-to a font with those glyphs.
+On Linux it draws `❖⇧⌥⌃`. If you see boxes, set `font_family` to a font that has
+them.
 
 ## [smooth_cursor]
 
-Animates cursor movement. Off by default.
+Lets you follow the cursor with your eyes. It travels to its target, where it
+would otherwise appear at once. Off by default.
 
 ```toml
 [smooth_cursor]
@@ -1583,54 +1706,48 @@ move_mouse_enabled = true
 max_duration = 150
 ```
 
-| Option                       | Type  | Default | Description                                    |
-| ---------------------------- | ----- | ------- | ---------------------------------------------- |
-| `move_mouse_enabled`         | bool  | `false` | Enable animated mouse movement                 |
-| `steps`                      | int   | `10`    | Number of animation steps, at least 1          |
-| `max_duration`               | int   | `200`   | Longest animation, in ms                   |
-| `duration_per_pixel`         | float | `0.1`   | Ms per point for jumps, giving constant speed  |
-| `relative_movement_duration` | int   | `50`    | Fixed duration per relative move, in ms, at least 10 |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `move_mouse_enabled` | bool | `false` | Turn it on or off |
+| `max_duration` | int | `200` | Longest time for one move, in ms |
+| `duration_per_pixel` | float | `0.1` | Time for each point of distance, in ms. A longer way takes longer |
+| `steps` | int | `10` | Steps in the animation, at least 1 |
+| `relative_movement_duration` | int | `50` | Time for one `move_mouse_relative`, in ms, at least 10 |
 
-`relative_movement_duration` applies to `move_mouse_relative`, which the
-default arrow bindings use. Each relative move takes this fixed time, so cursor
-speed scales with the step size. A move arriving mid-animation extends the
-current endpoint, so no distance is lost under key repeat or
-[`held_repeat` acceleration](#held_repeat).
+The arrow keys use `move_mouse_relative`. Each press takes the same time, so a
+larger step moves faster. A press during the animation adds to it, so no
+distance is lost while you hold a key, also with [acceleration](#acceleration).
 
 ## [smooth_scroll]
 
-Splits each scroll into chunked ease-out events. How fine a step can be
-depends on the platform, see [Platform support](platform-support.md#notes).
+Scrolls in small steps and not in one jump. Off by default.
 
 ```toml
 [smooth_scroll]
 enabled = true
 ```
 
-| Option               | Type  | Default | Description                        |
-| -------------------- | ----- | ------- | ---------------------------------- |
-| `enabled`            | bool  | `false` | Enable smooth scrolling            |
-| `steps`              | int   | `20`    | Number of animation steps, at least 1 |
-| `max_duration`       | int   | `180`   | Longest animation, in ms       |
-| `duration_per_pixel` | float | `1.0`   | Ms per pixel for adaptive duration |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Turn it on or off |
+| `max_duration` | int | `180` | Longest time for one scroll, in ms |
+| `duration_per_pixel` | float | `1.0` | Time for each pixel of distance, in ms |
+| `steps` | int | `20` | Steps in the animation, at least 1 |
 
-- Linux and Windows animate in whole wheel notches, see
-  [Platform support](platform-support.md#notes).
-- Under [`[held_repeat]`](#held_repeat), each repeat folds in what the previous
-  animation had not yet sent, so N repeats travel as far as N presses (within a
-  wheel notch per repeat on Linux and Windows).
-- A scroll with a different modifier set cancels the animation in flight and
-  drops its remaining distance.
+- **Linux and Windows** animate in whole wheel notches, so a short scroll has
+  nothing to animate. See Platform support for
+  [Linux](platform-support.md#scrolling-moves-in-whole-notches-on-linux) and
+  [Windows](platform-support.md#scrolling-moves-in-whole-notches-on-windows).
+- **While you hold a key** with [`[held_repeat]`](#held_repeat), nothing is
+  lost. Each repeat adds what the one before had not scrolled yet, to within a
+  notch on Linux and Windows.
+- **Another modifier** stops the scroll that is running, and the rest of it is
+  dropped.
 
 ## [held_repeat]
 
-Repeats scroll, page, `move_cell` and `snap` actions while the key is held, and
-glides the cursor for a held `move_mouse_relative` (see [Glide](#glide)).
-
-A held `snap --direction` moves from element to element, one scan per repeat,
-so a repeat waits for the scan before it. A repeat of a binding whose previous
-run has not finished is dropped. A sequence slower than `interval_ms` sets the
-cadence, and repeats do not queue up behind it.
+What happens while you hold a key. Scrolling and moving between elements repeat,
+and the cursor glides. Off by default.
 
 ```toml
 [held_repeat]
@@ -1638,66 +1755,66 @@ enabled = true
 accel_enabled = true
 ```
 
-| Option                 | Type     | Default                   | Description                                             |
-| ---------------------- | -------- | ------------------------- | ------------------------------------------------------- |
-| `enabled`              | bool     | `false`                   | Master toggle for held-key repeat and the glide         |
-| `initial_delay_ms`     | int      | `50`                      | Delay before Neru starts repeating, in ms. The first repeat comes one `interval_ms` later |
-| `interval_ms`          | int      | `50`                      | Interval between repeats, in ms, at least 1             |
-| `accel_enabled`        | bool     | `false`                   | Ramp the glide's speed up the longer the key stays held |
-| `accel_ramp_ms`        | int      | `500`                     | Hold time to reach `accel_max_multiplier`, in ms          |
-| `accel_max_multiplier` | float    | `4.0`                     | Speed multiplier at full ramp, 1 to 100                 |
-| `accel_targets`        | string[] | `["move_mouse_relative"]` | Action names eligible for acceleration                  |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `false` | Turn repeating and gliding on or off |
+| `initial_delay_ms` | int | `50` | Wait before repeating starts, in ms. The first repeat comes one `interval_ms` later |
+| `interval_ms` | int | `50` | Time between repeats, in ms, at least 1 |
+| `accel_enabled` | bool | `false` | Glide faster the longer you hold |
+| `accel_ramp_ms` | int | `500` | Time until full speed, in ms |
+| `accel_max_multiplier` | float | `4.0` | Full speed, as a multiple of the normal one, 1 to 100 |
+| `accel_targets` | string[] | `["move_mouse_relative"]` | What speeds up. Only `move_mouse_relative` is allowed |
+
+**What repeats:** scroll and page actions, `move_cell` and `snap`. A repeat that
+comes while the last one still runs is dropped, and nothing queues up. So a slow
+binding repeats as fast as it can finish. A held `snap --direction` looks at the
+screen again for each element.
 
 ### Glide
 
-A held key bound to a lone `move_mouse_relative` glides the cursor along its
-`--dx`/`--dy` instead of repeating, at the same angle its taps move. Speed is
-the length of the binding's step per `interval_ms`. So 10 points every 50ms
-is 200 points a second, and `--dx 30 --dy 40` steps 50 points.
+Hold a key whose only step is `move_mouse_relative`, such as an arrow, and the
+cursor glides. A tap still moves one step.
 
-The glide runs from key down to release, so `initial_delay_ms` does not apply.
-It eases up to speed from rest in about 120ms, and stops where you release the
-key. A tap moves one step.
-
-Two held keys move diagonally at the same speed. Opposite keys cancel, and the
-larger step sets the speed. Pressing or releasing a second key curves the path
-over the same 120ms. The glide works across monitors, and a click during it
-acts at the cursor's current position.
+- **Speed** is the length of the step for each `interval_ms`. 10 points every 50
+  ms is 200 points a second. `--dx 30 --dy 40` is a step of 50 points.
+- **Start and stop.** It starts at once, without `initial_delay_ms`, takes about
+  120 ms to get up to speed, and stops when you let go.
+- **Two keys** move diagonally, at the same speed. The larger step sets it, and
+  opposite keys cancel. A second key bends the path over the same 120 ms.
+- **Displays and clicks.** It crosses from one display to the next, and a click
+  lands where the cursor is at that moment.
 
 ### Acceleration
 
-With `accel_enabled = true`, the glide speed ramps linearly to
-`accel_max_multiplier` times the binding's speed over `accel_ramp_ms`. With the
-defaults a 10px binding reaches about 500px/s at 250ms and 800px/s from about
-500ms.
+With `accel_enabled = true`, a glide gets faster until `accel_ramp_ms`, when it
+is `accel_max_multiplier` times as fast. With the defaults and a step of 10,
+that is about 500 points a second after 250 ms, and 800 after 500 ms.
 
-- `accel_targets` accepts only `move_mouse_relative`. Any other entry, or an
-  empty list while `accel_enabled = true`, is a config error.
-- `accel_enabled = true` with `enabled = false` does nothing, and
+- Neru refuses an empty `accel_targets` while `accel_enabled = true`, and any
+  other name in it.
+- It needs `enabled = true` too. Without that it does nothing, and
   `neru config validate` warns.
 
 ## [systray]
 
-The system tray icon and its menu.
+The icon in the menu bar or the system tray.
 
 ```toml
 [systray]
 enabled = false
 ```
 
-| Option    | Type | Default | Description                |
-| --------- | ---- | ------- | -------------------------- |
-| `enabled` | bool | `true`  | Show the tray icon |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Show the icon |
 
-A change to `enabled` needs a daemon restart, since `neru config reload` keeps
-the icon as is. On Windows, notifications need the tray, see
-[Platform support](platform-support.md#notes).
+Restart the daemon after a change. `neru config reload` is not enough. On
+Windows, notifications need the icon, see
+[Platform support](platform-support.md#notifications-need-the-tray-icon).
 
 ## [logging]
 
-Neru always logs to the console. Set `disable_file_logging = false` to also
-write a JSON log file. Its path is under
-[Log file locations](../guide/troubleshooting.md#log-file-locations).
+Neru logs to the console. For a problem you want to report, also write a file:
 
 ```toml
 [logging]
@@ -1705,20 +1822,26 @@ log_level = "debug"
 disable_file_logging = false
 ```
 
-| Option                 | Type   | Default  | Description                                                                 |
-| ---------------------- | ------ | -------- | --------------------------------------------------------------------------- |
-| `log_level`            | string | `"info"` | Level: `debug`, `info`, `warn`, `error`                                     |
-| `disable_file_logging` | bool   | `true`   | Log to the console only. Set `false` to also write a JSON log file          |
-| `log_file`             | string | `""`     | Log file path when file logging is on. Empty uses the platform default path |
-| `max_file_size`        | int    | `10`     | MB before the log file is rotated                                           |
-| `max_backups`          | int    | `5`      | Rotated log files to keep                                                   |
-| `max_age`              | int    | `30`     | Days to keep rotated log files                                              |
+Where the file is, is under
+[Log file locations](../guide/troubleshooting.md#log-file-locations).
 
-A change to any `[logging]` option needs a daemon restart, since
-`neru config reload` keeps the logger as is.
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `log_level` | string | `"info"` | How much to log: `debug`, `info`, `warn` or `error` |
+| `disable_file_logging` | bool | `true` | Set to `false` to also write a file, as JSON |
+| `log_file` | string | `""` | Where to write it. Empty uses the usual place |
+| `max_file_size` | int | `10` | Start a new file at this size, in MB |
+| `max_backups` | int | `5` | How many old files to keep |
+| `max_age` | int | `30` | How many days to keep them |
 
-`info` covers daemon start (with the config path) and stop, config reloads,
-and mode activation and exit. `warn` marks something Neru worked around, and
-`error` a failure it could not recover from. Use `debug` temporarily for key
-routing, hint generation, overlays or IPC. No level logs typed text, fed keys,
-exec output or config values.
+Restart the daemon after a change here. `neru config reload` is not enough.
+
+| Level | What it adds |
+| --- | --- |
+| `error` | Something failed |
+| `warn` | Something went wrong and Neru worked around it |
+| `info` | Starting (with the path of the config), stopping, reloads, and modes that open and close |
+| `debug` | Each key, how hints are made, drawing, and commands that arrive |
+
+No level logs what you type, keys Neru types for you, the output of `exec`, or
+the values in your config.

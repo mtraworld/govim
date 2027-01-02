@@ -1,11 +1,78 @@
 # How bindings work
 
-A binding maps a key to one or more steps. This page explains what a step can
-be, which binding handles a key, and what happens when a step fails. Key names,
-modifiers and the default tables are in the
+A binding is one line in `config.toml`, with a key on the left and what Neru does
+on the right. This page builds one up in four steps. After that it covers
+everything you can put on the right, and which binding answers when two use the
+same key.
+
+Key names, modifiers and the default tables are in the
 [configuration reference](../reference/configuration.md#hotkeys).
 
+## Build one up
+
+### One key opens a mode
+
+```toml
+[hotkeys]
+"Primary+Shift+Space" = "hints"
+```
+
+Press the key and the labels appear. Type one, and the cursor moves there. macOS
+and Windows have this binding from the start. On Linux you add it yourself.
+
+The right side is what you would type after `neru` in a terminal. So
+`neru hints` does the same, and you can try a command there before you bind it.
+
+### One key does more
+
+A command takes flags, and a key can run several commands in order. Write them as
+an array:
+
+```toml
+[hotkeys]
+"Primary+Shift+Space" = [
+    "action save_cursor_pos",
+    "hints --action left_click --on-exit 'action restore_cursor_pos'",
+]
+```
+
+Now Neru saves where the cursor is and shows the labels. When you type one, it
+clicks there and puts the cursor back. Each entry is a [step](#what-a-step-can-be),
+and the whole array is a [sequence](#sequences).
+
+### A key for one mode
+
+A key under `[hints.hotkeys]` works only while the labels show. This one looks
+for things to click again, for when the page has changed:
+
+```toml
+[hints.hotkeys]
+"Ctrl+R" = "action refresh_hints"
+```
+
+Each mode has a table like this, and comes with keys of its own, such as `Escape`
+to leave. In your browser, `Ctrl+R` still does what it always did, until you open
+hints.
+
+### A different key in one app
+
+Visual Studio Code uses `Primary+Shift+Space` itself. To leave the key to that app,
+turn the binding off there:
+
+```toml
+[[app_configs]]
+bundle_id = "com.microsoft.VSCode"
+hotkeys = { "Primary+Shift+Space" = "__disabled__" }
+```
+
+`bundle_id` names the app, and each system names apps in its own way. This is the
+name on macOS. To find yours, run `sleep 3; neru query app` and switch to the app before the three
+seconds are up.
+
 ## Where bindings live
+
+The example used three tables. There is a fourth for keys that differ per app
+inside a mode:
 
 | Table                                       | Answers keys                                                                     |
 | ------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -18,15 +85,7 @@ between keys.
 
 ## What a step can be
 
-A binding's value is one step, or an array of steps run in order:
-
-```toml
-[hotkeys]
-"Primary+Shift+D" = ["hints", "exec echo 'hints activated'"]
-"PageUp"          = ["action go_top", "action page_down"]
-```
-
-Each step is one of:
+A binding's value is one step, or an array of steps. Each step is one of:
 
 - a mode command, such as `hints` or `grid --toggle`
 - `idle`, which leaves the current mode
@@ -52,7 +111,15 @@ shell, with the same flags, so you can try a binding from a terminal first.
 
 ## Sequences
 
-An array of steps is a sequence. A hotkey binding, a
+An array of steps is a sequence:
+
+```toml
+[hotkeys]
+"Primary+Shift+D" = ["hints", "exec echo 'hints activated'"]
+"PageUp"          = ["action go_top", "action page_down"]
+```
+
+A hotkey binding, a
 [macro](../reference/configuration.md#macros), a mode's `--on-exit` steps, a
 [hook](../reference/configuration.md#hooks) and
 [`neru run`](../reference/cli.md#neru-run) all run sequences the same way.
@@ -67,36 +134,6 @@ An array of steps is a sequence. A hotkey binding, a
 - A sequence can start another, through `run` or a macro. The nested one
   counts as one step to its caller. The depth limit is under
   [`neru run`](../reference/cli.md#neru-run).
-
-## Which binding wins
-
-While idle, Neru uses `[hotkeys]`, merged with the focused app's
-`[[app_configs]]` entry.
-
-Inside a mode, Neru checks in this order:
-
-1. A sticky modifier tap.
-2. The mode's table, `[<mode>.hotkeys]` merged with `[[<mode>.app_configs]]`.
-3. For a Ctrl, Alt or Cmd chord, or F1 to F24 with or without Shift, `[hotkeys]`.
-4. For `Escape` with modifiers held, such as `Shift+Escape` after `Shift+I`,
-   the binding for `Escape`. With `passthrough_unbounded_keys` on, an unbound
-   Ctrl, Alt or Cmd chord goes to the app before this step.
-5. The mode's own keys, such as hint labels or grid keys.
-
-So a mode binding beats a global binding for the same chord. For example,
-`"Cmd+Shift+F" = "recursive_grid"` in `[hints.hotkeys]` replaces a global
-`"Cmd+Shift+F" = "hints"` while hints are open.
-
-The fallback to `[hotkeys]` lets a global
-`"Super+;" = "recursive_grid --toggle"` also close the mode from inside it.
-So does a global `"F13" = "hints --toggle"`, since a function key types
-nothing. Other bare keys and Shift-only chords never fall back, because they
-are labels and grid keys. In a mode table, `"__disabled__"` hands the chord back
-to the global binding rather than silencing it.
-
-Neru rebuilds the merged tables when a mode opens, when the focused app
-changes, and when the config is reloaded. Switching apps while a mode is open
-applies the new app's overrides from your next key.
 
 ## Per-app overrides
 
@@ -133,3 +170,36 @@ These are checked only when the step runs:
 - the arguments of `config` and `toggle-*` steps
 - the flags of steps nested in a `run` or `--on-exit`, and of macro steps with a
   `$1` placeholder
+
+## Which binding wins
+
+Most of the time you do not need this. It matters when the same key is in two
+tables, or when a key you bound does nothing inside a mode.
+
+While idle, Neru uses `[hotkeys]`, merged with the focused app's
+`[[app_configs]]` entry.
+
+Inside a mode, Neru checks in this order:
+
+1. A sticky modifier tap.
+2. The mode's table, `[<mode>.hotkeys]` merged with `[[<mode>.app_configs]]`.
+3. For a Ctrl, Alt or Cmd chord, or F1 to F24 with or without Shift, `[hotkeys]`.
+4. For `Escape` with modifiers held, such as `Shift+Escape` after `Shift+I`,
+   the binding for `Escape`. With `passthrough_unbounded_keys` on, an unbound
+   Ctrl, Alt or Cmd chord goes to the app before this step.
+5. The mode's own keys, such as hint labels or grid keys.
+
+So a mode binding beats a global binding for the same chord. For example,
+`"Cmd+Shift+F" = "recursive_grid"` in `[hints.hotkeys]` replaces a global
+`"Cmd+Shift+F" = "hints"` while hints are open.
+
+The fallback to `[hotkeys]` lets a global
+`"Super+;" = "recursive_grid --toggle"` also close the mode from inside it.
+So does a global `"F13" = "hints --toggle"`, since a function key types
+nothing. Other bare keys and Shift-only chords never fall back, because they
+are labels and grid keys. In a mode table, `"__disabled__"` gives the chord
+back to the global binding and does not silence it.
+
+Neru rebuilds the merged tables when a mode opens, when the focused app
+changes, and when the config is reloaded. Switching apps while a mode is open
+applies the new app's overrides from your next key.

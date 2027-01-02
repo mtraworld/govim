@@ -1,5 +1,5 @@
 # The manifest `oku add github:y3owk1n/neru` reads, see
-# docs/guide/installation.md. Check a change with `oku manifest lint` and
+# docs/guide/install-other.md. Check a change with `oku manifest lint` and
 # `oku manifest test`.
 [package]
 name = "neru"
