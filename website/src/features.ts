@@ -56,6 +56,14 @@ export const features: Feature[] = [
 // because Ctrl+Shift+V pastes in a terminal.
 export const keyOn = (key: string, os: Os) => (os === 'linux' ? key.replace(/^Primary\+Shift\+(\w+)$/, 'Ctrl+Alt+$1') : key);
 
+// A key under one name. It has several, as in internal/domain/keyvocab: Enter is
+// Return, and Primary+Shift+A is Shift+Cmd+A on a Mac.
+const aliases: Record<string, string> = { enter: 'return', esc: 'escape', backspace: 'delete', command: 'cmd', super: 'cmd', meta: 'cmd', control: 'ctrl', option: 'alt' };
+export function keyName(name: string, os: Os): string {
+  const parts = name.replace(/^["']|["']$/g, '').toLowerCase().split('+').map((k) => (k === 'primary' ? (os === 'mac' ? 'cmd' : 'ctrl') : (aliases[k] ?? k)));
+  return [...parts.slice(0, -1).sort(), parts.at(-1)].join('+');
+}
+
 const quote = (s: string) => `"${s}"`;
 
 function linesOf(id: string, { key = '', option = '' }: Pick): [table: string, name: string, value: string][] {
@@ -101,26 +109,31 @@ function linesOf(id: string, { key = '', option = '' }: Pick): [table: string, n
   return [];
 }
 
+// Whether a feature has this key as a global hotkey.
+export const binds = (id: string, pick: Pick, key: string, os: Os) =>
+  linesOf(id, pick).some(([table, name]) => table === 'hotkeys' && keyName(name, os) === keyName(key, os));
+
 // The default hints key. Binding another key to hints takes this one away, so
 // the file has to name it again.
 export const hintsKey = 'Primary+Shift+Space';
 
 // The whole file, one table after another. A table must not appear twice.
 export function compile(on: Map<string, Pick>, os: Os): Map<string, Line[]> {
+  const same = (a: Line, b: Line) => a.table === b.table && (a.table.endsWith('hotkeys') ? keyName(a.name, os) === keyName(b.name, os) : a.name === b.name);
   const all = features.flatMap(({ id }) => {
     const pick = on.get(id);
     return pick ? linesOf(id, pick).map(([table, name, value]) => ({ table, name, value, id })) : [];
   });
   // A key the reader gave to something else is not a mode key any more.
-  const lines = all.filter((l) => l.id !== 'modes' || !all.some((m) => m.id !== 'modes' && m.table === l.table && m.name === l.name));
+  const lines = all.filter((l) => l.id !== 'modes' || !all.some((m) => m.id !== 'modes' && same(m, l)));
   const bound = lines.filter((l) => l.table === 'hotkeys');
   const moved = bound.find((l) => l.value.startsWith('"hints'));
-  if (os !== 'linux' && moved && !bound.some((l) => l.name === quote(hintsKey))) {
+  if (os !== 'linux' && moved && !bound.some((l) => keyName(l.name, os) === keyName(hintsKey, os))) {
     lines.unshift({ table: 'hotkeys', name: quote(hintsKey), value: '"hints"', id: moved.id });
   }
   const tables = new Map<string, Line[]>();
   for (const name of ['hotkeys', 'hints', ...lines.map((l) => l.table)]) {
-    const own = lines.filter((l, i) => l.table === name && lines.findIndex((m) => m.table === name && m.name === l.name) === i);
+    const own = lines.filter((l, i) => l.table === name && lines.findIndex((m) => same(m, l)) === i);
     if (own.length) tables.set(name, own);
   }
   return tables;

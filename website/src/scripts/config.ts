@@ -1,7 +1,7 @@
 // The config the reader is putting together, one for the whole site. The
 // builder adds features, the guides add their examples, and every page shows
 // the same file. It stays in this browser.
-import { type Pick, compile, features, hintsKey, keyOn } from '../features';
+import { type Pick, compile, features, hintsKey, keyName, keyOn } from '../features';
 import { onOs, os } from './os';
 
 export type Block = { id: string; title: string; toml: string };
@@ -105,15 +105,8 @@ export function parse({ id, toml }: Block): Section[] {
   return sections;
 }
 
-// Whether two settings of a table are the same one. A key has several names,
-// as in internal/domain/keyvocab: Enter is Return, and Primary+Shift+A is
-// Shift+Cmd+A on a Mac.
-const aliases: Record<string, string> = { enter: 'return', esc: 'escape', backspace: 'delete', command: 'cmd', super: 'cmd', meta: 'cmd', control: 'ctrl', option: 'alt' };
-function nameIn(head: string, name: string): string {
-  if (!head.endsWith('hotkeys]')) return name;
-  const parts = name.replace(/^["']|["']$/g, '').toLowerCase().split('+').map((k) => (k === 'primary' ? (os() === 'mac' ? 'cmd' : 'ctrl') : (aliases[k] ?? k)));
-  return [...parts.slice(0, -1).sort(), parts.at(-1)].join('+');
-}
+// Whether two settings of a table are the same one.
+const nameIn = (head: string, name: string) => (head.endsWith('hotkeys]') ? keyName(name, os()) : name);
 const same = (head: string, a: Entry, b: Entry) => nameIn(head, a.name) === nameIn(head, b.name);
 
 // Puts a section into a list, where a table comes once and the last one to set
@@ -160,7 +153,7 @@ export function merge(chosen: Map<string, Pick>, extra: Block[]): Section[] {
   // A key for another way to open hints takes the default one away.
   const hotkeys = tables.find((t) => t.head === '[hotkeys]');
   const moved = hotkeys?.entries.find((e) => /^"hints\b/.test(e.value));
-  const named = hotkeys?.entries.some((e) => e.name === `"${hintsKey}"` || /^"hints"/.test(e.value));
+  const named = hotkeys?.entries.some((e) => keyName(e.name, os()) === keyName(hintsKey, os()) || /^"hints"/.test(e.value));
   if (os() !== 'linux' && moved && !named) hotkeys!.entries.unshift({ name: `"${hintsKey}"`, value: '"hints"', from: moved.from });
   return [...tables.filter((t) => t.entries.length || empty(t)), ...items.flatMap((i) => i.sections)];
 }

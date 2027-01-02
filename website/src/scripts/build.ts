@@ -1,6 +1,6 @@
 // The landing page's config builder: turning a feature on writes its lines,
 // and the scene plays what it does.
-import { type Pick, features, hintsKey, themes } from '../features';
+import { type Pick, binds, features, hintsKey, themes } from '../features';
 import { active, added, available, count, featureTaken, merge, onConfig, sections, setFeature, suited, textOf } from './config';
 import { type Hint, boxIn, label, middle } from './labels';
 import { onOs, os, primary } from './os';
@@ -172,7 +172,7 @@ function problem(id: string, key: string): string | undefined {
   // Right click with Alt needs these, and apps use them too.
   if (/^Alt\+(Shift\+)?[^+]$/.test(key)) return `${text} types a character or opens a menu in other apps. Add ${primary()}.`;
   if (/^(Primary|Ctrl)\+[^+]$/.test(key)) return `${text} is a shortcut in many apps. Add Shift or Alt.`;
-  const other = features.find((f) => f.id !== id && !f.inMode && picks.get(f.id)!.key === key);
+  const other = features.find((f) => f.id !== id && f.id !== 'modes' && binds(f.id, picks.get(f.id)!, key, os()));
   if (other) return `${text} is the key for ${other.name}. Pick another.`;
 }
 
