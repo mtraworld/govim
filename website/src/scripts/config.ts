@@ -109,6 +109,17 @@ export function parse({ id, toml }: Block): Section[] {
 const nameIn = (head: string, name: string) => (head.endsWith('hotkeys]') ? keyName(name, os()) : name);
 const same = (head: string, a: Entry, b: Entry) => nameIn(head, a.name) === nameIn(head, b.name);
 
+// Two inline tables of one name, such as the hotkeys of an app, as one.
+function both(a: Entry, b: Entry): Entry {
+  if (![a, b].every((e) => e.value.startsWith('{'))) return b;
+  const head = a.name === 'hotkeys' ? '[hotkeys]' : '';
+  const pairs = new Map<string, string>();
+  for (const { value } of [a, b]) {
+    for (const [pair, name] of value.matchAll(/("(?:[^"\\]|\\.)*"|[\w-]+)\s*=\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|\[[^\]]*\]|[^\s,}]+)/g)) pairs.set(nameIn(head, name), pair);
+  }
+  return { ...b, value: `{\n    ${[...pairs.values()].join(',\n    ')}\n}` };
+}
+
 // Puts a section into a list, where a table comes once and the last one to set
 // a key wins.
 function join(into: Section[], section: Section) {
@@ -116,7 +127,7 @@ function join(into: Section[], section: Section) {
   if (!table) return into.push({ head: section.head, entries: [...section.entries] });
   for (const entry of section.entries) {
     const at = table.entries.findIndex((e) => same(table.head, e, entry));
-    if (at >= 0) table.entries[at] = entry;
+    if (at >= 0) table.entries[at] = both(table.entries[at], entry);
     else table.entries.push(entry);
   }
 }
