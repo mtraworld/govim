@@ -126,12 +126,12 @@ an idle trigger sent on a switch can reach sketchybar after the new mode and
 leave the bar showing idle.
 
 On Windows, `exec` runs `cmd.exe`, which writes a variable as `%NERU_MODE%`. This
-adds each mode to a file:
+adds each mode to `neru-modes.txt` in your temp folder:
 
 ```toml
 # %APPDATA%\neru\config.toml
 [hooks]
-on_mode_enter = 'exec echo %NERU_MODE%>> %TEMP%\neru-modes.txt'
+on_mode_enter = 'exec cd /d %TEMP% && echo %NERU_MODE%>> neru-modes.txt'
 ```
 
 To write your hooks in PowerShell instead, set
