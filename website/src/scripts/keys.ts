@@ -85,6 +85,7 @@ addEventListener('keydown', (event) => {
 });
 const stop = () => (way = 0);
 addEventListener('keyup', (event) => {
-  if (event.key === 'j' || event.key === 'k') stop();
+  // J, when Shift went down in between.
+  if (/^[jk]$/i.test(event.key)) stop();
 });
 addEventListener('blur', stop);
