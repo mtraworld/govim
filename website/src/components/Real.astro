@@ -150,12 +150,16 @@ const others = [
     if (!clip.paused) requestAnimationFrame(() => light(clip));
   }
 
+  function label(again: boolean) {
+    button.textContent = `Play${clips.length > 1 ? ' both' : ''}${again ? ' again' : ''}`;
+  }
+
   async function play(clip: HTMLVideoElement | undefined, from = 0) {
     if (!clip) return;
     clip.src ||= clip.dataset.src!;
     clip.currentTime = from;
     // A browser may refuse to play by itself. The button still works.
-    await clip.play().catch(() => {});
+    await clip.play().then(() => label(true), (error) => error.name === 'NotAllowedError' && label(false));
   }
 
   all.forEach((clip) => {
@@ -173,6 +177,11 @@ const others = [
   function replay() {
     both = true;
     all.forEach((clip) => clip.pause());
+    // Loaded in the click, the later ones may play too where Safari refuses.
+    for (const clip of clips.slice(1)) {
+      clip.src ||= clip.dataset.src!;
+      clip.load();
+    }
     void play(clips[0]);
   }
   button.addEventListener('click', replay);
@@ -194,7 +203,7 @@ const others = [
     both = false;
     clips = [...root.querySelectorAll<HTMLVideoElement>(`[data-real-from='${system}'] video`)];
     for (const clip of clips) if (clip.dataset.poster) clip.poster = clip.dataset.poster;
-    button.textContent = `Play${clips.length > 1 ? ' both' : ''}${still ? '' : ' again'}`;
+    label(!still);
   }
 
   // By themselves, each waits for its turn and to be on screen.
