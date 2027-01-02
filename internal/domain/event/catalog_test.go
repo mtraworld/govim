@@ -57,6 +57,16 @@ func TestEvent_Env(t *testing.T) {
 			want: []string{"NERU_EVENT=sticky_modifiers", "NERU_MODIFIERS="},
 		},
 		{
+			name: "multiple held buttons",
+			evt:  event.Event{Name: event.HeldMouseButtons, HeldMouseButtons: "left,middle"},
+			want: []string{"NERU_EVENT=held_mouse_buttons", "NERU_HELD_MOUSE_BUTTONS=left,middle"},
+		},
+		{
+			name: "last button released",
+			evt:  event.Event{Name: event.HeldMouseButtons},
+			want: []string{"NERU_EVENT=held_mouse_buttons", "NERU_HELD_MOUSE_BUTTONS="},
+		},
+		{
 			name: "a field the event does not carry stays out",
 			evt:  event.Event{Name: event.AppFocus, BundleID: "com.example", Mode: "bisect"},
 			want: []string{"NERU_EVENT=app_focus", "NERU_BUNDLE_ID=com.example"},

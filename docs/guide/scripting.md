@@ -279,6 +279,20 @@ The `on_vim_state_change` hook runs on the same changes, but
 If you press `v` and then `Escape` quickly, a bar that uses the hook can keep
 showing `visual`.
 
+### Show a drag in the bar
+
+To show which mouse buttons Neru holds, such as `left` during a drag, put this
+command in the loop instead. It prints an empty line when Neru holds none:
+
+```bash
+neru watch --event held_mouse_buttons | jq --unbuffered -r '
+  if .event == "snapshot" then .status.held_mouse_buttons
+  else .held_mouse_buttons end'
+```
+
+To show the mode as well, give this script its own bar item. In SketchyBar, give
+it its own PID file too.
+
 ## Ask what Neru sees
 
 [`neru query`](../reference/cli.md#neru-query) reports the displays and the

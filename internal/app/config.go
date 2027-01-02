@@ -68,6 +68,9 @@ func (a *App) SetConfigField(ctx context.Context, key, value string) error {
 	a.applyClickableRoles(loadResult.Config)
 	a.reconfigureAfterUpdate(loadResult)
 
+	// The change is live even if saving it fails.
+	a.events.Publish(event.Event{Name: event.ConfigSet, ConfigKey: key})
+
 	// Persist to the override file so it survives restarts.
 	persistErr := a.configService.SaveOverrideField(key, value)
 	if persistErr != nil {

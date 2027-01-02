@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 )
 
 // MousePort synthesizes mouse button and wheel input at the OS level: clicks,
@@ -17,6 +18,15 @@ import (
 // A platform with no injection path refuses every call, and the mouse_buttons
 // and scroll capability entries must agree.
 type MousePort interface {
+	// PublishTo sets the bus that held_mouse_buttons goes to, each time the
+	// held set changes for any reason. Call it before the first action.
+	PublishTo(bus *event.Bus)
+
+	// HeldMouseButtons returns the buttons this process holds, such as
+	// left,middle, as held_mouse_buttons reports them. Never the user's own
+	// presses. It must not wait for an action in progress.
+	HeldMouseButtons() string
+
 	// PerformActionAtPoint executes a mouse action at the specified point.
 	//
 	// A left click while left is held ends that drag at the point. Any other

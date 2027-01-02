@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ func (s *simEvents) expect(want ...event.Event) {
 			s.seq = got.Seq
 			got.Seq = 0
 
-			if got != wanted {
+			if !reflect.DeepEqual(got, wanted) {
 				s.t.Fatalf("event = %+v, want %+v", got, wanted)
 			}
 		case <-time.After(simWaitHeadroom):
@@ -71,8 +72,17 @@ func (s *simEvents) expectNone(window time.Duration) {
 	}
 }
 
+// modeEnter is a mode opening with the default cursor follow preference.
 func modeEnter(mode string) event.Event {
-	return event.Event{Name: event.ModeEnter, Mode: mode}
+	enter := event.Event{Name: event.ModeEnter, Mode: mode}
+
+	switch mode {
+	case domain.ModeNameHints, domain.ModeNameGrid, domain.ModeNameRecursiveGrid,
+		domain.ModeNameBisect, domain.ModeNameVim:
+		enter.CursorFollowSelection = new(true)
+	}
+
+	return enter
 }
 
 func modeExit(mode string, reason event.ExitReason) event.Event {
@@ -326,6 +336,75 @@ func TestSimulation_EventsRuntimeToggles(t *testing.T) {
 	events.expect(event.Event{Name: event.ScreenShareHide, On: true})
 }
 
+func TestSimulation_EventsCursorFollow(t *testing.T) {
+	const (
+		holdHotkey   = "Primary+Shift+6"
+		followHotkey = "Primary+Shift+7"
+		toggleHotkey = "Primary+Shift+8"
+	)
+
+	for _, mode := range []string{
+		domain.ModeNameHints, domain.ModeNameGrid, domain.ModeNameRecursiveGrid,
+		domain.ModeNameBisect,
+	} {
+		t.Run(mode, func(t *testing.T) {
+			cfg := simConfig()
+			cfg.Bisect.Enabled = true
+			cfg.Hotkeys.Bindings[holdHotkey] = []string{mode + " --cursor-selection-mode hold"}
+			cfg.Hotkeys.Bindings[followHotkey] = []string{mode + " --cursor-selection-mode follow"}
+			cfg.Hotkeys.Bindings[toggleHotkey] = []string{"toggle-cursor-follow-selection"}
+
+			sim := newSimHarness(t, cfg, threeButtons(t))
+			events := subscribeEvents(t, sim)
+
+			changed := func(follows bool) event.Event {
+				return event.Event{
+					Name:                  event.CursorFollowSelection,
+					Mode:                  mode,
+					CursorFollowSelection: &follows,
+				}
+			}
+
+			held := modeEnter(mode)
+			held.CursorFollowSelection = new(false)
+
+			sim.pressHotkey(holdHotkey)
+			events.expect(held)
+
+			sim.pressHotkey(toggleHotkey)
+			events.expect(changed(true))
+
+			// Reopening the open mode publishes only a change.
+			sim.pressHotkey(followHotkey)
+			events.expectNone(100 * time.Millisecond)
+			sim.pressHotkey(holdHotkey)
+			events.expect(changed(false))
+
+			sim.press("Escape")
+			events.expect(modeExit(mode, event.ExitCancelled))
+		})
+	}
+}
+
+func TestSimulation_EventsConfigSet(t *testing.T) {
+	sim := newSimHarness(t, simConfig(), nil)
+	events := subscribeEvents(t, sim)
+
+	err := sim.app.SetConfigField(t.Context(), "scroll.scroll_step", "75")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	events.expect(event.Event{Name: event.ConfigSet, ConfigKey: "scroll.scroll_step"})
+
+	err = sim.app.SetConfigField(t.Context(), "scroll.scroll_step", "not a number")
+	if err == nil {
+		t.Fatal("a bad value was accepted")
+	}
+
+	events.expectNone(100 * time.Millisecond)
+}
+
 func TestSimulation_EventsCursorSlots(t *testing.T) {
 	const (
 		saveHotkey    = "Primary+Shift+3"
@@ -476,9 +555,12 @@ func TestSimulation_EventsBisectSteps(t *testing.T) {
 func TestSimulation_EventsRecursiveLevels(t *testing.T) {
 	topLeftThird := image.Rect(0, 0, simScreen.Dx()/3+1, simScreen.Dy()/3+1)
 
-	for _, binding := range []string{
-		domain.ModeNameRecursiveGrid,
-		domain.ModeNameRecursiveGrid + " --cursor-selection-mode hold",
+	held := modeEnter(domain.ModeNameRecursiveGrid)
+	held.CursorFollowSelection = new(false)
+
+	for binding, entered := range map[string]event.Event{
+		domain.ModeNameRecursiveGrid:                                   modeEnter(domain.ModeNameRecursiveGrid),
+		domain.ModeNameRecursiveGrid + " --cursor-selection-mode hold": held,
 	} {
 		t.Run(binding, func(t *testing.T) {
 			cfg := simConfig()
@@ -489,7 +571,7 @@ func TestSimulation_EventsRecursiveLevels(t *testing.T) {
 
 			sim.pressHotkey(recursiveGridHotkey)
 			sim.waitMode(domain.ModeRecursiveGrid)
-			events.expect(modeEnter(domain.ModeNameRecursiveGrid))
+			events.expect(entered)
 			events.expectNone(100 * time.Millisecond)
 
 			// "r" is the top-left cell of the default 3x3 key layout.

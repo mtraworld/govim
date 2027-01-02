@@ -900,6 +900,12 @@
         "on_config_reload": {
           "$ref": "#/definitions/steps"
         },
+        "on_config_set": {
+          "$ref": "#/definitions/steps"
+        },
+        "on_cursor_follow_selection": {
+          "$ref": "#/definitions/steps"
+        },
         "on_cursor_restore": {
           "$ref": "#/definitions/steps"
         },
@@ -910,6 +916,9 @@
           "$ref": "#/definitions/steps"
         },
         "on_enable": {
+          "$ref": "#/definitions/steps"
+        },
+        "on_held_mouse_buttons": {
           "$ref": "#/definitions/steps"
         },
         "on_mission_control_activated": {

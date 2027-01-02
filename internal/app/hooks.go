@@ -143,10 +143,11 @@ func (a *App) hookMayRun(name event.Name) bool {
 	switch name {
 	case event.Enable, event.Disable, event.ModeExit, event.Ready, event.Quit:
 		return true
-	case event.ModeEnter, event.VimStateChange, event.Select, event.AppFocus, event.ConfigReload,
+	case event.ModeEnter, event.VimStateChange, event.CursorFollowSelection, event.Select,
+		event.AppFocus, event.ConfigReload, event.ConfigSet,
 		event.MissionControlActivated, event.MissionControlDeactivated,
 		event.ScrollInvert, event.ScreenShareHide, event.CursorSave,
-		event.CursorRestore, event.StickyModifiers, event.MonitorMove,
+		event.CursorRestore, event.StickyModifiers, event.HeldMouseButtons, event.MonitorMove,
 		event.ScreenChange:
 		return a.appState.IsEnabled()
 	}

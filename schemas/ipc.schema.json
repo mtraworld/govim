@@ -592,6 +592,9 @@
         "grid_enabled": {
           "type": "boolean"
         },
+        "held_mouse_buttons": {
+          "type": "string"
+        },
         "hidden_for_screen_share": {
           "type": "boolean"
         },
@@ -643,6 +646,7 @@
         "cursor_follow_selection",
         "enabled",
         "grid_enabled",
+        "held_mouse_buttons",
         "hidden_for_screen_share",
         "hints_enabled",
         "mode",
@@ -699,10 +703,19 @@
         "bundle_id": {
           "type": "string"
         },
+        "config_key": {
+          "type": "string"
+        },
+        "cursor_follow_selection": {
+          "type": "boolean"
+        },
         "dropped": {
           "type": "integer"
         },
         "event": {
+          "type": "string"
+        },
+        "held_mouse_buttons": {
           "type": "string"
         },
         "mode": {
@@ -757,6 +770,9 @@
             "grid_enabled": {
               "type": "boolean"
             },
+            "held_mouse_buttons": {
+              "type": "string"
+            },
             "hidden_for_screen_share": {
               "type": "boolean"
             },
@@ -808,6 +824,7 @@
             "cursor_follow_selection",
             "enabled",
             "grid_enabled",
+            "held_mouse_buttons",
             "hidden_for_screen_share",
             "hints_enabled",
             "mode",

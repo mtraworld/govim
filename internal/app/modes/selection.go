@@ -76,12 +76,16 @@ func (h *Handler) applyCursorFollowSelection(desired *bool) (bool, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	follower, ok := activeModeExtension[cursorFollowSelector](&h.handlerState)
-	if !ok {
+	follower, supported := activeModeExtension[cursorFollowSelector](&h.handlerState)
+	if !supported {
 		return false, false
 	}
 
-	return follower.ApplyCursorFollowSelection(desired)
+	enabled, ok := follower.ApplyCursorFollowSelection(desired)
+
+	h.publishCursorFollow()
+
+	return enabled, ok
 }
 
 // moveCursorToSelection moves the real cursor to the stored selection point

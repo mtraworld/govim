@@ -752,7 +752,9 @@ neru action left_click --toggle       # press and hold, run again to release
 
 - **Modifiers** are `primary`, `cmd`, `shift`, `alt` and `ctrl`. `super` and `meta`
   mean `cmd`, and `option` means `alt`.
-- **Held buttons** are released when Neru returns to idle.
+- **Held buttons.** Neru releases them when it returns to idle, scrolls or clicks. A
+  left click ends a left drag at its target. If Neru cannot release the button it is
+  about to click, it skips the click and reports an error.
 - **`--state` and `--toggle`** cannot be combined, and only these three subcommands
   accept them.
 - **A comma chain** takes `--modifier`, `--selection` and `--bare` when every action
@@ -1374,6 +1376,7 @@ Without `--json` it prints these lines:
 | `cursor_follow_selection`   | bool or null | Set by [`toggle-cursor-follow-selection`](#neru-toggle-cursor-follow-selection). |
 | `saved_cursor_slots`        | object | The occupied [cursor slots](#cursor-slots), each `{"x": …, "y": …}`. Empty when none are saved. |
 | `sticky_modifiers`          | string | The sticky modifiers held, such as `cmd,shift`. Empty when none is. |
+| `held_mouse_buttons`        | string | The mouse buttons Neru holds, such as `left,middle`. Empty when none is. |
 | `capabilities`              | object | Per-subsystem support on this platform, as `neru doctor` reports it. |
 | `profile`                   | object | Which adapter serves each subsystem, and whether it needs CGO. |
 
@@ -1384,6 +1387,8 @@ Without `--json` it prints these lines:
   overlay.
 - **`cursor_follow_selection`** is `null` unless hints, grid, recursive_grid, bisect or
   vim is active. Test for `null` before reading it as a boolean.
+- **`held_mouse_buttons`** lists the buttons in the order `left`, `right`, `middle`. It
+  leaves out buttons you press on a real mouse.
 - **Stable keys.** Every key except `capabilities` and `profile` is stable. Those two
   gain entries as subsystems are added, so read only the keys you need.
 
@@ -1421,6 +1426,10 @@ event, except when the reader falls behind. Then the daemon replaces the events 
 missed with a fresh `snapshot` that has a `dropped` count. Treat each snapshot as the
 whole state and each event as a change to it.
 
+A snapshot leaves out which application is in front and whether Mission Control is open.
+[`neru query app`](#neru-query-app) reports the application. Nothing but the two events
+reports Mission Control.
+
 #### Watch JSON keys
 
 Every key is stable.
@@ -1430,16 +1439,19 @@ Every key is stable.
 | `seq`       | every line                     | Rises by one with each event.                                         |
 | `event`     | every line                     | `snapshot`, or the event, such as `mode_enter`                        |
 | `status`    | `snapshot`                     | The `neru status --json` object                                       |
-| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `select` | The mode, named as `neru status` names it    |
+| `mode`      | `mode_enter`, `mode_exit`, `vim_state_change`, `cursor_follow_selection`, `select` | The mode, named as `neru status` names it    |
 | `vim_state` | `mode_enter` for vim, `vim_state_change` | Vim mode's state now, one of the values [`neru status`](#neru-status) lists |
+| `cursor_follow_selection` | `mode_enter` for a mode that has it, `cursor_follow_selection` | Whether the cursor follows the selection now, `true` or `false` |
 | `reason`    | `mode_exit`                    | `completed`, `switched` or `canceled`, as `NERU_REASON` has them      |
 | `action`    | `select`, and `mode_exit` when `completed` | The action the selection ran, such as `left_click`        |
 | `bundle_id` | `app_focus`                    | The application, as [`bundle_id`](configuration.md#app-identity-across-platforms-bundle_id) names it |
 | `ok`        | `config_reload`                | `true` or `false`                                                     |
+| `config_key` | `config_set`                  | The option set, such as `hints.ui.font_size`                          |
 | `on`        | `scroll_invert`, `screen_share_hide` | The state switched to, as `scroll_inverted` and `hidden_for_screen_share` report it |
 | `slot`      | `cursor_save`, `cursor_restore` | The [cursor slot](#cursor-slots)                                     |
 | `x`, `y`    | `cursor_save`, `select`        | The position saved, or the point selected or snapped to               |
 | `modifiers` | `sticky_modifiers`             | The set held now, as `sticky_modifiers` reports it                    |
+| `held_mouse_buttons` | `held_mouse_buttons`  | The set held now, as `held_mouse_buttons` reports it                  |
 | `monitor`   | `monitor_move`                 | The display moved to, as `move_monitor --name` takes it               |
 | `dropped`   | a snapshot after missed events | How many events this snapshot replaces                                |
 
@@ -1450,6 +1462,9 @@ Every key is stable.
 - **`reason`** is `switched` only when the next mode's `mode_enter` follows. A switch
   whose next mode fails to open, such as hints finding nothing to label, reports
   `canceled`.
+- **`config_key`** is the option's name only. [`neru config dump`](#neru-config-dump)
+  prints its value. `neru config set --no-reload` sends no event, and
+  `neru config reset` sends `config_reload`.
 - **`action`** is `snap` for a [snap](#neru-action-snap). It is absent when the selection
   ran none, such as for a binding with no `--action`.
 - **`dropped`** counts only the events named with `--event`. The rest can never fill the

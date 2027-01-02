@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
+	"github.com/y3owk1n/neru/v2/internal/domain/event"
 	"github.com/y3owk1n/neru/v2/internal/ports"
 )
 
@@ -15,6 +16,12 @@ type MockMousePort struct {
 	ScrollDoneFunc           func() <-chan struct{}
 	ReleaseHeldButtonsFunc   func(context.Context) error
 }
+
+// PublishTo implements ports.MousePort.
+func (m *MockMousePort) PublishTo(*event.Bus) {}
+
+// HeldMouseButtons implements ports.MousePort.
+func (m *MockMousePort) HeldMouseButtons() string { return "" }
 
 // PerformActionAtPoint implements ports.MousePort.
 func (m *MockMousePort) PerformActionAtPoint(

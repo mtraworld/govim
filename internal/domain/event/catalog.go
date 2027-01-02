@@ -50,6 +50,18 @@ var (
 			"`neru status --json`. Unset in other modes",
 		read: func(evt Event) (string, bool) { return evt.VimState, evt.VimState != "" },
 	}
+	varCursorFollowSelection = Variable{
+		Name: "NERU_CURSOR_FOLLOW_SELECTION",
+		Value: "`true` when the cursor follows the selection, else `false`. Unset in a mode " +
+			"without the setting",
+		read: func(evt Event) (string, bool) {
+			if evt.CursorFollowSelection == nil {
+				return "", false
+			}
+
+			return strconv.FormatBool(*evt.CursorFollowSelection), true
+		},
+	}
 	varReason = Variable{
 		Name: "NERU_REASON",
 		Value: "`completed` after a selection, `switched` when another mode opens in its place, " +
@@ -72,6 +84,11 @@ var (
 		Name:  "NERU_OK",
 		Value: "`true` or `false`",
 		read:  func(evt Event) (string, bool) { return strconv.FormatBool(evt.OK), true },
+	}
+	varConfigKey = Variable{
+		Name:  "NERU_CONFIG_KEY",
+		Value: "The option set, such as `hints.ui.font_size`",
+		read:  func(evt Event) (string, bool) { return evt.ConfigKey, evt.ConfigKey != "" },
 	}
 	varOn = Variable{
 		Name:  "NERU_ON",
@@ -100,6 +117,12 @@ var (
 			"Empty when none is",
 		read: func(evt Event) (string, bool) { return evt.Modifiers, true },
 	}
+	varHeldMouseButtons = Variable{
+		Name: "NERU_HELD_MOUSE_BUTTONS",
+		Value: "The set held now, such as `left,middle`, as `held_mouse_buttons` in " +
+			"`neru status --json`. Empty when none is",
+		read: func(evt Event) (string, bool) { return evt.HeldMouseButtons, true },
+	}
 	varMonitor = Variable{
 		Name:  "NERU_MONITOR",
 		Value: "The display, as `move_monitor --name` takes it",
@@ -112,7 +135,7 @@ var catalog = []Spec{
 	{
 		Name:        ModeEnter,
 		Description: "A mode opens",
-		Variables:   []Variable{varMode, varVimState},
+		Variables:   []Variable{varMode, varVimState, varCursorFollowSelection},
 	},
 	{
 		Name:        ModeExit,
@@ -123,6 +146,12 @@ var catalog = []Spec{
 		Name:        VimStateChange,
 		Description: "Vim mode changes state, such as from `normal` to `visual`",
 		Variables:   []Variable{varMode, varVimState},
+	},
+	{
+		Name: CursorFollowSelection,
+		Description: "The open mode switches whether the cursor follows the selection, such as on " +
+			"`toggle-cursor-follow-selection`",
+		Variables: []Variable{varMode, varCursorFollowSelection},
 	},
 	{
 		Name: Select,
@@ -141,6 +170,11 @@ var catalog = []Spec{
 		Name:        ConfigReload,
 		Description: "A config reload finishes, whether or not the new file loaded",
 		Variables:   []Variable{varOK},
+	},
+	{
+		Name:        ConfigSet,
+		Description: "`neru config set` changes an option of the running Neru",
+		Variables:   []Variable{varConfigKey},
 	},
 	{
 		Name:        MissionControlActivated,
@@ -177,6 +211,11 @@ var catalog = []Spec{
 		Variables:   []Variable{varModifiers},
 	},
 	{
+		Name:        HeldMouseButtons,
+		Description: "Neru starts or stops holding a mouse button",
+		Variables:   []Variable{varHeldMouseButtons},
+	},
+	{
 		Name:        MonitorMove,
 		Description: "`move_monitor` or `monitor_select` moves the cursor to another display",
 		Variables:   []Variable{varMonitor},
@@ -201,8 +240,22 @@ func Catalog() []Spec {
 // first, in hooks reference order.
 func Variables() []Variable {
 	return []Variable{
-		varEvent, varMode, varVimState, varReason, varAction, varBundleID, varOK, varOn,
-		varSlot, varX, varY, varModifiers, varMonitor,
+		varEvent,
+		varMode,
+		varVimState,
+		varCursorFollowSelection,
+		varReason,
+		varAction,
+		varBundleID,
+		varOK,
+		varConfigKey,
+		varOn,
+		varSlot,
+		varX,
+		varY,
+		varModifiers,
+		varHeldMouseButtons,
+		varMonitor,
 	}
 }
 

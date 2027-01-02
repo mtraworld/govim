@@ -266,11 +266,6 @@ func MouseDown(point image.Point, button action.MouseButton, modifiers action.Mo
 	return nil
 }
 
-// IsMouseButtonDown returns whether Neru is holding the given button down.
-func IsMouseButtonDown(button action.MouseButton) bool {
-	return heldButtons.IsDown(button)
-}
-
 // HeldMouseButtons returns every button Neru is holding down.
 func HeldMouseButtons() []action.MouseButton {
 	return heldButtons.HeldButtons()

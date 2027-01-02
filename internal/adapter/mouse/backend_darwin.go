@@ -9,11 +9,11 @@ import (
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 )
 
-func platformBackend() backend {
-	return backend{
-		isDown:     darwin.IsMouseButtonDown,
-		releaseAll: darwin.EnsureMouseUp,
-		click: func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error {
+func platformBackend() Backend {
+	return Backend{
+		HeldButtons: darwin.HeldMouseButtons,
+		ReleaseAll:  darwin.EnsureMouseUp,
+		Click: func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error {
 			switch button {
 			case action.ButtonRight:
 				return darwin.RightClickAtPoint(point, modifiers)
@@ -24,14 +24,14 @@ func platformBackend() backend {
 
 			return darwin.LeftClickAtPoint(point, modifiers)
 		},
-		down: darwin.MouseDownAtPoint,
-		up:   darwin.MouseUpAtPoint,
-		move: func(point image.Point) error {
+		Down: darwin.MouseDownAtPoint,
+		Up:   darwin.MouseUpAtPoint,
+		Move: func(point image.Point) error {
 			darwin.MoveMouse(point, false)
 
 			return nil
 		},
-		scroll:     darwin.ScrollAtCursor,
-		scrollDone: darwin.ScrollDone,
+		Scroll:     darwin.ScrollAtCursor,
+		ScrollDone: darwin.ScrollDone,
 	}
 }

@@ -277,6 +277,11 @@ func (h *handlerState) finishSelectWith(plan selectWithPlan) {
 			time.Sleep(postActionSettleDelay)
 		}
 
+		// A step may have switched the preference since the plan was made.
+		if follow := h.activeCursorFollow(); follow != nil {
+			plan.activation.CursorFollowSelection = follow
+		}
+
 		h.reactivateHintSession(
 			plan.activation,
 			plan.pendingAction,

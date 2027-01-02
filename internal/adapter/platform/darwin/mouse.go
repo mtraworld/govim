@@ -122,15 +122,15 @@ func nextClickCount(
 	))
 }
 
-// IsMouseButtonDown returns whether the given mouse button is down.
-func IsMouseButtonDown(button action.MouseButton) bool {
-	return heldButtons.IsDown(button)
+// HeldMouseButtons returns every button Neru is holding down.
+func HeldMouseButtons() []action.MouseButton {
+	return heldButtons.HeldButtons()
 }
 
 // EnsureMouseUp releases every mouse button Neru is holding. MouseUp clears a
 // button only after its release posts, so a failed release is retried next time.
 func EnsureMouseUp() {
-	for _, button := range heldButtons.HeldButtons() {
+	for _, button := range HeldMouseButtons() {
 		_ = MouseUp(button)
 	}
 }

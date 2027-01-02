@@ -154,6 +154,9 @@ type handlerState struct {
 	// as open, or idle. Both belong to setAppMode (mode_setup.go).
 	events        *event.Bus
 	publishedMode string
+	// publishedFollow is the open mode's last published cursor follow
+	// preference.
+	publishedFollow bool
 	// switchPending is set between closing the old mode and opening the next
 	// in a transition. The idle between publishes nothing. The old mode's exit
 	// is reported as switched on open, or canceled if the activation gives up.
@@ -530,6 +533,9 @@ func (h *handlerState) activateMode(activation modecmd.Activation) {
 	h.advanceCycles(&activation, modeImpl)
 
 	modeImpl.Activate(activation)
+
+	// Activating a mode that is already open can change its preference.
+	h.publishCursorFollow()
 }
 
 // advanceCycles picks the --strategy or --capture-scope cycle entry. A fresh

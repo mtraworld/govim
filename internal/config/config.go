@@ -348,11 +348,13 @@ type HooksConfig struct {
 	OnModeEnter                 StringOrStringArray `json:"onModeEnter"                 toml:"on_mode_enter"`
 	OnModeExit                  StringOrStringArray `json:"onModeExit"                  toml:"on_mode_exit"`
 	OnVimStateChange            StringOrStringArray `json:"onVimStateChange"            toml:"on_vim_state_change"`
+	OnCursorFollowSelection     StringOrStringArray `json:"onCursorFollowSelection"     toml:"on_cursor_follow_selection"`
 	OnSelect                    StringOrStringArray `json:"onSelect"                    toml:"on_select"`
 	OnAppFocus                  StringOrStringArray `json:"onAppFocus"                  toml:"on_app_focus"`
 	OnEnable                    StringOrStringArray `json:"onEnable"                    toml:"on_enable"`
 	OnDisable                   StringOrStringArray `json:"onDisable"                   toml:"on_disable"`
 	OnConfigReload              StringOrStringArray `json:"onConfigReload"              toml:"on_config_reload"`
+	OnConfigSet                 StringOrStringArray `json:"onConfigSet"                 toml:"on_config_set"`
 	OnMissionControlActivated   StringOrStringArray `json:"onMissionControlActivated"   toml:"on_mission_control_activated"`
 	OnMissionControlDeactivated StringOrStringArray `json:"onMissionControlDeactivated" toml:"on_mission_control_deactivated"`
 	OnScrollInvert              StringOrStringArray `json:"onScrollInvert"              toml:"on_scroll_invert"`
@@ -360,6 +362,7 @@ type HooksConfig struct {
 	OnCursorSave                StringOrStringArray `json:"onCursorSave"                toml:"on_cursor_save"`
 	OnCursorRestore             StringOrStringArray `json:"onCursorRestore"             toml:"on_cursor_restore"`
 	OnStickyModifiers           StringOrStringArray `json:"onStickyModifiers"           toml:"on_sticky_modifiers"`
+	OnHeldMouseButtons          StringOrStringArray `json:"onHeldMouseButtons"          toml:"on_held_mouse_buttons"`
 	OnMonitorMove               StringOrStringArray `json:"onMonitorMove"               toml:"on_monitor_move"`
 	OnScreenChange              StringOrStringArray `json:"onScreenChange"              toml:"on_screen_change"`
 	OnReady                     StringOrStringArray `json:"onReady"                     toml:"on_ready"`
@@ -375,6 +378,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnModeExit
 	case event.VimStateChange:
 		return h.OnVimStateChange
+	case event.CursorFollowSelection:
+		return h.OnCursorFollowSelection
 	case event.Select:
 		return h.OnSelect
 	case event.AppFocus:
@@ -385,6 +390,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnDisable
 	case event.ConfigReload:
 		return h.OnConfigReload
+	case event.ConfigSet:
+		return h.OnConfigSet
 	case event.MissionControlActivated:
 		return h.OnMissionControlActivated
 	case event.MissionControlDeactivated:
@@ -399,6 +406,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnCursorRestore
 	case event.StickyModifiers:
 		return h.OnStickyModifiers
+	case event.HeldMouseButtons:
+		return h.OnHeldMouseButtons
 	case event.MonitorMove:
 		return h.OnMonitorMove
 	case event.ScreenChange:

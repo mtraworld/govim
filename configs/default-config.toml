@@ -93,11 +93,13 @@ text = "#E8EEFF"
 # on_mode_enter = "exec sketchybar --trigger neru_mode MODE=\"$NERU_MODE\""
 # on_mode_exit = "exec [ \"$NERU_REASON\" = switched ] || sketchybar --trigger neru_mode MODE=idle"
 # on_vim_state_change = []              # NERU_MODE, NERU_VIM_STATE
+# on_cursor_follow_selection = []       # NERU_MODE, NERU_CURSOR_FOLLOW_SELECTION
 # on_select = []                        # NERU_MODE, NERU_ACTION, NERU_X, NERU_Y
 # on_app_focus = []
 # on_enable = []
 # on_disable = []
 # on_config_reload = []
+# on_config_set = []                    # NERU_CONFIG_KEY
 # on_mission_control_activated = []     # macOS, needs hints.detect_mission_control
 # on_mission_control_deactivated = []
 # on_scroll_invert = []                 # NERU_ON
@@ -105,6 +107,7 @@ text = "#E8EEFF"
 # on_cursor_save = []                   # NERU_SLOT, NERU_X, NERU_Y
 # on_cursor_restore = []                # NERU_SLOT
 # on_sticky_modifiers = []              # needs sticky_modifiers.enabled, NERU_MODIFIERS
+# on_held_mouse_buttons = []            # NERU_HELD_MOUSE_BUTTONS
 # on_monitor_move = []                  # NERU_MONITOR
 # on_screen_change = []
 # on_ready = []

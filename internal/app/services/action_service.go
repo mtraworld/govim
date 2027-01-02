@@ -152,6 +152,15 @@ func (s *ActionService) MoveMouseTo(
 	)
 }
 
+// HeldMouseButtons reports only the buttons held by Neru.
+func (s *ActionService) HeldMouseButtons() string {
+	if s.mouse == nil {
+		return ""
+	}
+
+	return s.mouse.HeldMouseButtons()
+}
+
 // ReleaseHeldButtons releases any mouse button Neru still holds, so an
 // interrupted drag doesn't leave a button down. Mode exit calls it. It waits
 // for any cursor animation first, or a grid drag would end part-way to its cell.

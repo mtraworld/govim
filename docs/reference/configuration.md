@@ -442,11 +442,13 @@ on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not loa
 | `on_mode_enter` | string/array | none | A mode opens |
 | `on_mode_exit` | string/array | none | A mode closes, including on the way into another one |
 | `on_vim_state_change` | string/array | none | Vim mode changes state, such as from `normal` to `visual` |
+| `on_cursor_follow_selection` | string/array | none | The open mode switches whether the cursor follows the selection, such as on `toggle-cursor-follow-selection` |
 | `on_select` | string/array | none | A step you take moves a mode's target, such as a hint label, a grid cell or a recursive grid level, or a `snap` moves the cursor |
 | `on_app_focus` | string/array | none | Another application comes to the front |
 | `on_enable` | string/array | none | Neru resumes, such as on `neru start` |
 | `on_disable` | string/array | none | Neru pauses, such as on `neru stop` |
 | `on_config_reload` | string/array | none | A config reload finishes, whether or not the new file loaded |
+| `on_config_set` | string/array | none | `neru config set` changes an option of the running Neru |
 | `on_mission_control_activated` | string/array | none | Mission Control opens. macOS only, needs `hints.detect_mission_control` |
 | `on_mission_control_deactivated` | string/array | none | Mission Control closes. macOS only, needs `hints.detect_mission_control` |
 | `on_scroll_invert` | string/array | none | Scroll inversion switches on or off |
@@ -454,6 +456,7 @@ on_config_reload = "exec [ \"$NERU_OK\" = true ] || say 'Neru config did not loa
 | `on_cursor_save` | string/array | none | `save_cursor_pos` saves a position |
 | `on_cursor_restore` | string/array | none | `restore_cursor_pos` takes a saved position, which empties its slot |
 | `on_sticky_modifiers` | string/array | none | A sticky modifier is armed or released. Needs `sticky_modifiers.enabled` |
+| `on_held_mouse_buttons` | string/array | none | Neru starts or stops holding a mouse button |
 | `on_monitor_move` | string/array | none | `move_monitor` or `monitor_select` moves the cursor to another display |
 | `on_screen_change` | string/array | none | The displays change, such as on a dock, an undock or a wake |
 | `on_ready` | string/array | none | The daemon has started and takes hotkeys |
@@ -494,17 +497,20 @@ the hooks named beside it.
 | Variable | Set for | Value |
 | -------- | ------- | ----- |
 | `NERU_EVENT` | every hook | The event, such as `mode_enter` |
-| `NERU_MODE` | `on_mode_enter`, `on_mode_exit`, `on_vim_state_change`, `on_select` | The mode, named as `neru status` names it |
+| `NERU_MODE` | `on_mode_enter`, `on_mode_exit`, `on_vim_state_change`, `on_cursor_follow_selection`, `on_select` | The mode, named as `neru status` names it |
 | `NERU_VIM_STATE` | `on_mode_enter`, `on_vim_state_change` | Vim mode's state, such as `normal` or `visual`, as `vim_state` in `neru status --json`. Unset in other modes |
+| `NERU_CURSOR_FOLLOW_SELECTION` | `on_mode_enter`, `on_cursor_follow_selection` | `true` when the cursor follows the selection, else `false`. Unset in a mode without the setting |
 | `NERU_REASON` | `on_mode_exit` | `completed` after a selection, `switched` when another mode opens in its place, else `canceled` |
 | `NERU_ACTION` | `on_mode_exit`, `on_select` | The action the selection ran, such as `left_click`, or `left_click,left_click` for a chain, or `snap` for a snap. `on_mode_exit` sees it only when `NERU_REASON` is `completed`. Unset when it ran none, such as for a binding with no `--action` |
 | `NERU_BUNDLE_ID` | `on_app_focus` | The application, as `bundle_id` names it |
 | `NERU_OK` | `on_config_reload` | `true` or `false` |
+| `NERU_CONFIG_KEY` | `on_config_set` | The option set, such as `hints.ui.font_size` |
 | `NERU_ON` | `on_scroll_invert`, `on_screen_share_hide` | `true` when switched on, else `false` |
 | `NERU_SLOT` | `on_cursor_save`, `on_cursor_restore` | The cursor slot, `default` when none was named |
 | `NERU_X` | `on_select`, `on_cursor_save` | The x of the position saved, or of the point selected |
 | `NERU_Y` | `on_select`, `on_cursor_save` | The y of the position saved, or of the point selected |
 | `NERU_MODIFIERS` | `on_sticky_modifiers` | The set held now, such as `cmd,shift`, in the spelling `--modifier` takes. Empty when none is |
+| `NERU_HELD_MOUSE_BUTTONS` | `on_held_mouse_buttons` | The set held now, such as `left,middle`, as `held_mouse_buttons` in `neru status --json`. Empty when none is |
 | `NERU_MONITOR` | `on_monitor_move` | The display, as `move_monitor --name` takes it |
 
 <!-- END GENERATED HOOK VARIABLES -->

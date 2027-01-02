@@ -7,7 +7,8 @@ type Name string
 
 const (
 	// ModeEnter is a mode becoming the active one. Mode names it. For
-	// vim, VimState is the state it opens in.
+	// vim, VimState is the state it opens in. CursorFollowSelection is the
+	// preference it opens with, nil for a mode without one.
 	ModeEnter Name = "mode_enter"
 	// ModeExit is the active mode closing. Mode and Reason say which and why.
 	// Action is the action a completed mode ran, if any.
@@ -15,6 +16,9 @@ const (
 	// VimStateChange is vim mode changing state, such as to visual. VimState is
 	// the state now.
 	VimStateChange Name = "vim_state_change"
+	// CursorFollowSelection is the open mode's preference changing. The field
+	// of the same name is the value now.
+	CursorFollowSelection Name = "cursor_follow_selection"
 	// Select is a user step that moves a mode's target: a hint label, a grid
 	// cell or subgrid key, a recursive grid level, a bisect cut. Opening,
 	// refreshing or moving a mode publishes none. Point is where the target is
@@ -30,6 +34,8 @@ const (
 	// ConfigReload is a configuration reload finishing. OK says whether it
 	// took.
 	ConfigReload Name = "config_reload"
+	// ConfigSet is `neru config set` applying an option. ConfigKey names it.
+	ConfigSet Name = "config_set"
 	// MissionControlActivated is Mission Control opening. macOS only.
 	MissionControlActivated Name = "mission_control_activated"
 	// MissionControlDeactivated is Mission Control closing. macOS only.
@@ -47,6 +53,8 @@ const (
 	// StickyModifiers is the set of sticky modifiers changing. Modifiers is the
 	// set now, empty when none is held.
 	StickyModifiers Name = "sticky_modifiers"
+	// HeldMouseButtons reports the full set Neru holds after a change.
+	HeldMouseButtons Name = "held_mouse_buttons"
 	// MonitorMove is the cursor moving to another display through
 	// move_monitor or monitor_select. Monitor is the display's name.
 	MonitorMove Name = "monitor_move"
@@ -102,6 +110,10 @@ type Event struct {
 	Point     image.Point
 	Modifiers string
 	Monitor   string
+
+	CursorFollowSelection *bool
+	ConfigKey             string
+	HeldMouseButtons      string
 }
 
 // Env is the environment an event's exec steps see. It has NERU_EVENT plus
