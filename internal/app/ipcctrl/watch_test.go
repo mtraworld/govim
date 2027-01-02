@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"image"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +25,12 @@ import (
 
 // eventSnapshot is the event name of a snapshot line.
 const eventSnapshot = "snapshot"
+
+// Keys a status and a watch line share.
+const (
+	keyVimState         = "vim_state"
+	keyHeldMouseButtons = "held_mouse_buttons"
+)
 
 // watchController is a controller whose watch streams bus.
 func watchController(bus *event.Bus) *ipcctrl.Controller {
@@ -112,7 +120,7 @@ func TestController_WatchStatusFirst(t *testing.T) {
 
 	status, isMap := snapshot["status"].(map[string]any)
 	if !isMap || status["mode"] != "idle" || status["enabled"] != true ||
-		status["held_mouse_buttons"] != "" {
+		status[keyHeldMouseButtons] != "" {
 		t.Fatalf(
 			"snapshot status = %v, want the status neru status --json prints",
 			snapshot["status"],
@@ -324,7 +332,7 @@ func TestController_WatchEventFields(t *testing.T) {
 		{
 			name: "entering vim includes its initial state",
 			evt:  event.Event{Name: event.ModeEnter, Mode: domain.ModeNameVim, VimState: "normal"},
-			want: map[string]any{keyMode: domain.ModeNameVim, "vim_state": "normal"},
+			want: map[string]any{keyMode: domain.ModeNameVim, keyVimState: "normal"},
 		},
 		{
 			name: "only the vim state changed",
@@ -333,7 +341,7 @@ func TestController_WatchEventFields(t *testing.T) {
 				Mode:     domain.ModeNameVim,
 				VimState: "visual",
 			},
-			want: map[string]any{keyMode: domain.ModeNameVim, "vim_state": "visual"},
+			want: map[string]any{keyMode: domain.ModeNameVim, keyVimState: "visual"},
 		},
 		{
 			name: "mode opened with the cursor held",
@@ -400,12 +408,12 @@ func TestController_WatchEventFields(t *testing.T) {
 		{
 			name: "multiple held buttons",
 			evt:  event.Event{Name: event.HeldMouseButtons, HeldMouseButtons: "left,right"},
-			want: map[string]any{"held_mouse_buttons": "left,right"},
+			want: map[string]any{keyHeldMouseButtons: "left,right"},
 		},
 		{
 			name: "last button released",
 			evt:  event.Event{Name: event.HeldMouseButtons},
-			want: map[string]any{"held_mouse_buttons": ""},
+			want: map[string]any{keyHeldMouseButtons: ""},
 		},
 		{
 			name: "monitor moved",
@@ -446,5 +454,36 @@ func TestController_WatchEventFields(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A watch reads a snapshot, then only events. When a status key changes with no
+// event, a status bar keeps showing the old value.
+func TestStatusData_KeysHaveEvents(t *testing.T) {
+	// The events that change each key. Empty means it is fixed while Neru runs.
+	changedBy := map[string][]event.Name{
+		"bisect_enabled":          {event.ConfigReload, event.ConfigSet},
+		"capabilities":            {},
+		"config":                  {event.ConfigReload},
+		"cursor_follow_selection": {event.ModeEnter, event.ModeExit, event.CursorFollowSelection},
+		"enabled":                 {event.Enable, event.Disable},
+		"grid_enabled":            {event.ConfigReload, event.ConfigSet},
+		keyHeldMouseButtons:       {event.HeldMouseButtons},
+		"hidden_for_screen_share": {event.ScreenShareHide},
+		"hints_enabled":           {event.ConfigReload, event.ConfigSet},
+		"mode":                    {event.ModeEnter, event.ModeExit},
+		"profile":                 {},
+		"recursive_grid_enabled":  {event.ConfigReload, event.ConfigSet},
+		"saved_cursor_slots":      {event.CursorSave, event.CursorRestore},
+		"scroll_inverted":         {event.ScrollInvert},
+		"sticky_modifiers":        {event.StickyModifiers},
+		keyVimState:               {event.ModeEnter, event.ModeExit, event.VimStateChange},
+	}
+
+	for field := range reflect.TypeFor[ipc.StatusData]().Fields() {
+		key, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if _, listed := changedBy[key]; !listed {
+			t.Errorf("status key %q names no event that changes it", key)
+		}
 	}
 }

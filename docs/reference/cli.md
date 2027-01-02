@@ -1426,6 +1426,10 @@ event, except when the reader falls behind. Then the daemon replaces the events 
 missed with a fresh `snapshot` that has a `dropped` count. Treat each snapshot as the
 whole state and each event as a change to it.
 
+A snapshot leaves out which application is in front and whether Mission Control is open.
+[`neru query app`](#neru-query-app) reports the application. Nothing but the two events
+reports Mission Control.
+
 #### Watch JSON keys
 
 Every key is stable.
