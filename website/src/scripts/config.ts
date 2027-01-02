@@ -132,6 +132,10 @@ function join(into: Section[], section: Section) {
 // Two for the same app are one.
 type Item = { name: string; app?: string; sections: Section[] };
 
+// Whether an example has this hotkey table with nothing in it, which turns off
+// the default keys. That only works while the table stays empty.
+const clears = (block: Block, head: string) => head.endsWith('hotkeys]') && parse(block).some((s) => s.head === head && !s.entries.length);
+
 // Everything as one file.
 export function merge(chosen: Map<string, Pick>, extra: Block[]): Section[] {
   const tables: Section[] = [...compile(chosen, os())].map(([table, lines]) => ({
@@ -151,12 +155,14 @@ export function merge(chosen: Map<string, Pick>, extra: Block[]): Section[] {
       join(item?.sections ?? tables, section);
     }
   }
+  const empty = (t: Section) => extra.some((block) => clears(block, t.head));
+  for (const t of tables) if (empty(t)) t.entries = [];
   // A key for another way to open hints takes the default one away.
   const hotkeys = tables.find((t) => t.head === '[hotkeys]');
   const moved = hotkeys?.entries.find((e) => /^"hints\b/.test(e.value));
   const named = hotkeys?.entries.some((e) => e.name === `"${hintsKey}"` || /^"hints"/.test(e.value));
   if (os() !== 'linux' && moved && !named) hotkeys!.entries.unshift({ name: `"${hintsKey}"`, value: '"hints"', from: moved.from });
-  return [...tables.filter((t) => t.entries.length), ...items.flatMap((i) => i.sections)];
+  return [...tables.filter((t) => t.entries.length || empty(t)), ...items.flatMap((i) => i.sections)];
 }
 
 export const sections = () => merge(active(), blocks);
@@ -172,7 +178,13 @@ const bare = (value: string) => value.replace(/^((?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*
 function taken(asked: Section[], id: string): string {
   const all = sections();
   const byOwner = new Map<string, string[]>();
+  const empty = new Set<string>();
   for (const { head, entries } of asked) {
+    const clearing = entries.length && blocks.find((b) => clears(b, head));
+    if (clearing) {
+      empty.add(`"${clearing.title}" keeps ${head} empty, so the keys there are left out.`);
+      continue;
+    }
     for (const e of entries) {
       const set = all.find((t) => t.head === head)?.entries.find((o) => same(head, o, e));
       if (!set || set.from === id || bare(set.value) === bare(e.value)) continue;
@@ -184,14 +196,14 @@ function taken(asked: Section[], id: string): string {
       byOwner.set(owner, [...(byOwner.get(owner) ?? []), e.name.replaceAll('"', '')]);
     }
   }
-  return [...byOwner].map(([owner, names]) => `${owner} sets ${names.join(' and ')} instead.`).join(' ');
+  return [...empty, ...[...byOwner].map(([owner, names]) => `${owner} sets ${names.join(' and ')} instead.`)].join(' ');
 }
 export const blockTaken = (block: Block) => taken(parse(block).filter((s) => !s.head.startsWith('[[')), block.id);
 export function featureTaken(id: string): string {
   const pick = active().get(id);
   // The mode keys step aside for a key the reader gave to something else, and
   // the line for plain hints is only there when nothing else has that key.
-  if (!pick || id === 'modes') return '';
+  if (!pick || (id === 'modes' && !blocks.some((b) => clears(b, '[hotkeys]')))) return '';
   const own = merge(new Map([[id, pick]]), []).map((s) => ({ ...s, entries: s.entries.filter((e) => e.value !== '"hints"') }));
   return taken(own, id);
 }
