@@ -13,7 +13,7 @@ import (
 // niriOriginSource reads the origin from niri. It is the output's logical
 // origin plus layout.tile_pos_in_workspace_view plus
 // layout.window_offset_in_tile (the border). Tiled windows get a tile position
-// only from niri#4711 (after 26.04). Older niri gives them no origin
+// only from niri#4711 (26.12). Older niri gives them no origin
 // (niri#2381).
 type niriOriginSource struct {
 	logger *zap.Logger

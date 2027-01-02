@@ -11,14 +11,10 @@ import (
 // Why an option's platform column is narrower than every platform. Users read
 // these in the load warning and the published table, so they name the gap.
 const (
-	noteScreenShareHide = "hiding the overlay from a screen share is an NSWindow sharing level " +
-		"on macOS and a display affinity on Windows, with no X11 or Wayland counterpart"
-	noteMacOSSurfaces = "the menu bar, the Dock, Notification Center, Stage Manager, " +
-		"picture-in-picture and the screen-capture chrome are macOS surfaces with no counterpart"
-	noteMissionControl = "Mission Control is a macOS concept, so the detection never fires " +
-		"and the hooks never run"
-	noteGridPrewarm = "only the darwin grid overlay prewarms its layers, and the other backends " +
-		"draw on demand"
+	noteScreenShareHide = "only macOS and Windows can keep a window out of a screen share"
+	noteMacOSSurfaces   = "it is for a part of the macOS desktop, such as the menu bar or the Dock"
+	noteMissionControl  = "Mission Control is part of macOS, so there is nothing to detect elsewhere"
+	noteGridPrewarm     = "only macOS draws the grid ahead of time. The others draw it when it opens"
 )
 
 // captureScopeOptions are every capture_scope path. Declared everywhere. A

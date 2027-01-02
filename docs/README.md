@@ -1,25 +1,34 @@
 # Neru documentation
 
-New to Neru? Read **Start here** in order. Each guide covers one task. The
-concepts pages explain how Neru works. The reference lists all options and
-commands for lookup.
+New to Neru? Read the three pages under **Start here** in order. After that,
+look up what you need:
+
+| You want to | Go to |
+| :---------- | :---- |
+| Copy a config that does one thing | [Recipes](guide/recipes.md) |
+| Get hints in an app that shows few or none | [Better hints](guide/hints.md) |
+| Fix something that does not work | [Troubleshooting](guide/troubleshooting.md) |
+| Look up an option or a command | [Configuration](reference/configuration.md), [CLI](reference/cli.md) |
+| Know what works on your system | [Platform support](reference/platform-support.md) |
 
 ## Start here
 
 - [Installation](guide/installation.md): install, update and remove Neru.
-- [Getting started](guide/getting-started.md): start the daemon, grant
-  permissions and bind your first hotkey.
+- [Getting started](guide/getting-started.md): from a fresh install to your
+  first click.
 - [Using Neru](guide/using-neru.md): a ten-minute tour of each mode.
 
-## Guides
+<a id="guides"></a><a id="concepts"></a>
 
-- [Configuring Neru](guide/configuring.md): where the config lives and how to
-  apply changes.
+## Customize
+
+- [Configuring Neru](guide/configuring.md): create the config file, change it
+  and apply the changes.
 - [Recipes](guide/recipes.md): ready-to-copy configs for common goals.
-- [Scripting](guide/scripting.md): drive Neru from scripts and other hotkey
-  tools, with hooks, the event stream, queries and targets you supply.
-- [Build on Neru](guide/integrations.md): which interface to use for a status
-  bar, a launcher, voice control or a Go program.
+- [Better hints](guide/hints.md): for apps with too few hints, or too many.
+- [How bindings work](concepts/bindings.md): write your own hotkeys.
+- [Key remappers](guide/key-remappers.md): use Neru with kanata, keyd and
+  others.
 
 ## Linux
 
@@ -27,28 +36,38 @@ commands for lookup.
 - [Linux desktops](guide/linux-desktops.md): notes for KDE Plasma, COSMIC,
   wlroots compositors, GNOME and X11.
 
-## Concepts
+## Automate
 
-- [How bindings work](concepts/bindings.md): what a binding can run, and which
-  one handles a key.
-- [Glossary](concepts/glossary.md): the words these docs use.
-
-## Reference
-
-- [Configuration](reference/configuration.md): every option in `config.toml`.
-- [CLI](reference/cli.md): every `neru` command and flag.
-- [IPC protocol](reference/ipc.md): the JSON format the CLI and daemon speak,
-  its versioning, JSON schemas and the Go client.
-- [Platform support](reference/platform-support.md): what works on macOS,
-  Linux and Windows.
+- [Scripting](guide/scripting.md): drive Neru from scripts, hooks and other
+  hotkey tools.
+- [Build on Neru](guide/integrations.md): which interface to use for a status
+  bar, a launcher, voice control or a Go program.
+- [Use an AI agent](guide/ai-agents.md): have a coding agent set up Neru or
+  answer questions about it.
 
 ## Help
 
 - [Troubleshooting](guide/troubleshooting.md): symptoms, causes and fixes.
 
+## Reference
+
+- [Configuration](reference/configuration.md): every option in `config.toml`.
+- [CLI](reference/cli.md): every `neru` command and flag.
+- [IPC protocol](reference/ipc.md): the JSON format the CLI and daemon use,
+  its versioning, JSON schemas and the Go client.
+- [Platform support](reference/platform-support.md): what works on macOS,
+  Linux and Windows.
+- [Other ways to install](guide/install-other.md): oku, Nix, prebuilt binaries
+  and building from source.
+- [Install script](reference/install-script.md): its flags, the files it writes
+  and how to remove them by hand.
+- [Glossary](concepts/glossary.md): the words these docs use.
+
 ## Project
 
 - [Roadmap](project/roadmap.md): what comes next.
+- [Similar tools](project/comparison.md): how Neru compares with Homerow,
+  Mouseless, warpd and others.
 - [Community projects](project/community-projects.md): tools and setups built
   with Neru.
 - [Community configurations](project/showcases.md): setups shared by users.

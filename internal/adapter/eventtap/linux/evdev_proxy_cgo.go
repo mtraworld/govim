@@ -650,7 +650,7 @@ func (p *evdevProxy) failOpen(err error) {
 			"Another process grabbed a neru proxy device, which a key remapper's device " +
 				"auto-detect does; released the keyboards to the compositor so your keys and " +
 				"remaps work, mode keyboard capture is off until the daemon restarts. Exclude " +
-				"the neru- devices in the remapper's config (docs/guide/linux.md)",
+				"the neru- devices in the remapper's config (docs/guide/key-remappers.md)",
 		)
 
 		return

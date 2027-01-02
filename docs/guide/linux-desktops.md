@@ -83,9 +83,10 @@ if it has the protocols under
 
 ### Setup
 
-Follow [Linux setup](linux.md#setup-steps), including the `input` group and
-the `/dev/uinput` rule. What breaks without them is in
+Nothing beyond [Linux setup](linux.md#setup-steps), including its `input` group
+and `/dev/uinput` rule. What breaks without them is in
 [Running without the permissions](linux.md#running-without-the-permissions).
+Next, [bind your first hotkey](getting-started.md#linux-1).
 
 ### Hints in native apps are offset
 
@@ -93,11 +94,10 @@ Hints read window positions from the compositor.
 
 - **Sway, scroll, Hyprland, niri, Umbriel:** the compositor reports positions,
   so hints line up.
-- **niri tiled windows:** niri 26.04 and earlier report no position for them
-  ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints are
-  misaligned. Floating and fullscreen windows are fine. Releases after 26.04
-  report tiled windows too
-  ([niri#4711](https://github.com/niri-wm/niri/pull/4711)), and hints line up.
+- **niri before 26.12:** it reports no position for tiled windows
+  ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints there are
+  offset. Floating and fullscreen windows are fine. Update to 26.12 or later to
+  fix it.
 - **River, Wayfire, labwc, mango, Budgie:** Neru can read which monitor a
   window is on, but not where on it. Hints in native apps line up when the
   window starts at the monitor's top left corner, and are offset otherwise. On
@@ -106,18 +106,18 @@ Hints read window positions from the compositor.
 
 On River, Wayfire, labwc, mango and Budgie, `--capture-scope window` covers the
 window's whole monitor, as `focused_screen` does, and logs a warning. This
-applies to grid modes, `vision`, `contour` and `segment` alike. niri 26.04 and
-earlier do the same for tiled windows. Without `foreign-toplevel` on Wayfire,
+applies to grid modes, `vision`, `contour` and `segment` alike. niri before
+26.12 does the same for tiled windows. Without `foreign-toplevel` on Wayfire,
 both scopes use the display under the cursor, and with several displays Neru
 shows one notification. `neru query window` and `move_mouse --window` refuse.
 Grid modes with the default screen scope are not affected. See also
-[Known gaps](../reference/platform-support.md#known-gaps).
+[Hints in the wrong place](../reference/platform-support.md#hints-in-the-wrong-place).
 
 ## X11 sessions
 
-`[hotkeys]` work with no compositor binding or device permission. The
-backend's limits, such as no modifier passthrough, are in the
-[capability matrix](../reference/platform-support.md#capability-matrix).
+`[hotkeys]` work with no compositor binding or device permission. What
+X11 cannot do is under
+[Desktops compared](../reference/platform-support.md#desktops-compared).
 
 ## GNOME (Wayland)
 
@@ -166,33 +166,70 @@ startup, or a warning naming the `input` group.
 
 ### Compositor bindings
 
+These use the full path of the binary. A compositor often does not have
+`~/.local/bin` on its `PATH`, and a key bound to plain `neru hints` then does
+nothing. If you installed Neru another way, `command -v neru` prints its path.
+
+Sway, and i3 on X11:
+
 ```sway
-# Sway: ~/.config/sway/config
-bindsym $mod+Shift+h exec neru hints
-bindsym $mod+Shift+g exec neru grid
-bindsym $mod+Shift+s exec neru scroll
+# ~/.config/sway/config or ~/.config/i3/config
+bindsym $mod+Shift+h exec ~/.local/bin/neru hints
+bindsym $mod+Shift+g exec ~/.local/bin/neru grid
+bindsym $mod+Shift+s exec ~/.local/bin/neru scroll
 ```
+
+Hyprland 0.55 and later:
+
+```lua
+-- ~/.config/hypr/hyprland.lua
+local neru = os.getenv("HOME") .. "/.local/bin/neru "
+hl.bind("SUPER + SHIFT + H", hl.dsp.exec_cmd(neru .. "hints"))
+hl.bind("SUPER + SHIFT + G", hl.dsp.exec_cmd(neru .. "grid"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(neru .. "scroll"))
+```
+
+Hyprland 0.54 and earlier:
 
 ```hyprlang
-# Hyprland: ~/.config/hypr/hyprland.conf
-bind = $mod SHIFT, H, exec, neru hints
-bind = $mod SHIFT, G, exec, neru grid
-bind = $mod SHIFT, S, exec, neru scroll
+# ~/.config/hypr/hyprland.conf
+bind = SUPER SHIFT, H, exec, ~/.local/bin/neru hints
+bind = SUPER SHIFT, G, exec, ~/.local/bin/neru grid
+bind = SUPER SHIFT, S, exec, ~/.local/bin/neru scroll
 ```
 
+niri:
+
 ```kdl
-// niri: ~/.config/niri/config.kdl
-binds {
-    Mod+Shift+H { spawn-sh "neru hints"; }
-    Mod+Shift+G { spawn-sh "neru grid"; }
-    Mod+Shift+S { spawn-sh "neru scroll"; }
-    Mod+Shift+R { spawn-sh "neru recursive_grid"; }
-}
+// ~/.config/niri/config.kdl, inside the binds block you already have
+Mod+Shift+H { spawn-sh "$HOME/.local/bin/neru hints"; }
+Mod+Shift+G { spawn-sh "$HOME/.local/bin/neru grid"; }
+Mod+Shift+S { spawn-sh "$HOME/.local/bin/neru scroll"; }
+```
+
+River 0.3, also called river-classic:
+
+```bash
+# ~/.config/river/init
+riverctl map normal Super+Shift H spawn "$HOME/.local/bin/neru hints"
+riverctl map normal Super+Shift G spawn "$HOME/.local/bin/neru grid"
+riverctl map normal Super+Shift S spawn "$HOME/.local/bin/neru scroll"
+```
+
+labwc:
+
+```xml
+<!-- ~/.config/labwc/rc.xml, inside <keyboard> -->
+<keybind key="W-S-h">
+  <action name="Execute" command="~/.local/bin/neru hints" />
+</keybind>
 ```
 
 On KDE Plasma, add them in **System Settings > Keyboard > Shortcuts** with
-**Add New > Command or Script**. Use the binary's full path, such as
-`/home/<you>/.local/bin/neru hints`.
+**Add New > Command or Script**, such as `/home/<you>/.local/bin/neru hints`.
+
+On GNOME, use **Settings > Keyboard > View and Customize Shortcuts > Custom
+Shortcuts** with the same full path. Modes still need the `input` group there.
 
 ## Checking compositor protocols
 

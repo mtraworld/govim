@@ -1,9 +1,12 @@
 # Configuring Neru
 
-How to create, edit and apply your Neru config. Neru reads one TOML file. Any
-option the file leaves out keeps its built-in default, so write only what you
-want to change. All options are in the
-[configuration reference](../reference/configuration.md).
+Neru reads one TOML file. Any option the file leaves out keeps its built-in
+default, so write only what you want to change. The short version:
+
+1. Run `neru config init` once to create the file.
+2. Edit it. Copy from [Recipes](recipes.md), or look an option up in the
+   [configuration reference](../reference/configuration.md).
+3. Run `neru config validate`, then `neru config reload`.
 
 ## Create the file
 
@@ -11,35 +14,34 @@ want to change. All options are in the
 neru config init
 ```
 
-This writes each option with its default value, to the first path in
-[Where Neru looks for the file](#where-neru-looks-for-the-file) that applies to
-you. You can delete the lines you do not change.
+This writes `config.toml` with each option at its default value, in
+`~/.config/neru/` on macOS and Linux and in `%APPDATA%\neru\` on Windows. If
+`XDG_CONFIG_HOME` is set, it goes in `neru/` there instead. You can delete the
+lines you do not change.
 
-On Linux the `[hotkeys]` table is commented out. See
+To open the file on macOS, run `open -t ~/.config/neru/config.toml`.
+
+You can also start from an empty file, since a small one is enough. This one makes hints click as soon as you type a label,
+and changes the letters they use:
+
+```toml
+[hotkeys]
+"Primary+Shift+Space" = "hints --action left_click"
+
+[hints]
+hint_characters = "asdfjkl"
+```
+
+A table such as `[hotkeys]`, and a key in it, may each appear only once. In the
+full file, change the line that is there instead of adding a second one.
+
+On Linux the `[hotkeys]` table in the new file is commented out. See
 [Bind your first hotkey](getting-started.md#bind-your-first-hotkey). The flags
 are under [`neru config init`](../reference/cli.md#neru-config-init).
 
-The file starts with a `#:schema` line, which lets Taplo and the Even Better
-TOML extension complete keys and flag mistakes. See
+The file starts with a `#:schema` line. Editors with Taplo or the Even Better
+TOML extension use it to complete keys and flag mistakes. See
 [Editor support](../reference/configuration.md#editor-support).
-
-## Where Neru looks for the file
-
-At launch Neru uses the first of these that exists:
-
-1. `$XDG_CONFIG_HOME/neru/config.toml` when `XDG_CONFIG_HOME` is set, on any
-   platform, otherwise `%APPDATA%\neru\config.toml` on Windows
-2. `~/.config/neru/config.toml`, so a dotfiles config works on Windows as-is
-3. `~/.neru.toml`
-4. `neru.toml` in the current directory
-5. `config.toml` in the current directory
-
-`neru launch -c /path/to/config.toml` skips the search. Neru reads a file
-outside this list, such as one written with `neru config init -c PATH`, only
-when you pass the same `-c` to `neru launch`. The login service runs plain
-`neru launch`, so it reads only this list.
-
-`neru status --json | jq -r .config` shows which file the running daemon read.
 
 ## Apply your changes
 
@@ -102,6 +104,24 @@ neru config dump | jq -r 'def p: if type == "object" and (.light | type) != "str
 - `config set` and `config reset` also work as hotkey steps, so one key can
   switch a setting. See [Recipes](recipes.md#switch-grid-layouts-with-one-key).
 
+## Where Neru looks for the file
+
+At launch Neru uses the first of these that exists:
+
+1. `$XDG_CONFIG_HOME/neru/config.toml` when `XDG_CONFIG_HOME` is set, on any
+   platform, otherwise `%APPDATA%\neru\config.toml` on Windows
+2. `~/.config/neru/config.toml`, so a dotfiles config works on Windows as-is
+3. `~/.neru.toml`
+4. `neru.toml` in the current directory
+5. `config.toml` in the current directory
+
+`neru launch -c /path/to/config.toml` skips the search. Neru reads a file
+outside this list, such as one written with `neru config init -c PATH`, only
+when you pass the same `-c` to `neru launch`. The login service runs plain
+`neru launch`, so it reads only this list.
+
+`neru status --json | jq -r .config` shows which file the running daemon read.
+
 ## How the layers combine
 
 Each layer overrides the one before it:
@@ -115,9 +135,7 @@ Each layer overrides the one before it:
 To drop all `neru config set` changes, delete the override file and run
 `neru config reload`.
 
-## Next steps
-
-- [Recipes](recipes.md) for ready-made configs.
-- [How bindings work](../concepts/bindings.md) before writing your own
-  hotkey tables.
-- [Configuration reference](../reference/configuration.md) for all options.
+<a id="next-steps"></a>
+Next, copy something from [Recipes](recipes.md). Read
+[How bindings work](../concepts/bindings.md) before you write your own hotkey
+tables.

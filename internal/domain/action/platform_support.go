@@ -4,8 +4,7 @@ import "github.com/y3owk1n/neru/v2/internal/domain/parity"
 
 // Why an action's platform column is narrower than every platform.
 const (
-	noteCursorVisibility = "Windows has no equivalent, and a Wayland client may not hide another " +
-		"client's cursor (Wayland is the main Linux stack)"
+	noteCursorVisibility = "Windows and Wayland do not let a program hide the cursor over other apps"
 )
 
 // PlatformSupport declares, for every action name, the platforms where it does

@@ -34,18 +34,17 @@ const (
 // separator joins the modes that accept a flag.
 const separator = " · "
 
-// Table renders every mode flag as one entry, in vocabulary order. Each entry
-// is a linkable heading, a line of facts (shorthand, value, modes) and the
-// flag's help text. Entries, since a table of long descriptions is unreadable
-// on a narrow screen.
+// Table renders which flags each mode takes, then every mode flag as one
+// entry, in vocabulary order. Each entry is a linkable heading, a line of facts
+// (shorthand, value, modes) and the flag's help text. Entries, since a table of
+// long descriptions is unreadable on a narrow screen.
 func Table() string {
 	var out strings.Builder
 
-	for index, descriptor := range modecmd.All() {
-		if index > 0 {
-			out.WriteString("\n")
-		}
+	out.WriteString(byMode())
 
+	for _, descriptor := range modecmd.All() {
+		out.WriteString("\n")
 		fmt.Fprintf(&out, "#### `%s`\n\n", descriptor.Name().Long())
 		fmt.Fprintf(
 			&out,
@@ -55,6 +54,34 @@ func Table() string {
 			modes(descriptor),
 		)
 		fmt.Fprintf(&out, "%s\n", sentence(descriptor.Usage()))
+	}
+
+	return out.String()
+}
+
+// byMode renders one row per mode, linking each flag it takes to its entry.
+func byMode() string {
+	var out strings.Builder
+
+	out.WriteString("| Mode | Flags it takes |\n| ---- | ---- |\n")
+
+	for _, mode := range modecmd.Modes() {
+		var flags []string
+
+		for _, descriptor := range modecmd.All() {
+			if descriptor.AcceptedBy(mode) {
+				long := descriptor.Name().Long()
+				flags = append(flags, "[`"+long+"`](#"+long+")")
+			}
+		}
+
+		// Idle takes none.
+		if len(flags) == 0 {
+			continue
+		}
+
+		name := domain.ModeString(mode)
+		fmt.Fprintf(&out, "| [`%s`](#neru-%s) | %s |\n", name, name, strings.Join(flags, ", "))
 	}
 
 	return out.String()

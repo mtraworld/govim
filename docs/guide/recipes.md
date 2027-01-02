@@ -1,8 +1,17 @@
 # Recipes
 
-Ready-to-copy configs for common goals. Add one to your `config.toml`, then
-run `neru config reload`. The launcher keys are examples, so change them to
-suit you.
+Examples to copy into `config.toml`. Add one, then run `neru config reload`.
+Change the keys to suit you. If you have no config file yet, see
+[Configuring Neru](configuring.md).
+
+> [!IMPORTANT]
+> A `[hotkeys]` line that only opens a mode replaces that mode's default hotkey.
+> It does not add a second one. To keep the default too, add a line for it.
+
+A table and a key may each appear only once, or the file fails to parse. The file
+`neru config init` writes already has most of them. So if it has the table a
+recipe names, such as `[hotkeys]`, put the lines there. If it has the same key,
+change that line.
 
 ## Clicking
 
@@ -14,12 +23,8 @@ suit you.
 "Primary+Shift+R"     = "hints --action right_click"   # context menu
 ```
 
-A `[hotkeys]` entry whose only step opens a mode replaces that mode's default
-launcher, listed under
-[Global hotkeys](../reference/configuration.md#global-hotkeys). It does not add a
-second one. So plain `hints` is gone even with only the second line. To keep it,
-bind it again, such as `"Primary+Shift+H" = "hints"`. Every single-step
-launcher on this page replaces a default this way.
+Either line on its own replaces plain `hints`. To keep that too, give it another
+key, such as `"Primary+Shift+H" = "hints"`.
 
 ### Click with Return
 
@@ -136,45 +141,16 @@ with absolute coordinates also works.
 
 ### Search hints by text
 
-Filter hints by element text. Press `/` (`action search_hints`) in hints mode,
-or open hints with search showing:
+Press `/` in hints mode to filter the labels by text, or open hints with search
+showing:
 
 ```toml
 [hotkeys]
 "Primary+Shift+Space" = "hints --search"
 ```
 
-- Typing filters by element title, description or value. `Space` is allowed.
-  Type text in another script by its romanization, so `shenzhen` finds 深圳
-  and `boris` finds Борис.
-- The initials of words match too. Each letter matches the start of the next
-  word or the letter right after the one before it, so `sas` finds "Save As",
-  `orf` finds "openRecentFile" and `sz` finds 深圳.
-- `Return` takes the best match. That is a full-title match, then a title that
-  starts with the text, then a word that does, then initials, and last a match
-  inside a word.
-- A label typed after a space narrows the matches to that label. `save a`
-  keeps the `save` matches whose label starts with `A`, along with any text
-  still matching `save a`. Once one is left, `Return` acts on it.
-
-  With `--confirm-on-label`, it acts as soon as one is left, without
-  `Return`. A single match by text alone still waits for `Return`. To turn
-  this on only for searches opened with `/`, bind
-  `"/" = "action search_hints --confirm-on-label"` under `[hints.hotkeys]`.
-- `Backspace` deletes a character. `Escape` cancels and restores all hints.
-- After `Return` closes the search, `Tab` (`action cycle_hint`) moves between the
-  matches without running the action.
-
-`Return` closes the search. What else it does depends on the matches:
-
-| Matches | With `--action`                                   | Without `--action`                      |
-| ------- | ------------------------------------------------- | --------------------------------------- |
-| None    | Every hint comes back                             | Every hint comes back                   |
-| One     | Moves the cursor to it and runs the action        | Moves the cursor to it                  |
-| Several | The matches keep their labels, so type one        | Moves the cursor to the best match      |
-
-Search needs element text, so it does not work with the `contour` or `segment`
-strategy.
+What matches, and what `Return` does, is in
+[Better hints](hints.md#search-hints-by-text).
 
 ### Wait for a page to load before hints redraw
 
@@ -194,61 +170,18 @@ These keys merge over `[hints.hotkeys]` for Brave only. Other modes'
 
 ### Find a missing role and add it
 
-An app may report something you can click under a role that
-[`clickable_roles`](../reference/configuration.md#clickable-roles) leaves out,
-such as an image or plain text. Find that role, then add it for that app only.
+<a id="inspect-an-apps-accessibility-tree-macos"></a>
+When an app leaves something without a hint, add its role for that app. Finder,
+for example, reports the files in icon view as images:
 
-1. Try the likely roles. `--role` applies to one run and changes no config.
-   Switch to the app during the sleep:
+```toml
+[[hints.app_configs]]
+bundle_id = "com.apple.finder"
+additional_clickable_roles = ["image"]
+```
 
-   ```bash
-   sleep 3; neru hints --role image
-   ```
-
-   Try `static_text` and `heading` too. `neru roles` lists the rest.
-
-2. If none of them hints the element, look its role up in the accessibility
-   tree. On macOS, use one of
-   [these inspectors](#inspect-an-apps-accessibility-tree-macos). On Linux, use
-   Accerciser. On Windows, use Accessibility Insights. Write a role that
-   `neru roles` does not list with its
-   [prefix](../reference/configuration.md#native-roles), as in
-   `ax:AXDateTimeArea`.
-
-3. Get the app's `bundle_id`. Switch to the app during the sleep again:
-
-   ```bash
-   sleep 3; neru query app
-   ```
-
-4. Add the role for that app. Neru refuses two `[[hints.app_configs]]` entries
-   for one app, so if you already have one, add the role there. Finder, for
-   example, reports the files in icon view as images:
-
-   ```toml
-   [[hints.app_configs]]
-   bundle_id = "com.apple.finder"
-   additional_clickable_roles = ["image"]
-   ```
-
-5. Run `neru config reload` and show hints in the app again.
-
-Avoid adding `static_text` or `image` to the global `clickable_roles`. Most
-apps use them for things you cannot click, and each one would get a label.
-
-If the role is right and the element still has no hint, try
-`ignore_clickable_check = true` in the same entry. If the element is not in the
-accessibility tree at all, no role can reach it. Use a
-[hint strategy](../reference/configuration.md#hints) that reads the screen, such
-as `segment`.
-
-### Inspect an app's accessibility tree (macOS)
-
-Find an element's role and text for `clickable_roles` or `--role` with one of:
-
-- **UIElementInspector**, an Apple sample app that needs no Xcode:
-  [UIElementInspector.zip](https://developer.apple.com/library/mac/samplecode/UIElementInspector/UIElementInspector.zip)
-- **Accessibility Inspector**, under **Xcode > Open Developer Tool**
+How to find the role and the `bundle_id` is in
+[Better hints](hints.md#find-a-missing-role-and-add-it).
 
 ## Cursor
 
@@ -356,8 +289,8 @@ held:
 enabled = true
 ```
 
-A step keeps to the same row or column before it jumps to a nearer element
-beside it. It never stops on the container around the current element. Avoid
+Each press prefers the next element in the same row or column, even when one to
+the side is nearer. It never stops on the container around the current element. Avoid
 `Primary+Alt+H` on macOS, where `Cmd+Option+H` hides all other apps.
 
 ### Jump to the nearest input
@@ -484,8 +417,16 @@ open -a neru --args launch -c /absolute/path/to/your/config
 
 ### Open the config the daemon is using
 
+On macOS and Linux, with the editor you use:
+
 ```bash
 neru status --json | jq -r .config | xargs nvim
+```
+
+In PowerShell on Windows:
+
+```powershell
+notepad (neru status --json | ConvertFrom-Json).config
 ```
 
 Without a config file, `.config` is the text `using default config`. Create one

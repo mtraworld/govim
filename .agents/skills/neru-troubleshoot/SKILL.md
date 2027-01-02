@@ -71,7 +71,7 @@ and retry the symptom after each.
 | Symptom | Test | What the result means |
 | --- | --- | --- |
 | A hotkey does nothing | Run `neru hints` from a terminal | If it opens, the binding is wrong or another program takes the key |
-| Some elements have no hint | Run `sleep 3; neru query hints --role static_text,heading,image`, then switch to the app | If they are listed, add that role for the app. If not, find the role as in "Find a missing role and add it" in `guide/recipes.md`. Try another `--strategy` only when the element is not in the accessibility tree |
+| Some elements have no hint | Run `sleep 3; neru query hints --role static_text,heading,image`, then switch to the app | If they are listed, add that role for the app. If not, find the role as in "Find a missing role and add it" in `guide/hints.md` (`guide/recipes.md` in v2.0.0 and earlier). Try another `--strategy` only when the element is not in the accessibility tree |
 | No hints at all in one app | Run `neru grid` in that app | If it works, the app's accessibility tree is the cause and the overlay is fine |
 | Hints on the wrong display, or none with two displays | Run `neru query window`, then `neru config dump` for `hints.capture_scope` | Hints open on the focused window's display. If `neru query window` reports no window, Neru uses the cursor's display. `screen` always uses the cursor's display |
 | Overlay or click is offset | Close window tools | If it works, a window manager or script moves the overlay |

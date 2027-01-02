@@ -1,76 +1,93 @@
 # Getting started
 
-Start Neru, grant its permissions, and bind your first hotkey. Install Neru
-first. See [Installation](installation.md).
+From a fresh install to your first click without the mouse. If Neru is not
+installed yet, start with [Installation](installation.md).
+
+1. [Start the daemon](#start-the-daemon)
+2. [Grant permissions](#grant-permissions)
+3. [Bind your first hotkey](#bind-your-first-hotkey), on Linux only
+4. [Try it](#try-it)
 
 ## Start the daemon
 
-Neru is a background daemon plus the `neru` command. Skip this step if you
-installed the login service.
+Neru runs in the background and waits for its hotkeys. Skip this step if the
+installer already started it.
 
-- **macOS:** open `Neru.app`, or run `neru launch`.
-- **Windows:** open Neru from the Start Menu, or run `neru launch`.
-- **Linux:** run `neru launch`.
+- **macOS:** open `Neru.app`.
+- **Windows:** open Neru from the Start Menu.
+- **Linux:** run `neru launch` in a terminal. It keeps running there until you
+  quit Neru, so use a second terminal for other commands.
 
-In a terminal, `neru launch` keeps running until you quit Neru. Open a second
-terminal and check it with `neru status`.
+`neru launch` works on macOS and Windows too. To check that Neru is running, run
+`neru status`.
+
+On first launch, Neru asks whether to create a config file. Neru works without
+one, so you can choose **Use Defaults (No Config)** on macOS or **No** on Windows,
+and create it later. Until you answer, `neru status` says that Neru is not
+running. Linux shows a notification instead and starts right away.
 
 ## Grant permissions
 
-Run `neru doctor`. It lists each permission and backend with its state.
+To check the permissions on any platform, run `neru doctor`.
 
 ### macOS
 
-- **Accessibility** is required. Neru asks for it at launch and starts by
-  itself once you allow it. Where you grant it depends on the macOS version,
-  all under **System Settings > Privacy & Security**:
-  - macOS 26 and earlier: **Accessibility**.
-  - macOS 27.0 to 27.2: **Device Control and Data Access**.
-  - macOS 27.3 and later: **System & App Protection Override**. macOS no
-    longer shows a prompt, so **Open System Settings** in Neru's alert opens
-    this list. Click **+**, pick Neru under **Recently Requested**, then click
-    **Override System Protections** and allow it. **Choose Apps**, the default
-    button, limits Neru to the apps you pick. Neru treats that as not granted.
-- **Screen Recording** is needed only for vim mode and for the `vision`,
-  `contour` and `segment` hint strategies, in hints or in `neru action snap`.
-  Neru asks the first time one runs. Click **Request Permission**, then **Open
-  System Settings**, and turn on Neru in the list. Neru restarts by itself once
-  you allow it.
+**Accessibility** lets Neru read your keys, find buttons and click. Neru asks for
+it at launch and starts by itself once you allow it. Open **System Settings >
+Privacy & Security**, then:
 
-If a grant does not take after an upgrade, see
+| macOS | Where to allow Neru |
+| :---- | :------------------ |
+| 26 and earlier | **Accessibility** |
+| 27.0 to 27.2 | **Device Control and Data Access** |
+| 27.3 and later | **System & App Protection Override** |
+
+On macOS 27.3 and later, macOS shows no prompt of its own:
+
+1. Click **Open System Settings** in Neru's alert. It opens the right list.
+2. Click **+** and pick Neru under **Recently Requested**.
+3. Click **Override System Protections** and allow it. Do not use **Choose
+   Apps**, the default button. It limits Neru to the apps you pick, and Neru
+   treats that as not granted.
+
+**Screen Recording** can wait. Only vim mode and the
+[hint strategies that read the screen](hints.md#change-how-neru-finds-elements)
+need it, in hints or in `neru action snap`, and Neru asks the first time you use one. Click **Request Permission**,
+then **Open System Settings**, and turn on Neru in the list. Neru restarts by
+itself once you allow it.
+
+If a permission does not take after an upgrade, see
 [Troubleshooting](troubleshooting.md#permissions).
 
 ### Linux
 
-X11 needs only the runtime libraries. Wayland also needs the `input` group and
-a udev rule, so follow [Linux setup](linux.md) before going on.
+On X11 there is nothing to grant. On Wayland, Neru needs the `input` group and
+a udev rule. Follow [Linux setup](linux.md) first, then come back here.
 
 ### Windows
 
-No grants are needed. Apps running as administrator are a
-[known limit](../reference/platform-support.md#known-gaps).
-
-## Write a config file
-
-```bash
-neru config init
-```
-
-Neru runs on built-in defaults without a file. To change them, write a config
-file. On first launch, macOS and Windows offer to write it for you. Linux posts a
-notification naming `neru config init`. [Configuring Neru](configuring.md) covers
-where the file lives and how to apply edits.
+There is nothing to grant. To click in apps that run as administrator, Neru has
+to run as administrator too, see
+[Platform support](../reference/platform-support.md#apps-that-run-as-administrator).
 
 ## Bind your first hotkey
 
 ### macOS and Windows
 
-Neru ships a hotkey for each built-in mode except vim and monitor select.
-Monitor select is also disabled. Modes you declare yourself get no hotkey. Hints
-is `Primary+Shift+Space`, where `Primary` is `Cmd` on macOS and `Ctrl` on
-Windows by default. The
-[default hotkeys](../reference/configuration.md#global-hotkeys) list the rest.
-Go on to [Try it](#try-it).
+Nothing to do. Neru comes with these hotkeys:
+
+| Mode | macOS | Windows |
+| :--- | :---- | :------ |
+| Hints | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
+| Recursive grid | `Cmd+Shift+C` | `Ctrl+Shift+C` |
+| Bisect | `Cmd+Shift+B` | `Ctrl+Shift+B` |
+| Grid | `Cmd+Shift+G` | `Ctrl+Shift+G` |
+| Scroll | `Cmd+Shift+S` | `Ctrl+Shift+S` |
+
+In a config file the first key is written `Primary`, as in
+`"Primary+Shift+Space" = "hints"`. It means `Cmd` on macOS and `Ctrl` on Windows
+and Linux. Vim mode, monitor select and modes you declare yourself
+have no hotkey until you bind one.
 
 ### Linux
 
@@ -78,32 +95,41 @@ Go on to [Try it](#try-it).
 > **Linux ships no global hotkeys**, so none collide with terminal shortcuts
 > such as `Ctrl+Shift+C`. Bind your own before you can use Neru.
 
-On Wayland, Neru's `[hotkeys]` need the `input` group from
-[Linux setup](linux.md). Without it, bind `neru hints` and the other modes in
-your compositor, as
-[Global hotkeys on Wayland](linux-desktops.md#global-hotkeys-on-wayland)
-describes. Then skip the rest of this section. X11 needs nothing more.
+1. Create a config file with `neru config init`.
+2. Open `~/.config/neru/config.toml` and find the commented-out `[hotkeys]`
+   table. Uncomment it and replace its `Primary+Shift` keys with your own, for
+   example:
 
-The file `neru config init` writes has a commented-out `[hotkeys]` table.
-Uncomment it and replace its `Primary+Shift` keys with your own, for example:
+   ```toml
+   [hotkeys]
+   "Ctrl+Alt+Space" = "hints"
+   "Ctrl+Alt+C" = "recursive_grid"
+   "Ctrl+Alt+S" = "scroll"
+   ```
 
-```toml
-[hotkeys]
-"Ctrl+Alt+Space" = "hints"
-"Ctrl+Alt+C" = "recursive_grid"
-"Ctrl+Alt+S" = "scroll"
-```
+   Keep one `[hotkeys]` table, since a second one makes the file fail to parse.
+3. Run `neru config reload`.
 
-Keep one `[hotkeys]` table, since a second one makes the file fail to parse.
-Then run `neru config reload`. Each value is the command you would type after
-`neru` in a shell.
-
-How a `[hotkeys]` table combines with the defaults is in
-[Merging behavior](../reference/configuration.md#merging-behavior).
+On Wayland without the `input` group, `[hotkeys]` do nothing. Bind `neru hints`
+and the other modes in your compositor instead, see
+[Global hotkeys on Wayland](linux-desktops.md#global-hotkeys-on-wayland).
 
 ## Try it
 
-Press the hints hotkey. Labels appear on every clickable element. Type one and
-the cursor moves there. Press `Shift+L` to click, or `Escape` to leave.
+1. Click into any app, such as your browser.
+2. Press the hints hotkey. A short label appears on each thing you can click.
+3. Type a label. The cursor moves there, and fresh labels appear.
+4. Press `Shift+L` to click.
+5. Press `Escape` to leave.
 
-Next, take the ten-minute tour in [Using Neru](using-neru.md).
+No labels? See [Troubleshooting](troubleshooting.md#hints-and-grids).
+
+<a id="write-a-config-file"></a>
+## Where to go next
+
+- **Learn the other modes.** [Using Neru](using-neru.md) takes about ten
+  minutes.
+- **Click as soon as you type a label.** Most people want this. It is the first
+  of the [recipes](recipes.md#click-as-soon-as-a-hint-is-typed).
+- **Change keys, colors or anything else.** Start with
+  [Configuring Neru](configuring.md).

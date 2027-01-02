@@ -72,7 +72,7 @@ the footnotes below give the mechanism behind its limits.
 | **Service management (`neru services`)** | launchd user agent | systemd user unit only ² | systemd user unit only ² | systemd user unit only ² | Task Scheduler logon task |
 
 Each footnote gives the mechanism. The effect a user sees is in the
-[user notes](../reference/platform-support.md#notes) and the [font rules](../reference/configuration.md#fonts).
+[platform support page](../reference/platform-support.md) and the [font rules](../reference/configuration.md#fonts).
 
 ¹ **Font resolution.** Linux and Windows resolve a family at load and fall back
 when it is missing. Some text has no glyphs in the family, such as Chinese in a
@@ -454,7 +454,7 @@ report the same numbers in both, measured on niri.
 | Compositor | Source                                                       | Limits                                                                                                                    |
 | ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | KDE / KWin | KWin script reporting focused-window geometry over D-Bus     | Reports on activation and on the focused window moving, resizing or going away. Neru reinstalls the script when KWin restarts. A drag reports its final rectangle. |
-| niri       | `niri msg -j focused-window` / `focused-output`              | The origin is the tile position plus `window_offset_in_tile`, the border. On niri 26.04 and earlier, **tiled** windows expose no on-screen position ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints are misaligned there. Releases after 26.04 report them ([niri#4711](https://github.com/niri-wm/niri/pull/4711)). niri names no focused window while Neru's overlay has the keyboard, so Neru then uses the focused workspace's `active_window_id`. |
+| niri       | `niri msg -j focused-window` / `focused-output`              | The origin is the tile position plus `window_offset_in_tile`, the border. Before niri 26.12, **tiled** windows expose no on-screen position ([niri#2381](https://github.com/niri-wm/niri/issues/2381)), so hints are misaligned there. niri 26.12 and later report them ([niri#4711](https://github.com/niri-wm/niri/pull/4711)). niri names no focused window while Neru's overlay has the keyboard, so Neru then uses the focused workspace's `active_window_id`. |
 | Sway       | `swaymsg -t get_tree`                                        | Sway marks no node focused while Neru's overlay has the keyboard, so Neru then follows the `focus` lists to the last focused window. |
 | scroll     | `scrollmsg -t get_tree`                                      | A Sway fork with the same tree, so the Sway limit applies.                                                                |
 | Hyprland   | `hyprctl -j activewindow`                                    | none                                                                                                                       |
