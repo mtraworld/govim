@@ -144,6 +144,9 @@ function follow(el: HTMLElement, newTab: boolean) {
   }
 }
 
+// Whether the reader turned off the keys that need no modifier.
+export const keysOff = () => document.documentElement.dataset.hintKey === 'off';
+
 export function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [data-typing]');

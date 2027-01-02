@@ -56,7 +56,7 @@ const labels = ['A', 'S', 'D', 'F', 'JA', 'JS'];
 </div>
 
 <script>
-  import { typing } from '../scripts/hint-jump';
+  import { keysOff, typing } from '../scripts/hint-jump';
   import { still } from '../scripts/player';
 
   const root = document.querySelector<HTMLElement>('[data-acts]')!;
@@ -95,7 +95,7 @@ const labels = ['A', 'S', 'D', 'F', 'JA', 'JS'];
   new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(scene);
   const keys: Record<string, string> = { 'Shift+L': 'left', 'Shift+R': 'right', 'Shift+M': 'middle', 'Shift+I': 'hold', 'Shift+U': 'drop', Backspace: 'undo', Escape: 'leave' };
   addEventListener('keydown', (event) => {
-    if (!inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
+    if (keysOff() || !inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
     const act = event.key.startsWith('Arrow') ? 'nudge' : keys[event.shiftKey ? `Shift+${event.key.toUpperCase()}` : event.key];
     if (act) choose(buttons.findIndex((b) => b.dataset.actOf === act));
   });

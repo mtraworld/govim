@@ -1,10 +1,9 @@
 // Neru's own scroll keys on this site, next to the f key in hint-jump.ts:
 // j and k scroll, d and u go half a page, gg and G go to the ends. / opens
 // the page's filter, or search.
-import { typing } from './hint-jump';
+import { keysOff, typing } from './hint-jump';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const off = () => document.documentElement.dataset.hintKey === 'off';
 let way = 0;
 let speed = 0;
 let last = 0;
@@ -67,7 +66,7 @@ function start(next: number) {
 
 addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (off() || typing(event.target) || document.documentElement.dataset.hints || document.querySelector('dialog[open]')) return;
+  if (keysOff() || typing(event.target) || document.documentElement.dataset.hints || document.querySelector('dialog[open]')) return;
   const twice = event.key === 'g' && event.timeStamp - g < 600;
   g = event.key === 'g' && !twice ? event.timeStamp : 0;
   if (event.key === 'G' || twice) halt();

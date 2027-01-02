@@ -68,7 +68,7 @@ const offers = [
 <script>
   import { set } from '../scripts/build';
   import { active, onConfig } from '../scripts/config';
-  import { typing } from '../scripts/hint-jump';
+  import { keysOff, typing } from '../scripts/hint-jump';
   import { onOs, os } from '../scripts/os';
 
   const root = document.querySelector<HTMLElement>('[data-yours]')!;
@@ -105,7 +105,7 @@ const offers = [
   let inView = false;
   new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(board);
   addEventListener('keydown', (event) => {
-    if (!inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
+    if (keysOff() || !inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
     const name = event.key === ' ' ? 'Space' : event.key.replace('Arrow', '');
     const say = of(name.length === 1 ? name.toLowerCase() : name);
     // Tab moves through the page, and Return presses what has the focus.
