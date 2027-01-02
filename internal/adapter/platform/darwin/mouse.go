@@ -294,7 +294,7 @@ func MouseDownAtPoint(
 ) error {
 	cursorAnimator.Stop()
 
-	// Read before SetDown, so only a button already held makes it a drag.
+	// Read before the press is recorded, so only a button already held makes it a drag.
 	move, moveButton := dragEventType()
 
 	events := eventsForButton(button)
@@ -312,8 +312,9 @@ func MouseDownAtPoint(
 	})
 }
 
-// trackMouseDown records a new press before posting so a concurrent move drags.
-// A failed repeat leaves the original press for cleanup.
+// trackMouseDown records a new press before posting it, so a move at the same
+// time posts as a drag. A failed repeat keeps the original press, so cleanup
+// still releases the button.
 func trackMouseDown(
 	point image.Point,
 	button action.MouseButton,

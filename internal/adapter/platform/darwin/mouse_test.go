@@ -83,7 +83,7 @@ func TestTrackMouseDown(t *testing.T) {
 
 			err := trackMouseDown(next, button, action.ModShift, func() bool {
 				if !heldButtons.IsDown(button) {
-					t.Error("a move during the press would miss the drag")
+					t.Error("button is not recorded as held while the press posts")
 				}
 
 				return test.posted
@@ -93,7 +93,6 @@ func TestTrackMouseDown(t *testing.T) {
 			}
 
 			point, down := heldButtons.DownPosition(button)
-
 			mods, _ := heldButtons.DownModifiers(button)
 
 			wantDown := test.repeat || test.posted
