@@ -28,6 +28,8 @@ running. Linux shows a notification instead and starts right away.
 
 ## Grant permissions
 
+To check the permissions on any platform, run `neru doctor`.
+
 ### macOS
 
 **Accessibility** lets Neru read your keys, find buttons and click. Neru asks for
@@ -67,8 +69,6 @@ a udev rule. Follow [Linux setup](linux.md) first, then come back here.
 There is nothing to grant. To click in apps that run as administrator, Neru has
 to run as administrator too, see
 [Platform support](../reference/platform-support.md#apps-that-run-as-administrator).
-
-To check the permissions on any platform, run `neru doctor`.
 
 ## Bind your first hotkey
 
