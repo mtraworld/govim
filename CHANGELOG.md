@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/y3owk1n/neru/compare/v2.0.0...v2.1.0) (2027-01-02)
+
+
+### Features
+
+* **hooks:** report held mouse buttons, cursor follow and config changes ([#2381](https://github.com/y3owk1n/neru/issues/2381)) ([@simonesestili](https://github.com/simonesestili)) ([5cf8b99](https://github.com/y3owk1n/neru/commit/5cf8b99766a3bc4cee1b915374a1582985b8b1bd))
+
+
+### Bug Fixes
+
+* **vision:** read the first letter in a window beside a wider one ([#2388](https://github.com/y3owk1n/neru/issues/2388)) ([@y3owk1n](https://github.com/y3owk1n)) ([7a92691](https://github.com/y3owk1n/neru/commit/7a92691f162759173cd399b462a5a3bed641f5cd))
+* **windows:** run exec commands that have quotes in them ([#2386](https://github.com/y3owk1n/neru/issues/2386)) ([@y3owk1n](https://github.com/y3owk1n)) ([ae4e152](https://github.com/y3owk1n/neru/commit/ae4e152448c339695d0bbcaf49fafdfb603de692))
+
 ## [2.0.0](https://github.com/y3owk1n/neru/compare/v1.65.0...v2.0.0) (2027-01-01)
 
 
