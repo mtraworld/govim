@@ -16,18 +16,17 @@ const first = dialog.querySelector<HTMLTemplateElement>('[data-palette-first]')!
 const base = dialog.dataset.base!;
 
 let entries: Entry[] = [];
-let loading: Promise<void> | undefined;
+let names: Promise<void> | undefined;
+let texts: Promise<void> | undefined;
 let pagefind: Pagefind | undefined;
 let run = 0;
 
-const load = () =>
-  (loading ??= (async () => {
-    // Each part works without the other.
-    await Promise.all([
-      fetch(`${base}search.json`).then((r) => r.json()).then((all) => (entries = all), () => {}),
-      import.meta.env.DEV ? undefined : import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then((p) => (pagefind = p), () => {}),
-    ]);
-  })());
+// Each part works without the other, and the names do not wait for the text.
+function load() {
+  names ??= fetch(`${base}search.json`).then((r) => r.json()).then((all) => void (entries = all), () => {});
+  texts ??= import.meta.env.DEV ? Promise.resolve() : import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then((p) => void (pagefind = p), () => {});
+  return names;
+}
 
 // Pagefind shortens a word it does not know until something fits, so "zzz"
 // finds "z". Such a match is no help.
@@ -225,15 +224,17 @@ async function draw() {
   list.scrollTop = 0;
   ready();
   pick(rows()[0]);
-  status.textContent = best.length || !pagefind ? `${best.length} results` : '';
+  status.textContent = best.length ? `${best.length} results` : '';
 
-  if (!best.length && pagefind) {
+  if (!best.length) {
     none.hidden = false;
     none.textContent = 'Searching the text of every page';
   }
 
   // Pages that say it somewhere in their text. Far apart, the words count only
   // when nothing else has them.
+  await texts;
+  if (mine !== run) return;
   const found = pagefind ? await pagefind.search(query) : undefined;
   const pages = await Promise.all((found?.results ?? []).slice(0, 6).map((r) => r.data()));
   if (mine !== run) return;
