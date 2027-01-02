@@ -216,7 +216,7 @@ What you write is added to the defaults:
 | The section, empty | No hotkeys at all |
 
 > [!WARNING]
-> n empty `[<mode>.hotkeys]` or `[modes.<name>.hotkeys]` also removes `Escape`,
+> An empty `[<mode>.hotkeys]` or `[modes.<name>.hotkeys]` also removes `Escape`,
 > so no key leaves that mode until you bind one. [`neru idle`](cli.md#neru-idle)
 > still leaves it.
 
