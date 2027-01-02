@@ -286,6 +286,7 @@ func MiddleClickAtPoint(point image.Point, modifiers action.Modifiers) error {
 }
 
 // MouseDownAtPoint presses and holds the given mouse button at the specified point.
+// The caller must run button actions one at a time.
 func MouseDownAtPoint(
 	point image.Point,
 	button action.MouseButton,
@@ -296,22 +297,38 @@ func MouseDownAtPoint(
 	// Read before SetDown, so only a button already held makes it a drag.
 	move, moveButton := dragEventType()
 
-	// Record first so a racing move still posts as a drag. Rolled back on failure.
-	heldButtons.SetDown(button, point, modifiers)
-
 	events := eventsForButton(button)
 	pos := C.CGPoint{x: C.double(point.X), y: C.double(point.Y)}
 
-	result := C.NeruPerformMouseDownAtPosition(
-		pos,
-		move,
-		moveButton,
-		events.down,
-		events.button,
-		modifiersToCGEventFlags(modifiers),
-	)
-	if result == 0 {
-		heldButtons.Clear(button)
+	return trackMouseDown(point, button, modifiers, func() bool {
+		return C.NeruPerformMouseDownAtPosition(
+			pos,
+			move,
+			moveButton,
+			events.down,
+			events.button,
+			modifiersToCGEventFlags(modifiers),
+		) != 0
+	})
+}
+
+// trackMouseDown records a new press before posting so a concurrent move drags.
+// A failed repeat leaves the original press for cleanup.
+func trackMouseDown(
+	point image.Point,
+	button action.MouseButton,
+	modifiers action.Modifiers,
+	post func() bool,
+) error {
+	wasDown := heldButtons.IsDown(button)
+	if !wasDown {
+		heldButtons.SetDown(button, point, modifiers)
+	}
+
+	if !post() {
+		if !wasDown {
+			heldButtons.Clear(button)
+		}
 
 		return derrors.Newf(
 			derrors.CodeActionFailed,
@@ -320,6 +337,10 @@ func MouseDownAtPoint(
 			point.X,
 			point.Y,
 		)
+	}
+
+	if wasDown {
+		heldButtons.SetDown(button, point, modifiers)
 	}
 
 	return nil

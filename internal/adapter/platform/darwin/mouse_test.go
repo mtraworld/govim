@@ -58,6 +58,53 @@ func TestCursorStep(t *testing.T) {
 	}
 }
 
+func TestTrackMouseDown(t *testing.T) {
+	first, next := image.Pt(1, 2), image.Pt(3, 4)
+
+	const button = action.ButtonRight
+
+	for _, test := range []struct {
+		name           string
+		repeat, posted bool
+		wantPoint      image.Point
+		wantMods       action.Modifiers
+	}{
+		{"first press fails", false, false, image.Point{}, 0},
+		{"first press succeeds", false, true, next, action.ModShift},
+		{"repeat fails", true, false, first, action.ModAlt},
+		{"repeat succeeds", true, true, next, action.ModShift},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Cleanup(func() { heldButtons.Clear(button) })
+
+			if test.repeat {
+				heldButtons.SetDown(button, first, action.ModAlt)
+			}
+
+			err := trackMouseDown(next, button, action.ModShift, func() bool {
+				if !heldButtons.IsDown(button) {
+					t.Error("a move during the press would miss the drag")
+				}
+
+				return test.posted
+			})
+			if (err == nil) != test.posted {
+				t.Fatalf("posted = %t, error = %v", test.posted, err)
+			}
+
+			point, down := heldButtons.DownPosition(button)
+
+			mods, _ := heldButtons.DownModifiers(button)
+
+			wantDown := test.repeat || test.posted
+			if down != wantDown || point != test.wantPoint || mods != test.wantMods {
+				t.Errorf("down, point, modifiers = %t, %v, %v, want %t, %v, %v",
+					down, point, mods, wantDown, test.wantPoint, test.wantMods)
+			}
+		})
+	}
+}
+
 func TestReleaseMoveType(t *testing.T) {
 	left := eventsForButton(action.ButtonLeft)
 	right := eventsForButton(action.ButtonRight)
