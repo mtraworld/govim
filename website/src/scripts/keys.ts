@@ -24,9 +24,10 @@ function roll(now: number) {
 }
 
 // Goes half a page. Stops for labels and for a reader who scrolls meanwhile,
-// which the browser's own smooth scroll does not.
+// which the browser's own smooth scroll does not. Safari reports a position a
+// few pixels behind, so that cannot tell whether the reader scrolls.
 function glide(now: number) {
-  if (goal === undefined || document.documentElement.dataset.hints || Math.abs(scrollY - at) > 2) return halt();
+  if (goal === undefined || document.documentElement.dataset.hints) return halt();
   const left = goal - at;
   // A frame can carry a time from before the key press.
   const dt = Math.max(now - last, 0) / 1000;
@@ -54,9 +55,14 @@ function halt() {
   goal = undefined;
 }
 
+// Ends the half page only.
+function rest() {
+  if (goal !== undefined) halt();
+}
+
 function start(next: number) {
   if (still) return scrollBy({ top: next * 90, behavior: 'instant' });
-  if (goal !== undefined) halt();
+  rest();
   const idle = !way && !speed;
   way = next;
   if (!idle) return;
@@ -65,6 +71,7 @@ function start(next: number) {
 }
 
 addEventListener('keydown', (event) => {
+  if (!/^[du]$/.test(event.key)) rest();
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
   if (keysOff() || typing(event.target) || document.documentElement.dataset.hints || document.querySelector('dialog[open]')) return;
   const twice = event.key === 'g' && event.timeStamp - g < 600;
@@ -89,3 +96,4 @@ addEventListener('keyup', (event) => {
   if (/^[jk]$/i.test(event.key)) stop();
 });
 addEventListener('blur', stop);
+for (const type of ['wheel', 'touchstart', 'mousedown']) addEventListener(type, rest, { passive: true });
