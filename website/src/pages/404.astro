@@ -24,8 +24,8 @@ const otherLabel = channel === 'latest' ? 'Nightly docs' : `Docs for ${latestVer
     data-renamed={JSON.stringify(renamedPages)}
     data-split={JSON.stringify(splitPages)}
     data-sections={JSON.stringify(movedSections)}>
-    This page does not exist in these docs. It may live in the other version, or under a new name.
-    Pages that were files such as <code>CONFIGURATION.md</code> now sit under Guide and Reference.
+    This page does not exist in these docs. It may be in the other version, or under a new name.
+    Pages that were files such as <code>CONFIGURATION.md</code> are now under Guide and Reference.
     Search finds any page by its title.
   </p>
   <CardGrid>
@@ -39,7 +39,7 @@ const otherLabel = channel === 'latest' ? 'Nightly docs' : `Docs for ${latestVer
 <script>
   import { redirectFor } from '../scripts/switch-channel';
 
-  // Send a missing URL to the page it most likely meant, or the docs root.
+  // Send a missing URL to the page it most likely meant.
   const target = await redirectFor(document.querySelector<HTMLElement>('[data-redirect]')!);
   if (target) location.replace(target);
 </script>

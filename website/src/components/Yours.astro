@@ -1,0 +1,282 @@
+---
+// The whole keyboard, to show how few keys Neru takes. The default hotkeys are
+// lit, the suggestions are dashed, and every other key stays with the apps.
+// Pressing one says what it does, and a suggestion can go into the config.
+import Combo from './Combo.astro';
+import Keys from './Keys.astro';
+import { features, keyOn } from '../features';
+import { docHref } from '../site.mjs';
+
+const { bound } = Astro.props as { bound: { name: string; hotkey?: string; text: string; href?: string }[] };
+const text = (id: string) => features.find((f) => f.id === id)!;
+const keyOf = (combo: string) => combo.split('+').pop()!;
+const named = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+
+const defaults = bound.flatMap((b) => (b.hotkey ? [{ keys: [named(keyOf(b.hotkey))], combo: b.hotkey, name: b.name, text: b.text, href: b.href }] : []));
+const offers = [
+  ['snap', ['Tab'], 'Tab'],
+  ['vim', ['v'], 'Primary+Shift+V'],
+  ['copy', ['y'], 'Primary+Shift+Y'],
+  ['monitors', ['m'], 'Primary+Shift+M'],
+  ['walk', ['h', 'j', 'k', 'l'], 'Primary+Alt+Shift+H'],
+  ['return', ['Enter'], 'Enter'],
+  ['glide', ['Left', 'Down', 'Up', 'Right'], '←+↓+↑+→'],
+] as const;
+---
+
+<div class="all" data-yours>
+  <div class="board-side">
+  <Keys />
+  <p class="key-of">
+    <span data-for="mac win"><i class="lit"></i>On after you install</span>
+    <span><i class="own"></i>A suggestion</span>
+    <span><i></i>Left to your apps</span>
+  </p>
+  </div>
+  <div class="says" aria-live="polite">
+    {
+      defaults.map(({ keys, combo, name, text, href }) => (
+        <div data-says={keys.join(' ')} data-bound-says hidden>
+          <span data-for="mac win"><Combo keys={combo} /></span>
+          <span data-for="linux"><Combo keys={combo.replace('Primary+Shift', 'Ctrl+Alt')} own /></span>
+          <h3>{name}</h3>
+          <p>
+            {text} {href && <a href={href}>More</a>}
+          </p>
+        </div>
+      ))
+    }
+    {
+      offers.map(([id, keys, combo], i) => {
+        const { name, text: about, doc } = text(id);
+        return (
+          <div data-says={keys.join(' ')} data-offer={id} hidden={i > 0}>
+            <span data-for="mac win"><Combo keys={combo} own /></span>
+            <span data-for="linux"><Combo keys={keyOn(combo, 'linux')} own /></span>
+            <h3>{name}</h3>
+            <p>
+              {about} <a href={`${docHref(doc[0])}#${doc[1]}`}>Docs</a>
+            </p>
+            <button type="button" data-put>Add to config</button>
+          </div>
+        );
+      })
+    }
+  </div>
+</div>
+
+<script>
+  import { set } from '../scripts/build';
+  import { active, onConfig } from '../scripts/config';
+  import { keysOff, typing } from '../scripts/hint-jump';
+  import { onOs, os } from '../scripts/os';
+
+  const root = document.querySelector<HTMLElement>('[data-yours]')!;
+  const board = root.querySelector<HTMLElement>('[data-board]')!;
+  const caps = [...board.querySelectorAll<HTMLButtonElement>('[data-key]')];
+  const says = [...root.querySelectorAll<HTMLElement>('[data-says]')];
+  const of = (key: string) => says.find((s) => s.dataset.says!.split(' ').includes(key));
+  let shown = of('Tab')!;
+
+  function paint() {
+    const on = active();
+    const linux = os() === 'linux';
+    for (const cap of caps) {
+      const say = of(cap.dataset.key!);
+      const mine = !!say?.dataset.offer && on.has(say.dataset.offer);
+      cap.disabled = !say;
+      cap.tabIndex = say ? 0 : -1;
+      cap.toggleAttribute('data-bound', !!say && !linux && say.hasAttribute('data-bound-says'));
+      cap.toggleAttribute('data-suggested', !!say && !cap.hasAttribute('data-bound') && !mine);
+      cap.toggleAttribute('data-mine', mine);
+      cap.toggleAttribute('data-shown', say === shown);
+      if (say) cap.setAttribute('aria-label', `${cap.dataset.key}, ${say.querySelector('h3')!.textContent}`);
+    }
+    for (const say of says) {
+      say.hidden = say !== shown;
+      const put = say.querySelector<HTMLButtonElement>('[data-put]');
+      if (put) put.textContent = on.has(say.dataset.offer!) ? 'Remove' : 'Add to config';
+    }
+  }
+
+  board.removeAttribute('aria-hidden');
+  // The reader's own keys work too, while the board is in view. The page keeps
+  // its keys, so j still scrolls.
+  let inView = false;
+  new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(board);
+  addEventListener('keydown', (event) => {
+    if (keysOff() || !inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
+    const name = event.key === ' ' ? 'Space' : event.key.replace('Arrow', '');
+    const say = of(name.length === 1 ? name.toLowerCase() : name);
+    // Tab moves through the page, and Return presses what has the focus.
+    if (!say || name === 'Tab' || (name === 'Enter' && document.activeElement !== document.body)) return;
+    shown = say;
+    paint();
+  });
+
+  board.setAttribute('role', 'group');
+  board.setAttribute('aria-label', 'Keys Neru uses or suggests');
+  caps.forEach((cap, i) => {
+    cap.style.setProperty('--i', String(i));
+    cap.addEventListener('click', () => {
+      shown = of(cap.dataset.key!)!;
+      paint();
+    });
+  });
+  root.addEventListener('click', (event) => {
+    if (!(event.target as Element).closest('[data-put]')) return;
+    const id = shown.dataset.offer!;
+    set(id, !active().has(id));
+  });
+  onConfig(paint);
+  onOs(paint);
+  paint();
+
+  // The keys light up once, when the board is in view.
+  const seen = new IntersectionObserver(
+    ([{ isIntersecting }]) => {
+      if (!isIntersecting) return;
+      seen.disconnect();
+      root.setAttribute('data-seen', '');
+    },
+    { threshold: 0.45 },
+  );
+  seen.observe(board);
+</script>
+
+<style>
+  .all {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+    gap: 2rem 3.5rem;
+    margin-top: 2rem;
+  }
+
+  .all :global(.board) {
+    width: 100%;
+    margin: 0;
+  }
+
+  /* A key nothing is bound to. */
+  .all :global([data-key]:disabled) {
+    cursor: default;
+  }
+
+  .all :global([data-key]:disabled .cap) {
+    color: color-mix(in srgb, currentColor 34%, transparent);
+  }
+
+  .all :global([data-suggested] .cap) {
+    outline: max(1.5px, 0.2cqw) dashed var(--ring);
+    outline-offset: -0.5cqw;
+  }
+
+  .all :global([data-mine] .cap) {
+    background: var(--live);
+    box-shadow: inset 0 0 0 max(1.5px, 0.25cqw) var(--ring), 0 var(--depth) 0 var(--side);
+    color: var(--live-ink);
+  }
+
+  .all :global([data-key]:not(:disabled):hover .cap) {
+    filter: brightness(1.2);
+  }
+
+  .all :global([data-key]:active:not(:disabled) .cap) {
+    translate: 0 var(--depth);
+  }
+
+  .all :global([data-shown] .cap) {
+    translate: 0 calc(var(--depth) * 0.7);
+  }
+
+  .all :global([data-key]:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 6px;
+  }
+
+  .key-of {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin: 1.75rem 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .key-of i {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.5rem;
+    border-radius: 4px;
+    background: var(--hover);
+    vertical-align: -0.14rem;
+  }
+
+  .key-of .lit {
+    background: #5b71dd;
+  }
+
+  .key-of .own {
+    background: none;
+    outline: 1.5px dashed var(--accent);
+    outline-offset: -1.5px;
+  }
+
+  /* One text takes the place of another, and the page does not move. */
+  .says {
+    min-height: 15rem;
+  }
+
+  .says h3 {
+    margin: 1.1rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  .says p {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+  }
+
+  .says a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  .says button {
+    min-height: 2.5rem;
+    margin-top: 1.1rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 620 0.95rem var(--font);
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .all:not([data-seen]) :global(:is([data-bound], [data-suggested], [data-mine]) .cap) {
+      background: var(--cap);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 var(--depth) 0 var(--side);
+    }
+
+    .all :global(.cap) {
+      transition: translate 0.12s, box-shadow 0.3s calc(var(--i) * 12ms);
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .all {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .says {
+      min-height: 13rem;
+    }
+  }
+</style>

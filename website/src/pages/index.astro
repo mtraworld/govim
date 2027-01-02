@@ -1,37 +1,110 @@
 ---
 import '../styles/landing.css';
-import { channel, channelBases, docHref, docsMap, installCommands, latestVersion, modeClip, modes, ogImage, repo, site, siteTitle } from '../site.mjs';
-import HintJump from '../components/HintJump.astro';
+import { getImage } from 'astro:assets';
+import appIcon from '../assets/neru-appicon.png';
+import { channel, docHref, docsMap, examples, hasDoc, installCommands, modes, ogImage, osScript, projects, repo, site, siteTitle, systemOf, themeScript } from '../site.mjs';
+import Actions from '../components/Actions.astro';
+import Build from '../components/Build.astro';
+import Combo from '../components/Combo.astro';
+import Desktop from '../components/Desktop.astro';
+import Examples from '../components/Examples.astro';
+import Finder from '../components/Finder.astro';
+import Font from '../components/Font.astro';
+import Header from '../components/Header.astro';
 import HintKey from '../components/HintKey.astro';
-import icon from '../assets/neru-appicon.png';
-import { formatStars, starCount } from '../stars.mjs';
+import Real from '../components/Real.astro';
+import Strategies from '../components/Strategies.astro';
+import Theme from '../components/Theme.astro';
+import More from '../components/More.astro';
+import Vim from '../components/Vim.astro';
+import Yours from '../components/Yours.astro';
+import { appData } from '../seo.mjs';
 
 const base = import.meta.env.BASE_URL;
 const start = docHref('guide/getting-started.md', 'INSTALLATION.md');
-const description = 'Hints, grids and vim keys for your whole desktop. Free and open source.';
+const description = 'Move, click, drag and scroll without touching the mouse. Hints, grids and vim keys for every app on macOS, Linux and Windows. Free and open source.';
 const pageUrl = new URL(base, site).href;
-const title = `${siteTitle} | The mouse is now optional`;
+const title = `${siteTitle} | Control the mouse with your keyboard`;
 
-const current = channel === 'latest' ? latestVersion : 'Nightly';
-const otherBase = channelBases[channel === 'latest' ? 'nightly' : 'latest'];
-const stars = await starCount();
 const map = docsMap();
+// 2.0.0 and older have it as a section of the Linux page.
+const remappers = docHref('guide/key-remappers.md', 'guide/linux.md');
+const icon = await getImage({ src: appIcon, width: 84, height: 84, format: 'webp' });
+// The footer's columns. The short groups share one.
+const pairs: Record<string, string> = { Help: 'Start here', Automate: 'Linux', Concepts: 'Linux' };
+const columns = map.filter((g) => !map.some((other) => other.label === pairs[g.label])).map((g) => [g, ...map.filter((other) => pairs[other.label] === g.label)]);
 const install = installCommands();
-// What each mode does, in a line. The hotkeys and links come from the tour.
-const blurbs: Record<string, string> = {
-  Hints: 'Labels every clickable element in the window. Type a label to land on it.',
-  'Recursive grid': 'Splits the screen into nine cells and zooms into the one you pick. Needs nothing from the app.',
-  Bisect: 'Keeps half or a quarter of the screen with each key, until the cursor is on target.',
-  Grid: 'Labels cells across the whole screen, for long jumps on large monitors.',
-  Scroll: 'Scrolls the pane under the cursor with j and k.',
-  Vim: "Reads the window's text and puts a cursor in it, to move, search and copy with vim's keys.",
-};
-const modeList = modes(Object.keys(blurbs));
-const clip = (name: string, ext: string) => modeClip(name, ext)!;
+
+// The modes the desktop walks through, which are the ones with a default
+// hotkey. Hotkeys and links come from the tour in docs/guide/using-neru.md.
+const story = [
+  { id: 'hints', name: 'Hints', text: 'Every button, link and field gets a label of one or two letters. Type it and the cursor goes there.' },
+  { id: 'grid', name: 'Grid', text: 'Lettered cells cover the screen. Two letters pick a cell, and one more picks a spot inside it.' },
+  { id: 'recursive', name: 'Recursive grid', text: 'Nine cells, laid out like the nine keys you press. Each press splits the cell you chose again.' },
+  { id: 'bisect', name: 'Bisect', text: 'h j k l keep a half of the screen and y u b n keep a quarter, until the cursor is on the target.' },
+  { id: 'scroll', name: 'Scroll', text: 'j and k scroll whatever is under the cursor. d and u go further, gg goes to the top.' },
+];
+const info = Object.fromEntries(modes(story.map((s) => s.name)).map((m) => [m.name, m]));
+
+const scripts = examples('guide/scripting.md', [
+  'Select an element by its label',
+  'Drive Neru from another hotkey daemon',
+  'React to what Neru does',
+  'Keep a status bar in sync',
+  'Hand the picked point to a script',
+  'Click what another tool found',
+  "Check Neru's health",
+]);
+
+const community = projects();
+
+const reference = docHref('reference/configuration.md');
+
+const questions = [
+  {
+    q: 'Does it work in every app?',
+    a: 'Recursive grid, bisect, grid and scroll do, because they need nothing from the app. Hints depend on what the app reports about its buttons. If it reports too little, use one of the strategies that read the screen.',
+    link: ['What works where', docHref('reference/platform-support.md')],
+  },
+  {
+    q: 'Is it like Vimium?',
+    a: 'Yes, for the whole desktop. Vimium labels the links on a web page. Neru labels the buttons, links and fields of your other apps too, and has grids for the apps where labels do not work.',
+    link: ['How each mode works', docHref('guide/using-neru.md')],
+  },
+  ...(hasDoc('project/comparison.md')
+    ? [
+        {
+          q: 'How does it compare with Homerow, Mouseless or warpd?',
+          a: 'Neru is free and open source, runs on macOS, Linux and Windows, and has both labels and grids. Homerow is a paid Mac app, Mouseless is paid and built around a grid, and warpd had its last release in 2023.',
+          link: ['All tools compared', docHref('project/comparison.md')],
+        },
+      ]
+    : []),
+  {
+    q: 'Which Linux desktops does it support?',
+    a: 'X11, and on Wayland KDE Plasma, COSMIC, GNOME with an extension, Sway, Hyprland, niri and other wlroots desktops. Linux has no default hotkeys, so you bind your own.',
+    link: ['Linux setup', docHref('guide/linux.md')],
+  },
+  {
+    q: 'What permissions does macOS ask for?',
+    a: 'Accessibility, so Neru can read keys and move the cursor. Vim mode and the hint strategies that read the screen also need Screen Recording, and Neru asks the first time you use one.',
+    link: ['Grant permissions', `${start}#grant-permissions`],
+  },
+  {
+    q: 'Can I use it from my own hotkey tool?',
+    a: 'Yes. Every binding is also a shell command, so skhd, Hammerspoon, Raycast or a script can run it. There is also a JSON socket and a Go client.',
+    link: ['Scripting', docHref('guide/scripting.md')],
+  },
+  {
+    q: 'Does it work with a key remapper?',
+    a: 'Yes. On Linux, Neru works with kanata, keyd, xremap, KMonad and input-remapper, and reads the keys they send.',
+    link: ['Key remappers', remappers.endsWith('/linux/') ? `${remappers}#key-remappers` : remappers],
+  },
+];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-os="mac" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -49,203 +122,303 @@ const clip = (name: string, ext: string) => modeClip(name, ext)!;
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0f1014" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#08090d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    {channel === 'latest' && <script is:inline type="application/ld+json" set:html={appData(description)} />}
+    <script is:inline set:html={osScript}></script>
+    <script is:inline set:html={themeScript}></script>
+    <Font />
     <link rel="icon" href={`${base}favicon.png`} />
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
   </head>
   <body>
-    <header class="nav">
-      <a class="brand" href={base}>
-        <img src={icon.src} alt="" width="28" height="28" decoding="async" />
-        <span>Neru</span>
-      </a>
-      <span class="channel" title="The docs and site you are reading">{current}</span>
-      <nav aria-label="Main">
-        <HintJump />
-        <a href={otherBase}>
-          {channel === 'latest' ? 'Nightly' : <>Latest<span class="version">{latestVersion}</span></>}
-        </a>
-        <a class="docs" href={start}>Docs</a>
-        <a href={repo}>
-          GitHub
-          {stars !== null && <span class="stars" aria-label={`${stars} stars`}>★ {formatStars(stars)}</span>}
-        </a>
-      </nav>
-    </header>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="nav"><Header /></header>
 
-    <main>
+    <main id="content" tabindex="-1">
       <section class="hero">
         <h1>The mouse is now optional.</h1>
-        <div class="pitch">
-          <p class="lede">
-            Hints, grids and vim keys for your whole desktop. For macOS, Linux and Windows. Free and open source, with no
-            telemetry.
-          </p>
-          <div class="actions">
-            <a class="button primary" href={start}>Get started</a>
-            <a class="button" href={repo}>
-              Star on GitHub
-              {stars !== null && <span class="stars" aria-label={`${stars} stars`}>★ {formatStars(stars)}</span>}
-            </a>
-          </div>
-          <HintKey class="try" />
+        <p class="lede">
+          Move, click and scroll from the keyboard, with hints, grids and vim keys. Free and open source for macOS, Linux and Windows.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="#install">Install Neru</a>
+          <button class="try" type="button" data-try-hotkey>
+            <b>Try it</b>
+            <span data-for="mac win"><Combo keys="Primary+Shift+Space" /></span>
+            <span data-for="linux"><Combo keys="Ctrl+Alt+Space" /></span>
+          </button>
+          <p class="turn" data-turn aria-hidden="true" hidden></p>
         </div>
-        {
-          install.length > 0 && (
-            <div class="terminal" aria-label="Install">
-              {install.map((c) => (
-                <div class="line">
-                  <span class="for">{c.label}</span>
-                  <code>
-                    {c.command.split('/').map((part, j, all) => (
-                      <>
-                        {part}
-                        {j < all.length - 1 && (
-                          <>
-                            /<wbr />
-                          </>
-                        )}
-                      </>
-                    ))}
-                  </code>
-                  <button type="button" class="copy-button" data-copy={c.command} aria-label={`Copy the ${c.label} command`}>
-                    Copy
-                  </button>
-                </div>
-              ))}
-              <a class="more" href={docHref('guide/installation.md')}>Nix, oku, binaries and other ways to install</a>
+      </section>
+
+      <section class="story" id="modes" data-story aria-labelledby="modes-title">
+        <div class="pin">
+          <Desktop />
+          <div class="steps">
+            <h2 id="modes-title">
+              <span data-for="mac win">Five hotkeys work after you install</span>
+              <span data-for="linux">No default hotkeys on Linux</span>
+            </h2>
+            <p data-for="mac win">Each opens a mode, from any app.</p>
+            <p data-for="linux">
+              The dashed keys are suggestions. <a href="#build">Bind your own</a>.
+            </p>
+            <div class="modes">
+              {
+                story.map(({ id, name, text }, i) => (
+                  <div>
+                    <button type="button" data-mode={id} data-hotkey={info[name]?.hotkey} aria-expanded={i === 0 ? 'true' : 'false'}>
+                      {name}
+                      {info[name]?.hotkey && (
+                        <span data-for="mac win">
+                          <Combo keys={info[name].hotkey!} />
+                        </span>
+                      )}
+                      <span data-for="linux">
+                        <Combo keys={`Ctrl+Alt+${info[name]?.hotkey?.split('+').pop()}`} own />
+                      </span>
+                    </button>
+                    <div class="about">
+                      <p>
+                        {text} {info[name] && <a href={info[name].href} aria-label={`More about ${name.toLowerCase()}`}>More</a>}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              }
             </div>
-          )
-        }
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="real-title">
+        <Real>
+          <h2 id="real-title">Screen recordings</h2>
+          <p>GitHub and Calculator on a Mac, a drag in Paint, and dark mode in KDE Plasma.</p>
+        </Real>
+      </section>
+
+      <section class="block" aria-labelledby="inside-title">
+        <Actions>
+          <h2 id="inside-title">Keys inside a mode</h2>
+          <p>Neru takes these only while a mode is open.</p>
+        </Actions>
+      </section>
+
+      <section class="block" aria-labelledby="search-title">
+        <Finder>
+          <h2 id="search-title">Search hints by text</h2>
+          <p>
+            With hints open, press <kbd class="key">/</kbd> and type part of a name, or its initials. You can type names in other
+            scripts with Latin letters.
+          </p>
+        </Finder>
+      </section>
+
+      <section class="block" aria-labelledby="yours-title">
+        <h2 id="yours-title">Keys you can add</h2>
+        <p class="sub">Dashed keys are suggestions. Press one to see what it does.</p>
+        <Yours bound={story.map(({ name, text }) => ({ ...info[name], name, text }))} />
+      </section>
+
+      <section class="block" aria-labelledby="vim-title">
+        <Vim>
+          <h2 id="vim-title">Vim mode</h2>
+          <p>
+            A vim cursor in the text of the focused window. Select and copy from any app, or edit the app's own text. It has no default
+            key.
+          </p>
+        </Vim>
+      </section>
+
+      <section class="block" aria-labelledby="strategies-title">
+        <Strategies>
+          <h2 id="strategies-title">Hint strategies</h2>
+          <p class="sub">
+            Hints use what the app reports to the system. For an app that reports too little, Neru can read the screen instead.
+          </p>
+        </Strategies>
+      </section>
+
+      <section class="block" id="build" aria-labelledby="build-title">
+        <h2 id="build-title">Config builder</h2>
+        <p class="sub">Turn features on, then copy the file.</p>
+        <Build>
+          <Fragment slot="save">
+            <span data-for="mac linux">Save it as <code>~/.config/neru/config.toml</code>,</span>
+            <span data-for="win">Save it as <code>%APPDATA%\neru\config.toml</code>,</span>
+            then run <code>neru config reload</code>. <code>Primary</code> is <span data-primary>Cmd</span>.
+            The docs have <a href={docHref('guide/recipes.md')}>more recipes</a> and <a href={reference}>every option</a>.
+          </Fragment>
+        </Build>
       </section>
 
       {
-        modeList.length > 0 && (
-          <section class="modes" aria-labelledby="modes-title">
-            <div class="modes-head">
-              <h2 id="modes-title">Modes</h2>
-              <p>
-                Every mode works the same way. Press its hotkey, type keys to pick a point, then <kbd>Shift</kbd>
-                <kbd>L</kbd> to click. Primary is Cmd on macOS and Ctrl on Linux and Windows.
-              </p>
-            </div>
-            <ol class="keymap">
-              {modeList.map((mode, i) => (
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={i === 0 ? 'true' : 'false'}
-                    data-video={clip(mode.name, 'mp4')}
-                    data-poster={clip(mode.name, 'jpg')}
-                    data-href={mode.href}
-                    data-name={mode.name}>
-                    <span class="name">{mode.name}</span>
-                    <span class="keys">
-                      {mode.hotkey ? mode.hotkey.split('+').map((k) => <kbd>{k}</kbd>) : <code>{mode.command}</code>}
-                    </span>
-                    <span class="what">{blurbs[mode.name]}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <figure class="player">
-              <video
-                src={clip(modeList[0].name, 'mp4')}
-                poster={clip(modeList[0].name, 'jpg')}
-                width="1280"
-                height="720"
-                muted
-                loop
-                playsinline
-                controls
-                preload="none"
-                aria-label={`${modeList[0].name} mode, recorded on this site`}></video>
-              <figcaption>
-                <a href={modeList[0].href}>Read docs about {modeList[0].name.toLowerCase()}</a>
-              </figcaption>
-            </figure>
+        scripts.length > 0 && (
+          <section class="block" aria-labelledby="scripting-title">
+            <h2 id="scripting-title">Scripting</h2>
+            <p class="sub">
+              Every hotkey step is also a shell command. There is a JSON socket and a Go client too, and{' '}
+              <a href={docHref('guide/integrations.md')}>Build on Neru</a> compares them.{' '}
+              <span data-for="win">The examples are for a Unix shell such as Git Bash, and some need jq.</span>
+            </p>
+            <Examples items={scripts} />
           </section>
         )
       }
 
+      <section class="block" aria-labelledby="more-title">
+        <h2 id="more-title">Also in Neru</h2>
+        <More />
+      </section>
+
       {
-        map.length > 0 && (
-          <section class="contents" aria-labelledby="contents-title">
-            <h2 id="contents-title">Documentation</h2>
-            <dl>
-              {map.map((group) => (
-                <div>
-                  <dt>{group.label}</dt>
-                  <dd>
-                    {group.links.map((link) => (
-                      <a href={link.href}>{link.label}</a>
-                    ))}
-                  </dd>
+        community.length > 0 && (
+          <section class="block" aria-labelledby="community-title">
+            <h2 id="community-title">Built by other people</h2>
+            <p class="sub">
+              Tools and setups that use Neru. You can{' '}
+              <a href={`${docHref('project/community-projects.md')}#add-your-project`}>add yours</a>.
+            </p>
+            <div class="rows">
+              {community.map(({ name, href, text }) => (
+                <a href={href}>
+                  <b>{name}</b>
+                  <small>{new URL(href).pathname.split('/')[1]}</small>
+                  <span>{text.split('`').map((t, n) => (n % 2 ? <code>{t}</code> : t))}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <section class="block side questions" aria-labelledby="questions-title">
+        <div class="asks">
+          <h2 id="questions-title">Questions</h2>
+          <p class="sub">
+            Something not working? <a href={docHref('guide/troubleshooting.md')}>Troubleshooting</a> is sorted by symptom, and people
+            answer on <a href="https://discord.gg/KZwnwr9dz6">Discord</a>.
+          </p>
+        </div>
+        <div>
+          {
+            questions.map(({ q, a, link: [label, href] }, i) => (
+              <details name="questions" open={i === 0}>
+                <summary>{q}</summary>
+                <p>
+                  {a} <a href={href}>{label}</a>
+                </p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+
+      {
+        install.length > 0 && (
+          <section class="block install" id="install" aria-labelledby="install-title">
+            <h2 id="install-title">Install</h2>
+            <div class="commands">
+              {install.map((c, i) => (
+                <div class="command" data-command={i} data-for={systemOf(c.label)}>
+                  <code>{c.command.split(/(?<=\/)/).map((part) => <>{part}<wbr /></>)}</code>
+                  <button type="button" data-copy={c.command} aria-label={`Copy the ${c.label} command`}>
+                    Copy
+                  </button>
                 </div>
               ))}
-            </dl>
+            </div>
+            <ol>
+              <li>
+                <h3>Start it</h3>
+                <p data-for="mac">
+                  Open Neru and allow it under Accessibility when it asks. <a href={`${start}#macos`}>The guide</a> shows where that is.
+                </p>
+                <p data-for="win">Open Neru from the Start Menu. Windows has nothing to allow.</p>
+                <p data-for="linux">
+                  Run <code>neru launch</code>. Wayland also needs the input group and a udev rule, which{' '}
+                  <a href={docHref('guide/linux.md')}>Linux setup</a> covers.
+                </p>
+              </li>
+              <li data-for="linux">
+                <h3>Bind your keys</h3>
+                <p>
+                  Linux has no default keys. <a href="#build">The config builder</a> adds five.
+                </p>
+              </li>
+              <li>
+                <h3>Click something</h3>
+                <p>
+                  Press{' '}
+                  <span data-for="mac win">
+                    <Combo keys="Primary+Shift+Space" />
+                  </span>
+                  <span data-for="linux">
+                    <Combo keys="Ctrl+Alt+Space" own />
+                  </span>
+                  , type a label, then press <Combo keys="Shift+L" />.
+                </p>
+              </li>
+              <li data-for="mac win">
+                <h3>Add your own keys</h3>
+                <p>
+                  The <a href="#build">config builder</a> writes the file.
+                </p>
+              </li>
+            </ol>
+            <p class="other">
+              Run the command again to update. <a href={docHref('guide/installation.md')}>Other ways to install</a>{' '}
+              <a href={docHref('reference/platform-support.md')}>What works on each system</a>
+            </p>
           </section>
         )
       }
     </main>
 
     <footer class="foot">
-      <span>MIT licensed</span>
-      <nav aria-label="Project links">
-        <a href={repo}>Source</a>
-        <a href="https://discord.gg/KZwnwr9dz6">Discord</a>
-        <a href="https://github.com/sponsors/y3owk1n">Sponsor</a>
-      </nav>
+      <div class="inner">
+        <div class="neru">
+          <a class="brand" href={base}><img src={icon.src} width="28" height="28" alt="" /> Neru</a>
+          <p id="license">Free and open source, MIT license</p>
+          <nav aria-label="Project links">
+            <a href={repo}>GitHub</a>
+            <a href="https://discord.gg/KZwnwr9dz6">Discord</a>
+            <a href="https://github.com/sponsors/y3owk1n">Sponsor</a>
+          </nav>
+        </div>
+        <nav class="map" aria-label="Documentation">
+          {
+            columns.map((groups) => (
+              <div>
+                {groups.map((group) => (
+                  <>
+                    <h3>{group.label}</h3>
+                    {group.links.map((link) => (
+                      <a href={link.href}>{link.label}</a>
+                    ))}
+                  </>
+                ))}
+              </div>
+            ))
+          }
+        </nav>
+        <div class="end">
+          <HintKey class="page-hints" />
+          <Theme />
+        </div>
+      </div>
     </footer>
 
     <script>
-      // Each mode's row puts its clip in the player. Clips play on their own
-      // unless the reader asked for reduced motion.
-      const player = document.querySelector<HTMLVideoElement>('.player video')!;
-      const tour = document.querySelector<HTMLAnchorElement>('.player figcaption a')!;
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const rows = [...document.querySelectorAll<HTMLButtonElement>('.keymap button')];
-      const pick = (row: HTMLButtonElement) => {
-        if (row.getAttribute('aria-pressed') === 'true') return;
-        for (const r of rows) r.setAttribute('aria-pressed', String(r === row));
-        player.src = row.dataset.video!;
-        player.poster = row.dataset.poster!;
-        player.setAttribute('aria-label', `${row.dataset.name} mode, recorded on this site`);
-        tour.href = row.dataset.href!;
-        tour.textContent = `Read docs about ${row.dataset.name!.toLowerCase()}`;
-        if (!still) player.play().catch(() => {});
-      };
-      for (const row of rows) {
-        row.addEventListener('click', () => {
-          pick(row);
-          // The player sits above the list, maybe out of sight.
-          const box = player.getBoundingClientRect();
-          if (box.top < 0 || box.bottom > innerHeight) {
-            player.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-          }
-        });
-        row.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && pick(row));
-      }
-      // The first clip starts once the section scrolls into view.
-      if (!still) {
-        new IntersectionObserver((entries, observer) => {
-          if (!entries[0].isIntersecting) return;
-          player.play().catch(() => {});
-          observer.disconnect();
-        }).observe(player);
-      }
+      import '../scripts/os';
+      import '../scripts/story';
 
       // The clipboard API needs https or localhost. Elsewhere the command is
       // still there to select.
-      for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
-        button.hidden = !navigator.clipboard;
-        button.addEventListener('click', async () => {
-          await navigator.clipboard.writeText(button.dataset.copy!);
-          button.textContent = 'Copied';
-          setTimeout(() => (button.textContent = 'Copy'), 1500);
-        });
-      }
+      import '../scripts/copy';
     </script>
   </body>
 </html>

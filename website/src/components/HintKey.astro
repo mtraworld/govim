@@ -1,14 +1,19 @@
 ---
-// Says what the f key does, with the switch that turns it off. Single-key
+// Says what the site's keys do, with the switch that turns them off. Single-key
 // shortcuts must be possible to turn off (WCAG 2.1.4). Hidden where there is
 // no keyboard, like the Jump button.
 const { class: className } = Astro.props;
 ---
 
 <p class:list={['hint-key', className]}>
-  <span class="on">Press <kbd>F</kbd> to label every link on this page, then type a label to follow it.</span>
-  <span class="off">The F key is off. Jump in the header still labels every link.</span>
-  <button type="button" data-hint-key-toggle>Turn off the F key</button>
+  <span class="on">
+    <span><kbd>F</kbd> labels the links</span>
+    <span><kbd>J</kbd> <kbd>K</kbd> scroll</span>
+    <span><kbd>G</kbd> <kbd>G</kbd> top</span>
+    <span><kbd>/</kbd> search</span>
+  </span>
+  <span class="off">The page's keys are off. Jump in the header still labels every link.</span>
+  <button type="button" data-hint-key-toggle>Turn the keys off</button>
 </p>
 
 <style>
@@ -17,13 +22,23 @@ const { class: className } = Astro.props;
     font-size: var(--sl-text-sm, 0.875rem);
   }
 
+  .hint-key,
+  .on {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+  }
+
+  .on > span {
+    white-space: nowrap;
+  }
+
   .hint-key kbd {
-    margin-inline: 0.15em;
     vertical-align: 1px;
   }
 
   .hint-key button {
-    margin-inline-start: 0.3em;
     padding: 0;
     border: 0;
     background: none;

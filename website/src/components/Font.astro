@@ -1,0 +1,6 @@
+---
+// Loads the text font with the page, before its CSS asks for it.
+import inter from '@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url';
+---
+
+<link rel="preload" href={inter} as="font" type="font/woff2" crossorigin />

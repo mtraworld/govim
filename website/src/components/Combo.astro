@@ -1,0 +1,6 @@
+---
+// A key combination. A dashed one is not bound until the reader binds it.
+const { keys, own } = Astro.props as { keys: string; own?: boolean };
+---
+
+<span class="keys">{keys.split('+').map((k) => <kbd data-own={own ? '' : undefined} data-primary={k === 'Primary' ? '' : undefined}>{k === 'Primary' ? 'Cmd' : k === 'Enter' ? 'Return' : k}</kbd>)}</span>

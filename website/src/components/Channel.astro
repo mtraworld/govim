@@ -1,0 +1,103 @@
+---
+// Which docs these are, and the way to the same page in the others.
+import { channel, channelBases, latestVersion, movedSections, renamedPages, splitPages } from '../site.mjs';
+
+// `astro dev` builds the nightly channel only, so there is nothing to switch to.
+const dev = import.meta.env.DEV;
+const title = dev
+  ? 'Only nightly is served in dev. Run just website-build, then just website-preview, to switch versions.'
+  : channel === 'nightly'
+    ? 'Nightly docs describe main, so some of it may not be released yet.'
+    : 'The docs for the current release.';
+---
+
+<label class="version" title={title} data-channel={channel}>
+  <span class="name">Docs version</span>
+  <select
+    disabled={dev}
+    data-bases={JSON.stringify(channelBases)}
+    data-renamed={JSON.stringify(renamedPages)}
+    data-split={JSON.stringify(splitPages)}
+    data-sections={JSON.stringify(movedSections)}>
+    <option value="latest" selected={channel === 'latest'}>{latestVersion}</option>
+    <option value="nightly" selected={channel === 'nightly'}>Nightly</option>
+  </select>
+</label>
+
+<script>
+  import { pageIn } from '../scripts/switch-channel';
+
+  for (const select of document.querySelectorAll<HTMLSelectElement>('.version select')) {
+    const current = select.value;
+    select.addEventListener('change', async () => {
+      const target = await pageIn(select.value, select);
+      if (target) location.href = target;
+      else select.value = current;
+    });
+  }
+</script>
+
+<style>
+  .version {
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+  }
+
+  .version[data-channel='nightly'] {
+    color: var(--amber);
+  }
+
+  .version:hover {
+    color: var(--text);
+  }
+
+  .version::after {
+    content: '';
+    position: absolute;
+    right: 0.3rem;
+    width: 0.35rem;
+    height: 0.35rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    translate: 0 -25%;
+    rotate: 45deg;
+    pointer-events: none;
+  }
+
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  select {
+    min-height: 2.75rem;
+    padding: 0 1.1rem 0 0.25rem;
+    border: 0;
+    border-radius: 6px;
+    appearance: none;
+    background: none;
+    color: inherit;
+    font: 600 0.85rem var(--font);
+    font-variant-numeric: tabular-nums;
+    opacity: 1;
+    cursor: pointer;
+  }
+
+  select:disabled {
+    cursor: default;
+  }
+
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+
+  option {
+    background: var(--field);
+    color: var(--text);
+  }
+</style>

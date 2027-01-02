@@ -10,6 +10,7 @@
 
 <script>
   import '../scripts/hint-jump';
+  import '../scripts/keys';
 </script>
 
 <style>
@@ -21,7 +22,7 @@
     padding: 0 0.5rem;
     border: 0;
     background: none;
-    color: var(--hint-jump-text, var(--sl-color-gray-2));
+    color: var(--muted);
     font: inherit;
     font-size: var(--sl-text-sm, 0.875rem);
     font-weight: 600;
@@ -30,7 +31,7 @@
   }
 
   .hint-jump:hover {
-    color: var(--hint-jump-hover, var(--sl-color-white));
+    color: var(--text);
   }
 
   .hint-jump:focus-visible {
@@ -44,9 +45,8 @@
     display: none;
   }
 
-  /* Just past Starlight's 50rem breakpoint the header is full, so the key
-     alone shows. The word stays for screen readers. */
-  @media (min-width: 50rem) and (max-width: 56rem) {
+  /* The key alone where the header is full. The word stays for screen readers. */
+  @media (max-width: 62rem) {
     :global(html:not([data-hint-key='off'])) .hint-jump span {
       position: absolute;
       width: 1px;
@@ -61,62 +61,5 @@
     .hint-jump {
       display: none;
     }
-  }
-</style>
-
-<style is:global>
-  /* Neru's default hint badge (hints.ui): the platform sans in bold at 10pt,
-     4 by 2 padding, at least as wide as it is tall, a 1px border and a
-     corner radius of half its height up to 6. */
-  :root {
-    --neru-hint-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  }
-
-  .neru-hints {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    pointer-events: none;
-  }
-
-  .neru-hint,
-  .hint-jump kbd,
-  .hint-key kbd {
-    box-sizing: border-box;
-    display: inline-block;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 4px;
-    border: 1px solid var(--neru-hint-border);
-    border-radius: 6px;
-    background: var(--neru-hint-bg);
-    color: var(--neru-hint-text);
-    font: 700 10px/16px var(--neru-hint-font);
-    text-align: center;
-    text-transform: uppercase;
-  }
-
-  .neru-hint {
-    position: absolute;
-  }
-
-  .neru-hint[hidden] {
-    display: none;
-  }
-
-  /* The arrow from the badge's top edge to the centre of its target. */
-  .neru-hint::before {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    translate: -50% 0;
-    border-inline: 1.75px solid transparent;
-    border-bottom: 3px solid var(--neru-hint-border);
-  }
-
-  .neru-hint b {
-    color: var(--neru-hint-match);
-    font-weight: inherit;
   }
 </style>

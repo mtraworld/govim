@@ -1,0 +1,250 @@
+/* Colors and type for the whole site, landing page and docs. Grays carry the
+   page. Neru's indigo marks what you can act on and where you are. A demo's
+   screen, data-dark, keeps the dark colors in both themes. */
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* Arial at Inter's size, so text keeps its place when Inter arrives. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  size-adjust: 107.06%;
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+}
+
+:root,
+[data-dark] {
+  --field: #08090d;
+  --surface: #0e1017;
+  --raised: #16171e;
+  --hover: #20222c;
+  --line: rgb(255 255 255 / 0.1);
+  --text: #f4f5fa;
+  --muted: #a0a4b3;
+  --accent: #9fb0f8;
+  --on-accent: #0b0d1a;
+  --wash: #1b2145;
+  --amber: #f2c078;
+  --key: linear-gradient(#2c2f3d, #20222d);
+  --key-edge: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.5);
+  --pop: 0 24px 70px rgb(0 0 0 / 0.6);
+  --scrim: rgb(4 5 8 / 0.66);
+  --sunken: #0b0c11;
+  --off: #3a3e4d;
+  --head: #b9a5ff;
+  --note: #ffb48f;
+
+  /* Hint label colors, Neru's defaults for this theme. */
+  --neru-hint-bg: rgb(10 19 56 / 0.95);
+  --neru-hint-text: #e8eeff;
+  --neru-hint-match: #8fa2f0;
+  --neru-hint-border: #6e82d6;
+}
+
+:root {
+  --font: 'Inter Variable', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --nav: 3.75rem;
+  /* The wallpaper of the demo desktops, and the shadow under one. */
+  --desk: #2b3350;
+  --lift: 0 40px 90px rgb(0 0 0 / 0.5);
+}
+
+[data-dark] {
+  color: var(--text);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --field: #ffffff;
+  --surface: #f9fafb;
+  --raised: #f2f3f6;
+  --hover: #e9ebf0;
+  --line: rgb(17 19 24 / 0.12);
+  --text: #111318;
+  --muted: #5a5f6a;
+  --accent: #3f57b5;
+  --on-accent: #ffffff;
+  --wash: #e7ebfc;
+  --amber: #8a5300;
+  --key: linear-gradient(#ffffff, #f3f4f7);
+  --key-edge: inset 0 0 0 1px rgb(17 19 24 / 0.16), 0 1px 1px rgb(17 19 24 / 0.16);
+  --pop: 0 24px 70px rgb(17 19 24 / 0.22);
+  --scrim: rgb(17 19 24 / 0.4);
+  --sunken: #f5f6f8;
+  --off: #b9bdc9;
+  --head: #6a3fc4;
+  --note: #a8430f;
+  --lift: 0 30px 70px rgb(17 19 24 / 0.2);
+
+  --neru-hint-bg: rgb(238 242 255 / 0.95);
+  --neru-hint-text: #17327a;
+  --neru-hint-match: #0b2377;
+  --neru-hint-border: #465fbc;
+}
+
+/* A key. A dashed one does nothing until the reader binds it. */
+kbd.key,
+.keys kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 0 0.5em;
+  border: 0;
+  border-radius: 6px;
+  background: var(--key);
+  box-shadow: var(--key-edge);
+  color: var(--text);
+  font: 600 0.82em/1.9 var(--font);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.keys {
+  display: flex;
+  gap: 0.3rem;
+}
+
+/* Shows a part for one system only. */
+[data-os='mac'] [data-for]:not([data-for~='mac']),
+[data-os='win'] [data-for]:not([data-for~='win']),
+[data-os='linux'] [data-for]:not([data-for~='linux']) {
+  display: none !important;
+}
+
+/* Scrollbars, where the system gives them room of their own. */
+:root,
+[data-dark] {
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+
+:where(body *) {
+  scrollbar-width: thin;
+}
+
+/* Neru's default hint badge (hints.ui): the platform sans in bold at 10pt,
+   4 by 2 padding, at least as wide as it is tall, a 1px border and a
+   corner radius of half its height up to 6. */
+:root {
+  --neru-hint-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.neru-hints {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.neru-hint,
+.hint-jump kbd,
+.hint-key kbd {
+  box-sizing: border-box;
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--neru-hint-border);
+  border-radius: 6px;
+  background: var(--neru-hint-bg);
+  color: var(--neru-hint-text);
+  font: 700 10px/16px var(--neru-hint-font);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.neru-hint {
+  position: absolute;
+}
+
+.neru-hint[hidden] {
+  display: none;
+}
+
+/* The arrow from the badge's top edge to the centre of its target. */
+.neru-hint::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border-inline: 1.75px solid transparent;
+  border-bottom: 3px solid var(--neru-hint-border);
+}
+
+.neru-hint[data-before]::before {
+  display: none;
+}
+
+.neru-hint b {
+  color: var(--neru-hint-match);
+  font-weight: inherit;
+}
+
+/* Another page fades in under a header that stays. */
+/* Only what there is to read. */
+@media print {
+  :is(header.header, .nav, .sidebar, .right-sidebar-container, mobile-starlight-toc, .mode-demo iframe, [data-filter], .pagination-links),
+  main button {
+    display: none !important;
+  }
+
+  [data-os] .mode-demo {
+    padding: 0 !important;
+  }
+
+  .mode-demo img {
+    display: block !important;
+    max-width: 28rem;
+  }
+
+  :is(pre, table, figure, img) {
+    break-inside: avoid;
+  }
+
+  :is(h1, h2, h3, h4),
+  .sl-heading-wrapper {
+    break-after: avoid;
+  }
+
+  /* The row of buttons under an example. */
+  [data-recipe]::after {
+    display: none;
+  }
+
+  [data-recipe] .expressive-code pre {
+    margin-bottom: 0 !important;
+  }
+}
+
+/* The pages are set in rem, so they grow with a large window. */
+@media (min-width: 112rem) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  :is(.nav, header.header) {
+    view-transition-name: site-header;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.14s;
+  }
+
+  :is(.button, .copy, .add, [data-copy], [data-put], [data-add], [data-add-strategy]) {
+    transition: scale 0.12s, background-color 0.15s;
+  }
+
+  :is(.button, .copy, .add, [data-copy], [data-put], [data-add], [data-add-strategy]):active {
+    scale: 0.97;
+  }
+}

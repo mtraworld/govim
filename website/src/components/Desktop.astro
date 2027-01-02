@@ -1,0 +1,1239 @@
+---
+// A small desktop to drive with Neru's keys, from desktop.ts. Everything in it
+// is a picture to assistive tech, and the stage's label and the bar's line say
+// what it shows.
+import DemoBar from './DemoBar.astro';
+import Keys from './Keys.astro';
+import { mediaUrl } from '../site.mjs';
+
+// Neru's releases, from CHANGELOG.md.
+const mail = [
+  {
+    from: 'Neru 2.0.0',
+    at: 'Jan 1',
+    subject: 'Linux and Windows are stable',
+    body: [
+      'Mark Linux and Windows as stable.',
+      'Print a summary for bug reports with neru doctor --report.',
+      'Bring covered labels to the front with raise_hints.',
+      'Add a second line color to keep the recursive grid visible on any background.',
+      'Add About, Open Config and shortcuts to the tray menu.',
+      'Report normal, insert and visual through hooks and neru watch.',
+    ],
+  },
+  { from: 'Neru 1.65.0', at: 'Dec 18', subject: 'Hints that follow the page', body: ['Rescan open hints when the UI changes.', 'Add vim to the modes menu.', 'Log how long each key takes to reach the screen.'] },
+  { from: 'Neru 1.64.0', at: 'Nov 30', subject: 'Search in any script', body: ['Find hints in any script by typing their romanization.', 'Match the initials of words in hint search and vim jumps.'] },
+  { from: 'Neru 1.63.0', at: 'Nov 15', subject: 'Vim mode', body: ['Add vim mode.', 'Alternate hands in multi-key hint labels.', 'Add describe, schema and agent-guide.'] },
+  { from: 'Neru 1.62.0', at: 'Nov 8', subject: 'Copy a hint\'s text', body: ['Copy a hint\'s text to the clipboard with copy_text.', 'Pick a hint\'s action by the modifiers held on its last key.'] },
+  { from: 'Neru 1.61.0', at: 'Nov 2', subject: 'Snap to an element', body: ['Add action snap to move the cursor onto the nearest element.', 'Hide the overlay from screen shares on Windows.'] },
+  { from: 'Neru 1.60.0', at: 'Oct 25', subject: 'Config per platform', body: ['Configurable primary modifiers.', 'Per-platform shell and keyboard layout.'] },
+  { from: 'Neru 1.58.0', at: 'Oct 12', subject: 'Hooks', body: ['Add [hooks] for mode, focus, pause and reload events.', 'Add neru watch to stream status and events.'] },
+];
+const tracks = [
+  ['Gymnopédie No. 1', '3:12'],
+  ['Gymnopédie No. 2', '2:46'],
+  ['Gymnopédie No. 3', '2:29'],
+  ['Gnossienne No. 1', '3:38'],
+  ['Gnossienne No. 2', '2:08'],
+  ['Gnossienne No. 3', '2:54'],
+  ['Je te veux', '5:10'],
+];
+const tasks = ['Install Neru', 'Launch it', 'Bind a key', 'Try hints'];
+
+// On the map, in percent of it.
+const places = [
+  ['Spring', 18, 21, 'No water after August.'],
+  ['Hut', 31, 62, 'Sleeps eight. Book ahead.'],
+  ['Ferry', 50, 80, 'Every hour from 7:40.'],
+  ['Bridge', 68, 65, 'Closed to cars.'],
+  ['Lookout', 86, 27, 'Two hours from the bridge.'],
+] as const;
+const trails = ['M50 45 C46 42 40 39 31 35 C22 31 22 20 18 12', 'M31 35 C36 42 44 44 50 45 C58 46 62 40 68 36.6 C78 32 76 22 86 15.2'];
+
+// The stars draw Neru's pointer.
+const stars = [[3, 2], [3, 19.2], [7.4, 15.2], [10.3, 21.8], [13.4, 20.4], [10.6, 14], [16.6, 14]].map(([x, y]) => [50 + (x - 9.8) * 1.75, 12 + (y - 2) * 3.1]);
+
+// Cut from docs/guide/using-neru.md.
+const guide = [
+  { title: 'Every mode works the same way', text: ['Press a hotkey. An overlay appears, and Neru captures keys until you leave. Type keys to pick a point, and the cursor moves there.', 'Shift L left-clicks, Shift R right-clicks and Shift M middle-clicks. The arrow keys nudge the cursor a few pixels. Escape leaves the mode.'] },
+  { title: 'Recursive grid', picture: 'map', text: ['Press the key for the cell that holds your target. The cursor jumps to its center and that cell splits again. Two or three presses are usually enough.', 'Backspace goes back one level, and Space starts over.'] },
+  { title: 'Bisect', picture: 'starry', text: ['Each key cuts the screen in half. Press h, j, k or l to keep the left, bottom, top or right half, or y, u, b or n to keep a quadrant.'] },
+  { title: 'Scroll', text: ['Move the cursor over the pane you want to scroll, with any mode. Then press j and k to scroll down and up, and Escape when you are done.'] },
+  { title: 'Drag', text: ['Move to the start point and press Shift I to hold the left button. Move to the end point with the same mode or the arrow keys, then press Shift U to release. Leaving the mode releases any held button.'] },
+  { title: 'Several monitors', text: ['Hints and vim mode open on the monitor with the focused window, wherever the cursor is. Grids open on the monitor under the cursor.'] },
+];
+
+const map = mediaUrl('media/desktop/map.webp');
+const sky = mediaUrl('media/desktop/sky.webp');
+const photos = mediaUrl('media/desktop/photos.webp');
+// A demo of one mode starts with its own picture, and gets the others when the
+// reader takes over and can go to them.
+const pictures = { recursive: `--map: url(${map})`, bisect: `--stars: url(${sky})`, grid: `--photos: url(${photos})` };
+const { only } = Astro.props as { only?: string };
+const pick = (own: boolean) => Object.entries(pictures).filter(([mode]) => (!only || mode === only) === own).map(([, css]) => css).join('; ');
+const [needed, rest] = [pick(true), pick(false)];
+---
+
+<div class="demo" data-demo data-sky="night" data-later={needed || undefined} data-rest={rest || undefined}>
+  <div class="frame">
+    <div
+      class="stage"
+      data-stage
+      data-dark
+      style="--x: 0.56; --y: 0.7"
+      data-typing
+      tabindex="0"
+      role="application"
+      aria-label="Demo desktop with mail, photos, a map, a star chart and a guide to read. Press Enter to drive it with the keys of Neru's hints, grid, recursive grid, bisect and scroll modes. Tab leaves.">
+      <div class="screen hinted" aria-hidden="true">
+        <div class="paper"></div>
+
+        <div class="panel">
+          <b data-app-name>Mail</b>
+          <span class="t sky" data-do="sky">
+            <svg viewBox="0 0 16 16"><path class="moon" d="M13 9.6A5.5 5.5 0 1 1 6.4 3 4.4 4.4 0 0 0 13 9.6Z"></path><g class="sun"><circle cx="8" cy="8" r="2.8"></circle><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"></path></g></svg>
+          </span>
+          <span class="clock"><span class="pm">21:41</span><span class="am">9:41</span></span>
+        </div>
+
+        <div class="space wins" data-space="mail">
+          <section class="win mail" data-win="mail" data-front>
+            <div class="list">
+              <header><b>Inbox</b></header>
+              <div class="pane" data-pane>
+                {
+                  mail.map((m, i) => (
+                    <div class="t msg" data-drop="0" data-do="open" data-i={i} data-on={i === 0 ? '' : undefined}>
+                      <b>{m.from}</b>
+                      <time>{m.at}</time>
+                      <span>{m.subject}</span>
+                    </div>
+                  ))
+                }
+                <p class="none">No mail.</p>
+              </div>
+            </div>
+            <div class="read">
+              <header>
+                <span class="t tool star" data-do="flag"><svg viewBox="0 0 16 16"><path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5Z"></path></svg></span>
+                <span class="t tool" data-do="archive"><svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v3h-11zM3.5 6.5v6h9v-6M6.5 9h3"></path></svg></span>
+                <i class="t close" data-do="close" data-app="mail"></i>
+              </header>
+              <div class="pane" data-pane data-letters>
+                {
+                  mail.map((m, i) => (
+                    <article data-i={i} data-on={i === 0 ? '' : undefined}>
+                      <h3>{m.subject}</h3>
+                      <p class="from">Released {m.at}</p>
+                      {m.body.map((line) => (
+                        <p>{line}</p>
+                      ))}
+                    </article>
+                  ))
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="win music" data-win="music">
+            <div class="now">
+              <div class="art"></div>
+              <div>
+                <b data-song>{tracks[0][0]}</b>
+                <span>Erik Satie</span>
+                <div class="seek"><i></i></div>
+              </div>
+              <span class="t play" data-do="play"><svg viewBox="0 0 16 16"><path class="go" d="M5.5 3.2v9.6L13 8Z"></path><path class="halt" d="M4.5 3.5h2.4v9H4.5zM9.1 3.5h2.4v9H9.1z"></path></svg></span>
+            </div>
+            <div class="pane" data-pane data-tracks>
+              {
+                tracks.map(([name, time], i) => (
+                  <div class="t track" data-drop="0" data-do="track" data-i={i} data-name={name} data-on={i === 0 ? '' : undefined}>
+                    <span>{name}</span>
+                    <time>{time}</time>
+                  </div>
+                ))
+              }
+            </div>
+          </section>
+
+          <section class="win tasks" data-win="tasks">
+            <header><b>Start here</b><i class="t close" data-do="close" data-app="tasks"></i></header>
+            {
+              tasks.map((name, i) => (
+                <div class="t task" data-drop="0" data-do="task" data-i={i} data-on={i === 0 ? '' : undefined}>
+                  <i>
+                    <svg viewBox="0 0 12 12">
+                      <path d="m2.5 6.2 2.4 2.4 4.6-5" />
+                    </svg>
+                  </i>
+                  {name}
+                </div>
+              ))
+            }
+          </section>
+        </div>
+
+        <div class="space" data-space="photos" data-shut>
+          <div class="win photos" data-win="photos">
+            <header><b>Photos</b><span data-picked>15 photos</span></header>
+            <div class="sheet">
+              {Array.from({ length: 15 }, (_, i) => <div class="t shot" data-do="photo" data-i={i} data-on={i === 1 ? '' : undefined} style={`background-position: ${(i % 5) * 25}% ${Math.floor(i / 5) * 50}%`} />)}
+            </div>
+          </div>
+        </div>
+
+        <div class="space" data-space="map" data-shut>
+          <div class="land" data-win="map">
+            <svg viewBox="0 0 100 56.25">{trails.map((d) => <path d={d} />)}</svg>
+            {
+              places.map(([name, x, y], i) => (
+                <div class="t pin" data-do="pin" data-i={i} data-on={i === 2 ? '' : undefined} style={`left: ${x}%; top: ${y}%`}>
+                  <i />
+                  <b>{name}</b>
+                </div>
+              ))
+            }
+          </div>
+          <div class="places">
+            {
+              places.map(([name, , , text], i) => (
+                <div class="place" data-i={i} data-on={i === 2 ? '' : undefined}>
+                  <b>{name}</b>
+                  <span>{text}</span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="space" data-space="stars" data-shut>
+          <div class="land night" data-win="stars">
+            <svg class="joins" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {stars.map(([x, y], i) => <path d={`M${x} ${y} L${stars[(i + 1) % stars.length].join(' ')}`} />)}
+            </svg>
+            {stars.map(([x, y], i) => <div class="t star-at" data-do="star" data-i={i} data-on={i < 5 ? '' : undefined} style={`left: ${x}%; top: ${y}%`}><i /></div>)}
+          </div>
+        </div>
+
+        <div class="space paper-space" data-space="guide" data-shut>
+          <div class="win guide" data-win="guide">
+            <nav>
+              <b>Using Neru</b>
+              {guide.map((g) => <span>{g.title}</span>)}
+            </nav>
+            <div class="pane" data-pane data-book>
+              {
+                guide.map((g) => (
+                  <section>
+                    <h3>{g.title}</h3>
+                    {g.picture && <div class={`picture ${g.picture}`} />}
+                    {g.text.map((line) => (
+                      <p>{line}</p>
+                    ))}
+                  </section>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <span class="t" data-do="dock" data-app="mail"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"></rect><path d="m4.5 7.5 7.5 6 7.5-6"></path></svg></span>
+          <span class="t" data-do="dock" data-app="music"><svg viewBox="0 0 24 24"><path d="M9 17.5V6.5l10-2v11"></path><circle cx="6.5" cy="17.5" r="2.5"></circle><circle cx="16.5" cy="15.5" r="2.5"></circle></svg></span>
+          <span class="t" data-do="dock" data-app="tasks"><svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.3 4.3 8.7-9.6"></path></svg></span>
+          <span class="t" data-do="dock" data-app="photos"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"></rect><path d="m4.5 16.5 4.5-5 3.5 3.8 2.5-2.6 4.5 4.3"></path><circle cx="15.5" cy="9" r="1.2"></circle></svg></span>
+          <span class="t" data-do="dock" data-app="map"><svg viewBox="0 0 24 24"><path d="M12 20.5s6.5-5.6 6.5-10.5a6.5 6.5 0 0 0-13 0c0 4.9 6.5 10.5 6.5 10.5Z"></path><circle cx="12" cy="10" r="2.3"></circle></svg></span>
+          <span class="t" data-do="dock" data-app="stars"><svg viewBox="0 0 24 24"><path d="M5 17.5 9.5 8l6 4.5L19.5 5"></path><circle cx="5" cy="17.5" r="1.3"></circle><circle cx="9.5" cy="8" r="1.3"></circle><circle cx="15.5" cy="12.5" r="1.3"></circle><circle cx="19.5" cy="5" r="1.3"></circle></svg></span>
+          <span class="t" data-do="dock" data-app="guide"><svg viewBox="0 0 24 24"><path d="M12 7c-2-1.6-4.7-2-8-2v12.5c3.3 0 6 .4 8 2 2-1.6 4.7-2 8-2V5c-3.3 0-6 .4-8 2Zm0 0v12.5"></path></svg></span>
+        </div>
+
+        <div class="squares" data-squares hidden></div>
+        <div class="cells" data-cells hidden></div>
+        <div class="labels" data-labels></div>
+        <span class="neru-hint badge" data-badge hidden>Scroll</span>
+        <svg class="pointer" viewBox="0 0 20 24"><path d="M3 2v17.2l4.4-4 2.9 6.6 3.1-1.4-2.8-6.4h6Z"></path></svg>
+      </div>
+    </div>
+  </div>
+
+  <Keys />
+
+  <DemoBar say="Every control gets a label. Type it to go there.">
+    <p class="legend">
+      <span data-for="mac win"><i class="solid"></i>Any app</span>
+      <span><i></i>This mode</span>
+    </p>
+  </DemoBar>
+</div>
+
+<script>
+  import '../scripts/desktop';
+</script>
+
+<style>
+  .frame {
+    position: relative;
+  }
+
+  .stage {
+    container-type: size;
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 18px;
+    box-shadow: 0 0 0 1px #000, 0 0 0 8px #08090d, 0 0 0 9px rgb(255 255 255 / 0.16), var(--lift);
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .stage:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 11px;
+  }
+
+  /* The desktop scales as one picture, so sizes in it are in em. */
+  .screen {
+    --win: rgb(22 24 44 / 0.8);
+    --side: rgb(10 12 30 / 0.3);
+    --ink: #f1f2fc;
+    --dim: #a9aecb;
+    --rule: rgb(255 255 255 / 0.09);
+    --pick: rgb(143 162 240 / 0.24);
+    --glass: rgb(16 18 44 / 0.5);
+    --key-ink: #ffffff;
+    --key-halo: #0a1338;
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+    font: 1.46cqw/1.4 var(--font);
+    --hint-size: clamp(10.5px, 1.6cqw, 17px);
+    --drop: 0.4;
+  }
+
+  [data-sky='day'] .screen {
+    --desk: #b9c6de;
+    --win: rgb(255 255 255 / 0.84);
+    --side: rgb(228 234 252 / 0.45);
+    --ink: #171c38;
+    --dim: #5c6484;
+    --rule: rgb(20 30 80 / 0.1);
+    --pick: rgb(70 95 188 / 0.16);
+    --glass: rgb(255 255 255 / 0.5);
+    --key-ink: #0b2377;
+    --key-halo: #eef2ff;
+    /* Neru's light theme. */
+    --neru-hint-bg: rgb(238 242 255 / 0.95);
+    --neru-hint-text: #17327a;
+    --neru-hint-match: #8a9bd0;
+    --neru-hint-border: #465fbc;
+  }
+
+  /* A plain wallpaper, so that the labels are what stands out. */
+  .paper {
+    position: absolute;
+    inset: 0;
+    background: var(--desk);
+    transition: background-color 0.6s;
+  }
+
+  .screen svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .panel {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+    height: 2.3em;
+    padding: 0 1.2em;
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+  }
+
+  .panel b {
+    margin-right: auto;
+  }
+
+  .sky {
+    display: grid;
+    width: 1.8em;
+    padding: 0.3em;
+  }
+
+  .clock {
+    min-width: 2.7em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-sky='night'] :is(.sun, .am),
+  [data-sky='day'] :is(.moon, .pm) {
+    display: none;
+  }
+
+  /* One screen of the desktop. They slide past each other. */
+  .space {
+    position: absolute;
+    inset: 0;
+  }
+
+  .space[data-shut] {
+    visibility: hidden;
+  }
+
+  /* Only once the page is drawn. On a slow network the others would show. */
+  [data-ready] .space {
+    transition: translate 0.6s cubic-bezier(0.77, 0, 0.175, 1), visibility 0s;
+  }
+
+  [data-ready] .space[data-shut] {
+    transition-delay: 0s, 0.6s;
+  }
+
+  .wins {
+    inset: 3.3em 1.8em 5.4em;
+    display: grid;
+    grid-template: 'mail music' minmax(0, 1.22fr) 'mail tasks' minmax(0, 1fr) / 1.85fr 1fr;
+    gap: 0.9em;
+  }
+
+  .win.photos {
+    position: absolute;
+    inset: 3.3em 1.8em 5.4em;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .photos header span {
+    margin-left: auto;
+    color: var(--dim);
+  }
+
+  .sheet {
+    flex: 1;
+    display: grid;
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+    gap: 0.6em;
+    padding: 0 0.9em 0.9em;
+  }
+
+  .shot {
+    position: relative;
+    border-radius: 0.5em;
+    background: var(--photos, none) 0 0 / 500% 300%;
+  }
+
+  .shot[data-on] {
+    box-shadow: 0 0 0 0.2em var(--win), 0 0 0 0.42em #8fa2f0;
+  }
+
+  /* Grid mode's cells. */
+  .squares {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    grid-template: repeat(9, 1fr) / repeat(var(--columns), 1fr);
+    background: rgb(10 16 48 / 0.34);
+    pointer-events: none;
+  }
+
+  .squares[hidden] {
+    display: none;
+  }
+
+  .squares :global(span) {
+    display: grid;
+    grid-auto-flow: column;
+    place-content: center;
+    box-shadow: 0 0 0 0.5px rgb(143 162 240 / 0.6);
+    color: #fff;
+    font: 700 min(1.75cqw, 2.9cqh) / 1 var(--neru-hint-font);
+    text-shadow: 0 0 3px #0a1338, 0 0 5px #0a1338;
+    text-transform: uppercase;
+  }
+
+  .squares :global(b) {
+    color: #8fa2f0;
+  }
+
+  .squares :global([data-out]) {
+    color: rgb(255 255 255 / 0.16);
+    text-shadow: none;
+  }
+
+  /* A picture that fills the screen at its own shape, so what is pinned to it
+     stays in place on a tall screen. */
+  .land {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    margin-left: calc(-800cqh / 9);
+    background: var(--map) center / 100% 100%;
+  }
+
+  .land svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    stroke: #b3412e;
+    stroke-width: 0.42;
+    stroke-dasharray: 0.9 1;
+  }
+
+  .pin {
+    position: absolute;
+    width: 3em;
+    height: 3em;
+    margin: -1.5em;
+    color: #1c2b2a;
+  }
+
+  .pin i {
+    position: absolute;
+    inset: 0.85em;
+    border: 0.28em solid #fff;
+    border-radius: 50%;
+    background: #20413f;
+    box-shadow: 0 0.2em 0.7em rgb(10 30 30 / 0.5);
+    transition: inset 0.16s, background-color 0.16s;
+  }
+
+  .pin[data-on] i {
+    inset: 0.4em;
+    background: #e5533d;
+  }
+
+  .pin b {
+    position: absolute;
+    top: 2.5em;
+    left: 50%;
+    text-shadow: 0 0 0.3em #fff, 0 0 0.3em #fff, 0 0 0.15em #fff;
+    translate: -50% 0;
+  }
+
+  .places {
+    position: absolute;
+    bottom: 1.1em;
+    left: 1.1em;
+  }
+
+  .place {
+    display: none;
+    width: 17em;
+    padding: 0.9em 1.1em;
+    border-radius: 0.9em;
+    background: rgb(255 255 255 / 0.9);
+    box-shadow: 0 0.8em 2em rgb(10 30 30 / 0.3);
+    color: #1c2b2a;
+  }
+
+  .place[data-on] {
+    display: block;
+  }
+
+  .place b,
+  .place span {
+    display: block;
+  }
+
+  .place b {
+    font-size: 1.25em;
+  }
+
+  .night {
+    background-image: var(--stars);
+  }
+
+  .land .joins {
+    stroke: #cfd8ff;
+    stroke-dasharray: none;
+  }
+
+  .joins path {
+    opacity: 0;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+    transition: opacity 0.3s;
+  }
+
+  .joins path[data-on] {
+    opacity: 0.6;
+  }
+
+  [data-whole] .joins path {
+    opacity: 1;
+    stroke: #ffd9b8;
+  }
+
+  .star-at {
+    position: absolute;
+    width: 3em;
+    height: 3em;
+    margin: -1.5em;
+  }
+
+  .star-at i {
+    position: absolute;
+    inset: 1.1em;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0.5em rgb(190 205 255 / 0.9);
+    transition: inset 0.2s, box-shadow 0.2s;
+  }
+
+  /* A star to light, with a ring to aim for. */
+  .star-at:not([data-on]) i {
+    box-shadow: 0 0 0.5em rgb(190 205 255 / 0.9), 0 0 0 0.45em rgb(255 255 255 / 0.1), 0 0 0 0.52em rgb(255 255 255 / 0.5);
+  }
+
+  .star-at[data-on] i {
+    inset: 0.95em;
+    box-shadow: 0 0 1em 0.3em rgb(190 205 255 / 0.8);
+  }
+
+  .paper-space {
+    background: var(--daylight) center / cover;
+  }
+
+  .win.guide {
+    position: absolute;
+    inset: 3.3em 7em 5.4em;
+    display: grid;
+    grid-template: minmax(0, 1fr) / 14em minmax(0, 1fr);
+    background: #fffdf9;
+    color: #1d1b24;
+  }
+
+  .guide nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75em;
+    padding: 1.7em 1.4em;
+    background: #f3eff0;
+    color: #6b6675;
+  }
+
+  .guide nav b {
+    margin-bottom: 0.4em;
+    color: #1d1b24;
+  }
+
+  .guide .pane {
+    padding: 1.9em 4em 3em;
+    font: 1.25em/1.6 'Iowan Old Style', Charter, Georgia, serif;
+  }
+
+  .guide h3 {
+    font-size: 2.1em;
+    font-weight: 600;
+  }
+
+  .guide p {
+    margin: 0.8em 0 0;
+  }
+
+  .guide section + section {
+    margin-top: 2.6em;
+  }
+
+  .picture {
+    aspect-ratio: 16 / 7;
+    margin-top: 1em;
+    border-radius: 0.5em;
+    background: var(--map) 50% 60% / cover;
+  }
+
+  .picture.starry {
+    background: var(--stars) 50% 80% / cover;
+  }
+
+  .win {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.9em;
+    background: var(--win);
+    backdrop-filter: blur(28px) saturate(1.5);
+    box-shadow: inset 0 0 0 1px var(--rule), 0 0 0 1px rgb(4 6 26 / 0.3), 0 1.4em 3em rgb(4 6 26 / 0.34);
+    transition: opacity 0.14s, scale 0.14s;
+  }
+
+  .win[data-shut] {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.97;
+    transition: opacity 0.14s, scale 0.14s, visibility 0s 0.14s;
+  }
+
+  .win header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3em;
+    height: 3em;
+    padding: 0 0.7em 0 1.1em;
+  }
+
+  .pane {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .close {
+    position: relative;
+    width: 1.8em;
+    height: 1.8em;
+    margin-left: auto;
+  }
+
+  .close::before,
+  .close::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 24%;
+    width: 52%;
+    height: 1px;
+    background: var(--dim);
+    rotate: 45deg;
+  }
+
+  .close::after {
+    rotate: -45deg;
+  }
+
+  .mail {
+    grid-area: mail;
+    display: grid;
+    grid-template: minmax(0, 1fr) / 15em minmax(0, 1fr);
+  }
+
+  .list,
+  .read {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .list {
+    background: var(--side);
+    border-right: 1px solid var(--rule);
+  }
+
+  .list .pane {
+    padding: 0 0.5em 0.5em;
+  }
+
+  .msg {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.1em 0.6em;
+    padding: 0.62em 0.75em;
+    border-radius: 0.55em;
+  }
+
+  .msg[hidden] {
+    display: none;
+  }
+
+  .msg[data-on] {
+    background: var(--pick);
+  }
+
+  time {
+    color: var(--dim);
+    font-size: 0.9em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .msg span {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    color: var(--dim);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .msg[data-star] b::after {
+    content: '★';
+    margin-left: 0.4em;
+    color: #ffb55a;
+  }
+
+  .none {
+    display: none;
+    margin: 0.6em;
+    color: var(--dim);
+  }
+
+  .mail[data-empty] .none {
+    display: block;
+  }
+
+  .mail[data-empty] .tool {
+    visibility: hidden;
+  }
+
+  .tool {
+    display: grid;
+    width: 2em;
+    height: 2em;
+    padding: 0.4em;
+    color: var(--dim);
+  }
+
+  .read .pane {
+    flex: 1;
+    padding: 0.4em 1.9em 1.5em;
+  }
+
+  article:not([data-on]) {
+    display: none;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.75em;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  article p {
+    margin: 0.85em 0 0;
+    font-size: 1.08em;
+    line-height: 1.6;
+  }
+
+  .read article {
+    padding-top: 0.5em;
+  }
+
+  article .from {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    color: var(--dim);
+    font-size: 1em;
+  }
+
+  .star[data-on] svg {
+    fill: #ffb55a;
+    stroke: #ffb55a;
+  }
+
+  .music {
+    grid-area: music;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .now {
+    display: grid;
+    grid-template-columns: 4.6em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1em;
+    padding: 1.5em 1.1em 0.8em;
+  }
+
+  .art {
+    aspect-ratio: 1;
+    border-radius: 0.6em;
+    background: radial-gradient(#d8c9a6 18%, #20222b 19% 62%, #d8c9a6 63%);
+  }
+
+  .now b,
+  .now span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .now div > span {
+    color: var(--dim);
+  }
+
+  .seek {
+    height: 0.25em;
+    margin-top: 0.7em;
+    overflow: hidden;
+    border-radius: 1em;
+    background: var(--rule);
+  }
+
+  .seek i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform: scaleX(0.18);
+    transform-origin: left;
+    animation: seek 90s linear infinite paused;
+  }
+
+  .music[data-playing] .seek i {
+    animation-play-state: running;
+  }
+
+  @keyframes seek {
+    from { transform: scaleX(0.18); }
+    to { transform: scaleX(1); }
+  }
+
+  .now .play {
+    display: grid;
+    width: 2.9em;
+    padding: 0.75em;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #20264a;
+  }
+
+  [data-sky='day'] .now .play {
+    color: #fff;
+  }
+
+  .play path {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .music:not([data-playing]) .halt,
+  .music[data-playing] .go {
+    display: none;
+  }
+
+  .music .pane {
+    flex: 1;
+    padding: 0 0.5em;
+    margin-bottom: 0.5em;
+  }
+
+  .track {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.45em 0.7em;
+    border-radius: 0.5em;
+  }
+
+  .track[data-on] {
+    background: var(--pick);
+  }
+
+  .tasks {
+    grid-area: tasks;
+  }
+
+  .task {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    margin: 0 0.5em;
+    padding: 0.46em 0.6em;
+  }
+
+  .task i {
+    display: grid;
+    width: 1.35em;
+    height: 1.35em;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--dim);
+  }
+
+  .task path {
+    visibility: hidden;
+  }
+
+  .task[data-on] {
+    color: var(--dim);
+    text-decoration: line-through;
+  }
+
+  .task[data-on] i {
+    background: #ff9a7a;
+    box-shadow: none;
+    color: #2c1020;
+  }
+
+  .task[data-on] path {
+    visibility: visible;
+  }
+
+  .dock {
+    position: absolute;
+    inset: auto 0 0.7em;
+    display: flex;
+    width: fit-content;
+    margin: auto;
+    gap: 0.5em;
+    padding: 0.5em;
+    border-radius: 1.35em;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(1.4);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+
+  .dock .t {
+    position: relative;
+    display: grid;
+    width: 2.9em;
+    height: 2.9em;
+    padding: 0.55em;
+    border-radius: 0.8em;
+    background: #4a78e0;
+    color: #fff;
+  }
+
+  .dock .t[data-app='music'] {
+    background: #c9553f;
+  }
+
+  .dock .t[data-app='tasks'] {
+    background: #6d5bb8;
+  }
+
+  .dock .t[data-app='map'] {
+    background: #3b8a68;
+  }
+
+  .dock .t[data-app='photos'] {
+    background: #b9527a;
+  }
+
+  .dock .t[data-app='stars'] {
+    background: #1b2149;
+  }
+
+  .dock .t[data-app='guide'] {
+    background: #c4862f;
+  }
+
+  /* A dot under the apps with a window. */
+  .dock .t[data-on]::after {
+    content: '';
+    position: absolute;
+    bottom: -0.38em;
+    left: 50%;
+    width: 0.24em;
+    height: 0.24em;
+    border-radius: 50%;
+    background: var(--ink);
+    translate: -50% 0;
+  }
+
+  .labels,
+  .cells,
+  .badge,
+  .pointer {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .labels {
+    inset: 0;
+  }
+
+  .cells {
+    display: grid;
+    grid-template: repeat(var(--side), 1fr) / repeat(var(--side), 1fr);
+    background: rgb(110 130 230 / 0.26);
+    box-shadow: 0 0 0 1.5px #8fa2f0;
+    transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s;
+  }
+
+  .cells[hidden] {
+    display: none;
+  }
+
+  .cells :global(span) {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: 0 0 0 0.5px #8fa2f0;
+    color: var(--key-ink);
+    font: 700 min(3.2cqw, var(--room)) / 1 var(--neru-hint-font);
+    text-shadow: 0 0 4px var(--key-halo), 0 0 2px var(--key-halo);
+    text-transform: uppercase;
+  }
+
+  .pointer,
+  .badge {
+    top: 0;
+    left: 0;
+    translate: calc(var(--x) * 100cqw) calc(var(--y) * 100cqh);
+    transition: translate 0.14s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .pointer {
+    width: max(18px, 2.7cqw);
+    margin: -2px 0 0 -3px;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+  }
+
+  .pointer path {
+    fill: #fff;
+    stroke: #0b0d1a;
+  }
+
+  .hinted .badge {
+    margin: 1.9em 0 0 1.1em;
+    text-transform: none;
+    translate: calc(var(--x) * 100cqw) calc(var(--y) * 100cqh);
+  }
+
+  .labels :global(.ring) {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    margin: -17px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    animation: ring 0.35s ease-out forwards;
+  }
+
+  @keyframes ring {
+    from { opacity: 1; scale: 0.3; }
+    to { opacity: 0; scale: 1.2; }
+  }
+
+  .labels :global(.thumb) {
+    position: absolute;
+    width: 0.35em;
+    margin-left: -0.6em;
+    border-radius: 1em;
+    background: var(--dim);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .labels :global(.thumb[data-on]) {
+    opacity: 0.8;
+    transition-duration: 0s;
+  }
+
+  /* What the marks on the keyboard mean. */
+  .legend {
+    display: flex;
+    gap: 1.1rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .legend i {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-right: 0.45rem;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 2px #6f85ea;
+    vertical-align: -0.1rem;
+  }
+
+  .legend .solid {
+    background: #5b71dd;
+    box-shadow: none;
+  }
+
+  .demo > :global(.bar) {
+    margin-top: 1.75rem;
+  }
+
+  /* A phone gets a taller desktop with two windows at a size it can read. */
+  @media (max-width: 44rem) {
+    .stage {
+      aspect-ratio: 4 / 5;
+      border-radius: 14px;
+    }
+
+    .screen {
+      font-size: 3.15cqw;
+    }
+
+    .wins {
+      inset: 3.1em 0.9em 4.9em;
+      grid-template: 'mail' minmax(0, 1fr) 'music' minmax(0, 1fr) / 1fr;
+      gap: 0.7em;
+    }
+
+    .mail {
+      grid-template-columns: 1fr;
+    }
+
+    .read,
+    .tasks,
+    .dock [data-app='tasks'] {
+      display: none;
+    }
+
+    .list header {
+      height: 2.4em;
+    }
+
+    .now {
+      padding-top: 1em;
+    }
+
+    .dock .t {
+      width: 2.6em;
+      height: 2.6em;
+      padding: 0.5em;
+    }
+
+    .win.photos {
+      inset: 3.1em 0.9em 4.9em;
+    }
+
+    .sheet {
+      grid-template: repeat(5, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    }
+
+    .win.guide {
+      inset: 3.1em 0.9em 4.9em;
+      grid-template-columns: 1fr;
+    }
+
+    .guide nav {
+      display: none;
+    }
+
+    .guide .pane {
+      padding: 1.2em 1.4em 2em;
+      font-size: 1.1em;
+    }
+
+    .places {
+      top: 3.1em;
+      bottom: auto;
+      left: 0.9em;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen *,
+    .screen :global(*) {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    .labels :global(.ring) {
+      display: none;
+    }
+  }
+</style>

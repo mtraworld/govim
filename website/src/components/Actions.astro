@@ -1,0 +1,540 @@
+---
+// What the keys do once a mode is open, each shown on a page of photos.
+// data-act on the scene picks what the CSS shows.
+import Combo from './Combo.astro';
+import { mediaUrl } from '../site.mjs';
+
+const acts = [
+  ['left', 'Shift+L', 'Left click'],
+  ['right', 'Shift+R', 'Right click'],
+  ['middle', 'Shift+M', 'Middle click'],
+  ['hold', 'Shift+I', 'Hold to drag'],
+  ['drop', 'Shift+U', 'Let go'],
+  ['nudge', '←+↓+↑+→', 'Nudge the cursor'],
+  ['sticky', 'Primary', 'Keep it held for a click'],
+  ['find', '/', 'Search hints'],
+  ['undo', 'Backspace', 'Undo a letter'],
+  ['leave', 'Escape', 'Leave'],
+];
+const labels = ['A', 'S', 'D', 'F', 'JA', 'JS'];
+---
+
+<noscript>
+  <style is:inline set:html={`[data-act-scene] { --photos: url(${mediaUrl('media/desktop/photos.webp')}) }`}></style>
+</noscript>
+<div class="split" data-acts>
+  <div class="aside">
+  <slot />
+  <div class="list" role="group" aria-label="Keys inside a mode">
+    {
+      acts.map(([id, keys, name], i) => (
+        <button type="button" data-act-of={id} aria-pressed={i === 0 ? 'true' : 'false'}>
+          <span>{name}</span>
+          <Combo keys={keys} />
+        </button>
+      ))
+    }
+  </div>
+  </div>
+  <div class="scene" data-dark data-act="left" data-act-scene aria-hidden="true" data-later={`--photos: url(${mediaUrl('media/desktop/photos.webp')})`}>
+    <div class="win">
+      <div class="tabs"><b>Trip</b><b class="new">Boats.jpg</b></div>
+      <div class="grid">
+        {[2, 12, 5, 9, 0].map((n, i) => <i class="photo" data-n={i} style={`background-position: ${(n % 5) * 25}% ${Math.floor(n / 5) * 50}%`} />)}
+        <span class="album"><b>Album</b><span class="n">12 photos</span><span class="n more">13 photos</span></span>
+      </div>
+    </div>
+    {labels.map((l, i) => <kbd class="tag" data-n={i}>{l.length > 1 ? <><b>{l[0]}</b>{l[1]}</> : l}</kbd>)}
+    <div class="menu"><span>Open</span><span>Save image</span><span>Copy</span></div>
+    <div class="field"><b>/</b> boats<i></i></div>
+    <div class="at">
+      <span class="ring"></span>
+      <svg viewBox="0 0 20 24"><path d="M3 2v17.2l4.4-4 2.9 6.6 3.1-1.4-2.8-6.4h6Z"></path></svg>
+      <span class="mod" data-primary>Cmd</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { keysOff, typing } from '../scripts/hint-jump';
+  import { still } from '../scripts/player';
+
+  const root = document.querySelector<HTMLElement>('[data-acts]')!;
+  const scene = root.querySelector<HTMLElement>('[data-act-scene]')!;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-act-of]')];
+  let at = 0;
+  let timer = 0;
+
+  function show(next: number) {
+    at = next;
+    scene.removeAttribute('data-act');
+    void scene.offsetWidth; // starts the scene over
+    scene.dataset.act = buttons[at].dataset.actOf;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === at)));
+  }
+
+  // Goes through the keys by itself while in view, until the reader picks one.
+  const seen = new IntersectionObserver(
+    ([{ isIntersecting }]) => {
+      clearInterval(timer);
+      if (isIntersecting && !still) timer = window.setInterval(() => show((at + 1) % buttons.length), 2600);
+    },
+    { threshold: 0.5 },
+  );
+  seen.observe(scene);
+  function choose(i: number) {
+    seen.disconnect();
+    clearInterval(timer);
+    show(i);
+  }
+  buttons.forEach((b, i) => b.addEventListener('click', () => choose(i)));
+
+  // The keys in the list work while the scene is in view. The arrows and /
+  // still do what they do on every page.
+  let inView = false;
+  new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(scene);
+  const keys: Record<string, string> = { 'Shift+L': 'left', 'Shift+R': 'right', 'Shift+M': 'middle', 'Shift+I': 'hold', 'Shift+U': 'drop', Backspace: 'undo', Escape: 'leave' };
+  addEventListener('keydown', (event) => {
+    if (keysOff() || !inView || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('.neru-hints, dialog[open]')) return;
+    const act = event.key.startsWith('Arrow') ? 'nudge' : keys[event.shiftKey ? `Shift+${event.key.toUpperCase()}` : event.key];
+    if (act) choose(buttons.findIndex((b) => b.dataset.actOf === act));
+  });
+</script>
+
+<style>
+  .list {
+    margin-top: 1.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    color: var(--muted);
+    font: 560 1rem var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .list button:hover {
+    color: var(--text);
+  }
+
+  .list [aria-pressed='true'] {
+    color: var(--accent);
+  }
+
+  .scene {
+    --hint-size: clamp(9px, 2cqw, 15px);
+    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+    container-type: inline-size;
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border-radius: 12px;
+    background: #2b3350;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .win {
+    position: absolute;
+    inset: 8% 7%;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border-radius: 2cqw;
+    background: #17181d;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1.5cqw 4cqw rgb(0 0 0 / 0.35);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0.8cqw;
+    padding: 1.3cqw 1.3cqw 0;
+  }
+
+  .tabs b {
+    padding: 1cqw 2.2cqw;
+    border-radius: 1.2cqw;
+    background: rgb(255 255 255 / 0.12);
+    font: 600 clamp(10px, 1.9cqw, 15px) / 1.3 var(--font);
+  }
+
+  .tabs .new {
+    opacity: 0;
+    background: rgb(255 255 255 / 0.07);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2cqw;
+    padding: 2cqw;
+  }
+
+  .photo {
+    border-radius: 1.2cqw;
+    background: #34363f var(--photos, none) 0 0 / 504% 303%;
+  }
+
+  .album {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    border: max(1.5px, 0.3cqw) dashed rgb(255 255 255 / 0.3);
+    border-radius: 1.2cqw;
+    font: 500 clamp(9px, 1.7cqw, 14px) / 1.5 var(--font);
+    color: #b4b8c4;
+  }
+
+  .album b {
+    color: #fff;
+    font-size: 1.15em;
+  }
+
+  .n {
+    grid-area: 2 / 1;
+  }
+
+  .more {
+    opacity: 0;
+  }
+
+  /* The pointer rests on the middle photo of the first row. */
+  .at {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+  }
+
+  .at svg {
+    display: block;
+    width: 3.4cqw;
+    margin: -0.3cqw 0 0 -0.5cqw;
+    overflow: visible;
+  }
+
+  .at path {
+    fill: #0b0d12;
+    stroke: #fff;
+    stroke-width: 1.6;
+  }
+
+  .ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 7cqw;
+    height: 7cqw;
+    border: 0.5cqw solid #c3ccff;
+    border-radius: 50%;
+    opacity: 0;
+    translate: -50% -50%;
+  }
+
+  .mod {
+    position: absolute;
+    top: 3.6cqw;
+    left: 2.6cqw;
+    padding: 0.4cqw 1.2cqw;
+    border-radius: 0.9cqw;
+    background: var(--neru-hint-bg);
+    box-shadow: inset 0 0 0 1px var(--neru-hint-border);
+    color: var(--neru-hint-text);
+    font: 650 clamp(9px, 1.7cqw, 14px) / 1.4 var(--font);
+    opacity: 0;
+  }
+
+  .menu {
+    position: absolute;
+    top: 39%;
+    left: 51.5%;
+    display: grid;
+    width: 23%;
+    padding: 0.8cqw;
+    border-radius: 1.4cqw;
+    background: #fff;
+    box-shadow: 0 1cqw 3cqw rgb(0 0 0 / 0.35);
+    color: #16181d;
+    font: 530 clamp(9px, 1.8cqw, 14px) / 1.3 var(--font);
+    opacity: 0;
+    transform-origin: 0 0;
+  }
+
+  .menu span {
+    padding: 0.8cqw 1.3cqw;
+    border-radius: 0.8cqw;
+  }
+
+  .menu span:first-child {
+    background: #3f5bbf;
+    color: #fff;
+  }
+
+  .field {
+    position: absolute;
+    bottom: 9%;
+    left: 50%;
+    min-width: 30%;
+    padding: 1.1cqw 2cqw;
+    border-radius: 1.2cqw;
+    background: var(--neru-hint-bg);
+    box-shadow: inset 0 0 0 1px var(--neru-hint-border);
+    color: var(--neru-hint-text);
+    font: 500 clamp(11px, 2.2cqw, 17px) / 1.4 var(--mono);
+    opacity: 0;
+    translate: -50%;
+  }
+
+  .field b {
+    color: var(--neru-hint-match);
+  }
+
+  .field i {
+    display: inline-block;
+    width: 1px;
+    height: 1em;
+    margin-left: 2px;
+    background: currentColor;
+    vertical-align: -0.12em;
+  }
+
+  .tag {
+    position: absolute;
+    top: calc(33% + 31% * var(--row, 0));
+    left: calc(22.6% + 27.4% * var(--col, 0));
+    padding: 0.25em 0.5em;
+    border-radius: 0.35em;
+    background: var(--neru-hint-bg);
+    box-shadow: inset 0 0 0 1px var(--neru-hint-border);
+    color: var(--neru-hint-text);
+    font: 700 var(--hint-size) / 1.2 var(--font);
+    opacity: 0;
+    translate: -50%;
+  }
+
+  .tag b {
+    font-weight: inherit;
+  }
+
+  .tag:is([data-n='1'], [data-n='4']) {
+    --col: 1;
+  }
+
+  .tag:is([data-n='2'], [data-n='5']) {
+    --col: 2;
+  }
+
+  .tag:is([data-n='3'], [data-n='4'], [data-n='5']) {
+    --row: 1;
+  }
+
+  .tag[data-n='5'] {
+    margin-top: 6.5cqw;
+  }
+
+  /* Out of the labels' way. */
+  :is([data-act='find'], [data-act='undo'], [data-act='leave']) .at {
+    translate: 10cqw 8cqw;
+  }
+
+  /* Each key's result. Without animation the end of it shows at once. */
+  :is([data-act='left'], [data-act='sticky']) .photo[data-n='1'],
+  [data-act='sticky'] .photo[data-n='0'] {
+    box-shadow: 0 0 0 0.7cqw #8fa2f0;
+    animation: select 0.2s 0.5s backwards;
+  }
+
+  :is([data-act='left'], [data-act='right'], [data-act='middle'], [data-act='hold'], [data-act='sticky']) .ring {
+    animation: ring 0.6s 0.45s var(--ease);
+  }
+
+  [data-act='right'] .menu {
+    opacity: 1;
+    animation: open 0.16s 0.55s var(--ease) backwards;
+  }
+
+  [data-act='middle'] .new {
+    opacity: 1;
+    animation: tab 0.3s 0.55s var(--ease) backwards;
+  }
+
+  /* Held, the photo goes with the pointer. Let go, the album takes it. */
+  [data-act='hold'] .photo[data-n='1'] {
+    z-index: 1;
+    translate: 20cqw 12cqw;
+    scale: 0.8;
+    rotate: 4deg;
+    box-shadow: 0 3cqw 6cqw rgb(0 0 0 / 0.5);
+    animation: lift 1.3s 0.7s var(--ease) backwards;
+  }
+
+  [data-act='hold'] .at {
+    translate: 19cqw 11cqw;
+    animation: carry 1.3s 0.7s var(--ease) backwards;
+  }
+
+  [data-act='hold'] .album,
+  [data-act='drop'] .album {
+    border-color: #8fa2f0;
+  }
+
+  [data-act='drop'] .at {
+    translate: 33cqw 27cqw;
+  }
+
+  [data-act='drop'] .photo[data-n='1'] {
+    opacity: 0;
+    translate: 27.4cqw 19cqw;
+    scale: 0.3;
+    animation: land 0.5s 0.4s var(--ease) backwards;
+  }
+
+  [data-act='drop'] .more {
+    opacity: 1;
+    animation: pick 0.1s 0.75s backwards;
+  }
+
+  [data-act='drop'] .n:not(.more) {
+    opacity: 0;
+    animation: fade 0.1s 0.75s backwards;
+  }
+
+  [data-act='nudge'] .at {
+    translate: 6cqw 3cqw;
+    animation: nudge 1.9s 0.3s steps(1) backwards;
+  }
+
+  [data-act='sticky'] .mod {
+    opacity: 1;
+    animation: pick 0.1s 0.15s backwards;
+  }
+
+  [data-act='sticky'] .photo[data-n='0'] {
+    animation: none;
+  }
+
+  [data-act='find'] .field {
+    opacity: 1;
+  }
+
+  [data-act='find'] .tag[data-n='1'] {
+    opacity: 1;
+    animation: pick 0.1s 0.5s backwards;
+  }
+
+  [data-act='undo'] .tag {
+    opacity: 1;
+  }
+
+  /* Typed J, so the other labels are out. Backspace brings them back. */
+  [data-act='undo'] .tag:is([data-n='0'], [data-n='1'], [data-n='2'], [data-n='3']) {
+    animation: pick 0.1s 1s backwards;
+  }
+
+  [data-act='undo'] .tag b {
+    animation: typed 1s steps(1);
+  }
+
+  [data-act='leave'] .tag {
+    animation: gone 1s steps(1);
+  }
+
+  @keyframes pick {
+    from { opacity: 0; }
+  }
+
+  @keyframes select {
+    from { box-shadow: none; }
+  }
+
+  @keyframes fade {
+    from { opacity: 1; }
+  }
+
+  @keyframes ring {
+    from { opacity: 1; scale: 0.3; }
+    to { opacity: 0; scale: 1.3; }
+  }
+
+  @keyframes open {
+    from { opacity: 0; scale: 0.94; }
+  }
+
+  @keyframes tab {
+    from { opacity: 0; translate: -2cqw; }
+  }
+
+  @keyframes lift {
+    from { translate: 0 0; scale: 1; rotate: 0deg; box-shadow: none; }
+  }
+
+  @keyframes carry {
+    from { translate: 0 0; }
+  }
+
+  @keyframes land {
+    from { opacity: 1; translate: 20cqw 12cqw; scale: 0.8; rotate: 4deg; }
+  }
+
+  @keyframes nudge {
+    0% { translate: 0 0; }
+    15% { translate: 2cqw 0; }
+    30% { translate: 4cqw 0; }
+    45% { translate: 6cqw 0; }
+    65% { translate: 6cqw 1.5cqw; }
+    85% { translate: 6cqw 3cqw; }
+  }
+
+  @keyframes typed {
+    from { color: var(--neru-hint-match); }
+  }
+
+  @keyframes gone {
+    from { opacity: 1; }
+  }
+
+  @media (min-width: 36rem) and (max-width: 64rem) {
+    .list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 2rem;
+    }
+  }
+
+  /* The scene goes above its list, so that both are on the screen. */
+  @media (max-width: 64rem) {
+    .split {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .aside {
+      display: contents;
+    }
+
+    .scene {
+      margin-top: 1.5rem;
+    }
+
+    .list {
+      order: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene :is(*, *::before) {
+      animation: none !important;
+    }
+  }
+</style>

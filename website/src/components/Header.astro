@@ -1,0 +1,154 @@
+---
+// The header of every page, landing and docs, so nothing in it moves between
+// them. Starlight puts it in its own <header> on docs pages.
+import { getImage } from 'astro:assets';
+import appIcon from '../assets/neru-appicon.png';
+import { base, repo } from '../site.mjs';
+import { formatStars, starCount } from '../stars.mjs';
+import Channel from './Channel.astro';
+import Drawer from './Drawer.astro';
+import HintJump from './HintJump.astro';
+import Os from './Os.astro';
+import Palette from './Palette.astro';
+
+const stars = await starCount();
+const at = Astro.url.pathname;
+const docs = at !== base && !at.endsWith('/404/');
+const icon = await getImage({ src: appIcon, width: 84, height: 84, format: 'webp' });
+---
+
+<div class="bar">
+  <a class="brand" href={base} aria-label="Neru, home">
+    <img src={icon.src} alt="" width="28" height="28" />
+    <span>Neru</span>
+  </a>
+  <div class="channel"><Channel /></div>
+  <Os />
+  <div class="gap"></div>
+  <Palette />
+  <div class="jump"><HintJump /></div>
+  <div class="mine"><Drawer /></div>
+  <nav aria-label="Main">
+    <a class="docs" href={`${base}docs/`} aria-current={docs ? 'true' : undefined}>Docs</a>
+    <a class="wide" href={`${base}#install`}>Install</a>
+    <a class="wide repo" href={repo} aria-label={stars === null ? 'GitHub' : `GitHub, ${stars} stars`}>
+      GitHub
+      {stars !== null && <span class="stars">★ {formatStars(stars)}</span>}
+    </a>
+  </nav>
+</div>
+
+<script>
+  import '../scripts/print';
+</script>
+
+<style>
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 100%;
+    font-family: var(--font);
+  }
+
+  .brand,
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .brand {
+    gap: 0.6rem;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .brand img {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+
+  .channel {
+    margin-left: -0.4rem;
+  }
+
+  .mine {
+    margin-right: 0.4rem;
+  }
+
+  .gap {
+    flex: 1;
+  }
+
+  nav {
+    display: flex;
+    gap: 1.4rem;
+  }
+
+  nav a {
+    color: var(--muted);
+    font-weight: 550;
+    font-size: 0.92rem;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    color: var(--text);
+  }
+
+  .stars {
+    margin-left: 0.4em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(.brand, nav a):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  @media (max-width: 62rem) {
+    .stars {
+      display: none;
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .bar {
+      gap: 0.6rem;
+    }
+
+    .channel,
+    .wide,
+    .jump {
+      display: none;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .brand span {
+      display: none;
+    }
+  }
+
+  /* Nothing to press without JavaScript. */
+  @media (scripting: none) {
+    .bar > :global(:is([data-palette-open], .systems, .system)),
+    :is(.jump, .mine) {
+      display: none;
+    }
+  }
+
+  /* The menu button is there instead. */
+  @media (max-width: 49.99rem) {
+    :global([data-has-sidebar]) .docs {
+      display: none;
+    }
+  }
+</style>

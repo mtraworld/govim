@@ -1,0 +1,80 @@
+---
+// The system the whole site shows keys and steps for, kept by os.ts. Small
+// screens get the menu.
+const systems = [['mac', 'macOS'], ['win', 'Windows'], ['linux', 'Linux']];
+---
+
+<div class="systems" role="group" aria-label="Your system">
+  {systems.map(([id, name]) => <button type="button" data-os-pick={id} aria-pressed={id === 'mac' ? 'true' : 'false'}>{name}</button>)}
+</div>
+<select class="system" aria-label="Your system" data-os-menu>
+  {systems.map(([id, name]) => <option value={id}>{name}</option>)}
+</select>
+
+<script>
+  import '../scripts/os';
+</script>
+
+<style>
+  .systems {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--raised);
+  }
+
+  .systems button {
+    min-height: 2rem;
+    padding: 0 0.8rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: 600 0.85rem var(--font);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .systems button:hover {
+    color: var(--text);
+  }
+
+  .systems button[aria-pressed='true'] {
+    background: var(--text);
+    color: var(--field);
+  }
+
+  .system {
+    min-height: 2.25rem;
+    padding: 0 1.7rem 0 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    appearance: none;
+    background:
+      linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.95rem center / 0.3rem 0.3rem no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0.65rem center / 0.3rem 0.3rem no-repeat,
+      var(--raised);
+    color: var(--text);
+    font: 600 0.85rem var(--font);
+  }
+
+  @media (min-width: 76rem) {
+    .system {
+      display: none;
+    }
+  }
+
+  @media (max-width: 75.99rem) {
+    .systems {
+      display: none;
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .system {
+      width: 6.3rem;
+      padding: 0 1.4rem 0 0.7rem;
+      font-size: 0.8rem;
+    }
+  }
+</style>

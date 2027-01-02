@@ -1,0 +1,397 @@
+---
+// An app that reports little about itself, and what each hint strategy
+// labels in it. data-by lists the strategies that find a part.
+import { mediaUrl } from '../site.mjs';
+const strategies = [
+  ['axtree', 'App tree', 'The default. Neru asks the app for its controls. This app reports only its window buttons, so nothing else gets a label.'],
+  ['vision', 'OCR', "Neru's own OCR reads the words and finds button shapes. It runs on your machine, and hint search works because the labels have text."],
+  ['contour', 'Shapes', 'Finds buttons by their edges. It takes a few milliseconds and reads no text, so hint search is off.'],
+  ['segment', 'Layout', 'Splits the image into controls, pictures and words, also in a few milliseconds. Every word gets a label, so dense text gets many.'],
+];
+const tools = ['M4 12 12 4M12 4H6M12 4v6', 'M3.5 3.5h9v9h-9z', 'M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z', 'M4 4.5h8M8 4.5v8', 'm3.5 12.5 1-3.2 6-6 2.2 2.2-6 6Z'];
+const layers = ['Labels', 'Trails', 'Water', 'Terrain'];
+---
+
+<div data-strategies>
+  <div>
+    <slot />
+    <div class="choices" role="group" aria-label="Strategy">
+      {
+        strategies.map(([id, name, text], i) => (
+          <div>
+            <button type="button" data-strategy={id} aria-pressed={i === 1 ? 'true' : 'false'}>
+              {name}
+              <code>{id}</code>
+            </button>
+            <p data-text-of={id} data-on={i === 1 ? '' : undefined}>{text}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <div class="scene hinted" data-dark aria-hidden="true" data-strategy-scene>
+    <i class="sweep" data-sweep></i>
+    <div class="app">
+      <header>
+        <span class="lights">{[0, 1, 2].map(() => <i data-by="axtree contour segment" />)}</span>
+        <b data-by="vision segment">Untitled</b>
+        <span class="export" data-by="vision contour segment">Export</span>
+      </header>
+      <div class="tools">
+        {tools.map((d) => <span data-by="vision contour segment"><svg viewBox="0 0 16 16"><path d={d} /></svg></span>)}
+      </div>
+      <div class="canvas" style={`background-image: url(${mediaUrl('media/desktop/map.webp')})`}>
+        <span class="zoom" data-by="vision contour segment">+</span>
+        <span class="zoom" data-by="vision contour segment">−</span>
+      </div>
+      <div class="layers">
+        <b data-by="vision segment">Layers</b>
+        {layers.map((name) => <p><i data-by="contour segment" /><span data-by="vision segment">{name}</span></p>)}
+      </div>
+    </div>
+  </div>
+  <p class="wire">
+    <code data-line></code>
+    <button type="button" data-add-strategy>Add to config</button>
+  </p>
+</div>
+
+<script>
+  import { set } from '../scripts/build';
+  import { type Hint, boxIn, label } from '../scripts/labels';
+
+  const root = document.querySelector<HTMLElement>('[data-strategies]')!;
+  const scene = root.querySelector<HTMLElement>('[data-strategy-scene]')!;
+  const line = root.querySelector<HTMLElement>('[data-line]')!;
+  const add = root.querySelector<HTMLButtonElement>('[data-add-strategy]')!;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-strategy]')];
+  let hints: Hint[] = [];
+  let on = buttons[1];
+
+  // Reading the screen takes a moment, left to right. Asking the app does not.
+  function draw(sweep = false) {
+    for (const el of scene.querySelectorAll('.neru-hint, .found')) el.remove();
+    const id = on.dataset.strategy!;
+    hints = label(scene, scene, [...scene.querySelectorAll<HTMLElement>(`[data-by~="${id}"]`)], 'asdfghjkl');
+    const reads = id !== 'axtree';
+    for (const { el, tag } of hints) {
+      const box = boxIn(scene, el)!;
+      const delay = `${sweep && reads ? box.x * 0.75 : 0}s`;
+      tag.style.animationDelay = delay;
+      if (!reads) continue;
+      const found = document.createElement('i');
+      found.className = 'found';
+      found.style.cssText = `left: ${box.x * 100}%; top: ${box.y * 100}%; width: ${box.w * 100}%; height: ${box.h * 100}%; animation-delay: ${delay}`;
+      scene.append(found);
+    }
+    const beam = scene.querySelector<HTMLElement>('[data-sweep]')!;
+    beam.removeAttribute('data-on');
+    void beam.offsetWidth; // restarts the sweep
+    beam.toggleAttribute('data-on', sweep && reads);
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b === on));
+    for (const p of root.querySelectorAll<HTMLElement>('[data-text-of]')) p.toggleAttribute('data-on', p.dataset.textOf === id);
+    line.textContent = `strategy = "${id}"`;
+    add.hidden = !reads;
+    add.textContent = 'Add to config';
+  }
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      on = b;
+      draw(true);
+    });
+  }
+  add.addEventListener('click', () => {
+    set('strategy', true, on.dataset.strategy);
+    add.textContent = 'Added below';
+  });
+  new ResizeObserver(() => draw()).observe(scene);
+  document.fonts.ready.then(() => draw());
+  // Once, when it first comes into view.
+  const first = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    first.disconnect();
+    draw(true);
+  }, { threshold: 0.5 });
+  first.observe(scene);
+</script>
+
+<style>
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 2rem;
+    margin: 1.75rem 0;
+  }
+
+  .choices > div {
+    border-top: 2px solid var(--line);
+  }
+
+  .choices > div:has([aria-pressed='true']) {
+    border-color: var(--accent);
+  }
+
+  .choices button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.7rem 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: 600 1.0625rem var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .choices :is(button:hover, [aria-pressed='true']) {
+    color: var(--text);
+  }
+
+  .choices code {
+    font: 0.875rem var(--mono);
+  }
+
+  .choices [aria-pressed='true'] code {
+    color: var(--accent);
+  }
+
+  .choices p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .scene {
+    --hint-size: clamp(9px, 1.4cqw, 15px);
+    --drop: 0.5;
+    container-type: inline-size;
+    position: relative;
+    height: 34rem;
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--line);
+    user-select: none;
+  }
+
+  .app {
+    display: grid;
+    grid-template: 3.6em minmax(0, 1fr) / 4em minmax(0, 1fr) 15em;
+    height: 100%;
+    background: #23252b;
+    color: #d6d8df;
+    font-size: clamp(9px, 1.5cqw, 18px);
+  }
+
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 1.2em;
+    padding: 0 0.9em;
+    border-bottom: 1px solid #17181c;
+  }
+
+  .lights {
+    display: flex;
+    gap: 1.1em;
+  }
+
+  .lights i {
+    width: 0.85em;
+    height: 0.85em;
+    border-radius: 50%;
+    background: #5a5d68;
+  }
+
+  header b {
+    margin-inline: auto;
+  }
+
+  .export {
+    padding: 0.35em 0.9em;
+    border-radius: 0.5em;
+    background: #3f6ee0;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .tools {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9em;
+    padding-top: 1em;
+    border-right: 1px solid #17181c;
+  }
+
+  .tools span {
+    display: grid;
+    width: 2.3em;
+    height: 2.3em;
+    padding: 0.45em;
+    border-radius: 0.5em;
+    background: #31343c;
+  }
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .canvas {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    justify-content: end;
+    gap: 0.9em;
+    padding: 1.5em;
+    background: center / cover;
+  }
+
+  .zoom {
+    display: grid;
+    place-items: center;
+    width: 2.2em;
+    height: 2.2em;
+    border-radius: 0.5em;
+    background: rgb(255 255 255 / 0.92);
+    color: #22302f;
+    font-weight: 700;
+    font-size: 1.1em;
+  }
+
+  .layers {
+    padding: 1em;
+    border-left: 1px solid #17181c;
+  }
+
+  .layers p {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    margin: 1.3em 0 0;
+  }
+
+  .layers p i {
+    width: 1.3em;
+    height: 1.3em;
+    border: 1.5px solid #7c808d;
+    border-radius: 0.3em;
+  }
+
+  .scene :global(.neru-hint) {
+    position: absolute;
+    z-index: 1;
+  }
+
+  /* What the strategy found, outlined as the beam passes. */
+  .scene :global(.found) {
+    position: absolute;
+    border-radius: 5px;
+    box-shadow: 0 0 0 1.5px rgb(143 162 240 / 0.75);
+    animation: found 0.3s both;
+  }
+
+  .scene :global(.neru-hint) {
+    animation: found 0.15s both;
+  }
+
+  @keyframes found {
+    from { opacity: 0; }
+  }
+
+  .sweep {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .sweep::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 22%;
+    border-right: 2px solid #c5d0ff;
+    background: linear-gradient(90deg, transparent, rgb(143 162 240 / 0.4));
+  }
+
+  .sweep[data-on] {
+    visibility: visible;
+  }
+
+  .sweep[data-on]::after {
+    animation: sweep 0.95s linear both;
+  }
+
+  @keyframes sweep {
+    from { translate: -100%; }
+    to { translate: 480%; }
+  }
+
+  .wire {
+    justify-content: flex-start;
+    min-height: 2.5rem;
+    margin: 1.1rem 0 0;
+  }
+
+  .wire code {
+    color: var(--text);
+    font: 0.95rem var(--mono);
+  }
+
+  @media (max-width: 64rem) {
+    .choices {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 1.25rem 2rem;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .choices {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .choices > div {
+      border-top-width: 1px;
+    }
+
+    .choices p {
+      display: none;
+      padding-bottom: 1rem;
+    }
+
+    .choices p[data-on] {
+      display: block;
+    }
+
+    .scene {
+      height: auto;
+    }
+
+    .app {
+      grid-template-columns: 3.6em minmax(0, 1fr) 9em;
+      height: auto;
+      aspect-ratio: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sweep {
+      display: none;
+    }
+
+    .scene :global(:is(.found, .neru-hint)) {
+      animation: none;
+    }
+  }
+</style>

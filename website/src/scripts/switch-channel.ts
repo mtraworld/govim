@@ -69,8 +69,8 @@ export async function pageIn(channel: string, el: HTMLElement): Promise<string |
 // serves one 404 page for every missing path, so it may be either channel's
 // path. The slug is tidied the way old links were written (a file name such as
 // CONFIGURATION.md), then matched in its own channel first and the other
-// second. With no match it goes to its own channel's root. Only a URL that
-// exists and isn't this one is a target, so it can't loop.
+// second. With no match the 404 page stays. Only a URL that exists and isn't
+// this one is a target, so it can't loop.
 export async function redirectFor(el: HTMLElement): Promise<string | undefined> {
   const bases: Record<string, string> = JSON.parse(el.dataset.bases!);
   const path = location.pathname;
@@ -93,5 +93,5 @@ export async function redirectFor(el: HTMLElement): Promise<string | undefined> 
       if (await exists(url)) return renamedOnly ? url + location.hash : url;
     }
   }
-  return base !== path && (await exists(base)) ? base : undefined;
+  return undefined;
 }
