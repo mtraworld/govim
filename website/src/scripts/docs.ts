@@ -69,11 +69,13 @@ for (const el of body?.querySelectorAll<HTMLElement>('[data-recipe]') ?? []) {
 
 // Options and flags
 
+const isToml = /^(true|false|-?\d+(\.\d+)?|"[^"]*"|\[.*\])$/;
 const rows = [...(body?.querySelectorAll<HTMLTableRowElement>('[data-row]') ?? [])];
 for (const row of rows) {
   if (row.dataset.row !== 'option' || !navigator.clipboard) continue;
-  const value = row.cells[2]?.textContent;
-  if (!value || /^(see|none|shared|macOS)/i.test(value)) continue;
+  // Some defaults are a description, such as "derived".
+  const value = row.cells[2]?.textContent!.trim();
+  if (!value || !isToml.test(value)) continue;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'row-copy';
