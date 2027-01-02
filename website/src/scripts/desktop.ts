@@ -411,10 +411,11 @@ function join() {
 
 let only: Mode | null = null; // the one mode it shows, or all of them
 
+// A phone cuts off the sides of the map, so that stop has pins to spare.
 const stops: { mode: Mode; go: string[] }[] = [
   { mode: 'hints', go: ['.play', '.task[data-i="3"]', '.msg[data-i="1"]'] },
   { mode: 'grid', go: ['.shot[data-i="8"]', '.shot[data-i="5"]'] },
-  { mode: 'recursive', go: ['.pin[data-i="4"]', '.pin[data-i="0"]'] },
+  { mode: 'recursive', go: ['.pin[data-i="4"]', '.pin[data-i="0"]', '.pin[data-i="3"]', '.pin[data-i="1"]'] },
   { mode: 'bisect', go: ['.star-at[data-i="5"]', '.star-at[data-i="6"]'] },
   { mode: 'scroll', go: [] },
 ];
@@ -467,9 +468,8 @@ async function tour(p: Player) {
     enter(stop.mode);
     p.tell();
     await p.sleep(1100);
-    for (const selector of stop.go) {
-      const el = find(selector);
-      if (!boxOf(el)) continue;
+    const targets = stop.go.map(find).filter(boxOf);
+    for (const el of stop.mode === 'recursive' ? targets.slice(0, 2) : targets) {
       const keys = stop.mode === 'hints' ? [...hints.find((h) => h.el === el)!.label] : route(el);
       for (const key of keys) await p.tap(key, stop.mode === 'hints' ? 480 : 560);
       await p.sleep(250);
