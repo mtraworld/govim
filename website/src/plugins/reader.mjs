@@ -242,7 +242,8 @@ export function markConfig(tree) {
     if (node.type === 'heading') title = textOf(node);
     if (node.type !== 'code' || node.lang !== 'toml') return;
     const heads = [...node.value.matchAll(/^\[\[?([\w-]+)/gm)].map((m) => m[1]);
-    if (!heads.length || !heads.every((h) => tables.includes(h)) || !/^(#.*\n|\s*\n)*\[/.test(node.value)) return;
+    const first = node.value.split('\n').find((line) => line.trim() && !line.startsWith('#'));
+    if (!first?.startsWith('[') || !heads.length || !heads.every((h) => tables.includes(h))) return;
     const n = (count[title] = (count[title] ?? 0) + 1);
     tree.children[i] = element('div', { 'data-recipe': `${slug(title)}-${n}`, 'data-title': title, 'data-toml': node.value }, [node]);
   });
