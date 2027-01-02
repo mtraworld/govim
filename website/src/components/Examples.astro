@@ -32,6 +32,8 @@ const system = (code: string) => (/skhd|sketchybar/.test(code) ? 'mac' : undefin
 </div>
 
 <script>
+  import { onOs, os } from '../scripts/os';
+
   for (const root of document.querySelectorAll<HTMLElement>('[data-examples]')) {
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('.list button')];
     const panes = [...root.querySelectorAll<HTMLElement>('[data-example]')];
@@ -41,6 +43,13 @@ const system = (code: string) => (/skhd|sketchybar/.test(code) ? 'mac' : undefin
         panes.forEach((p, n) => (p.hidden = n !== i));
       }),
     );
+    // The open example can be for another system.
+    const fits = (button: HTMLElement) => !button.dataset.for || button.dataset.for === os();
+    const settle = () => {
+      if (!fits(buttons.find((b) => b.getAttribute('aria-pressed') === 'true')!)) buttons.find(fits)?.click();
+    };
+    onOs(settle);
+    settle();
   }
 </script>
 
