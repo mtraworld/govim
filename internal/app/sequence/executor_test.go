@@ -67,10 +67,62 @@ func TestExecutor_ExecBackgroundChild(t *testing.T) {
 	}
 }
 
+// The default shell reads the quotes of a step as written.
+func TestExecutor_ExecQuotes(t *testing.T) {
+	t.Parallel()
+
+	steps := map[string]string{
+		"path":             `exec echo hints > "$NERU_TEST_OUT"`,
+		"program and path": `exec "/bin/echo" hints > "$NERU_TEST_OUT"`,
+	}
+	if runtime.GOOS == goosWindows {
+		steps = map[string]string{
+			"path":             `exec echo hints> "%NERU_TEST_OUT%"`,
+			"program and path": `exec "%ComSpec%" /c echo hints> "%NERU_TEST_OUT%"`,
+		}
+	}
+
+	for name, step := range steps {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := filepath.Join(t.TempDir(), "with space")
+
+			mkdirErr := os.Mkdir(dir, 0o700)
+			if mkdirErr != nil {
+				t.Fatalf("creating %s: %v", dir, mkdirErr)
+			}
+
+			out := filepath.Join(dir, "out.txt")
+			executor := sequence.NewExecutor(sequence.ExecutorDeps{
+				Config:      config.DefaultConfig,
+				BaseContext: context.Background,
+				Enabled:     func() bool { return true },
+			})
+
+			ctx := sequence.WithHook(context.Background(), []string{"NERU_TEST_OUT=" + out})
+
+			outcome := executor.Run(ctx, "test", []string{step})
+			if outcome.Err != nil {
+				t.Fatalf("exec step failed: %v", outcome.Err)
+			}
+
+			written, readErr := os.ReadFile(out)
+			if readErr != nil {
+				t.Fatalf("reading the step's file: %v", readErr)
+			}
+
+			if got := strings.TrimSpace(string(written)); got != "hints" {
+				t.Errorf("the step wrote %q, want %q", got, "hints")
+			}
+		})
+	}
+}
+
 // writeEnvStep is an exec step that writes the value of variable name to the
 // file named by outVar. The path comes from the environment so spaces need no
-// quoting. On Windows useEnvShell sets PowerShell, since cmd.exe can't read
-// Go's argument quoting.
+// quoting. On Windows useEnvShell sets PowerShell, since echo in cmd.exe adds a
+// line break.
 func writeEnvStep(name, outVar string) string {
 	if runtime.GOOS == goosWindows {
 		return fmt.Sprintf(

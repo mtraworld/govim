@@ -324,6 +324,7 @@ func (e *Executor) shell(ctx context.Context, source, actionStr string) error {
 
 	command := exec.CommandContext(execCtx, argv[0], argv[1:]...) //nolint:gosec
 	procattr.HideConsole(command)
+	procattr.KeepQuotes(command)
 
 	if env := execEnv(ctx); len(env) > 0 {
 		command.Env = append(os.Environ(), env...)
