@@ -14,7 +14,11 @@ const detail = (id: string) => root.querySelector<HTMLElement>(`[data-detail="${
 
 // The key and option each feature would write, and the ones turned on.
 const picks = new Map<string, Pick>(features.map((f) => [f.id, suited(f.id, { key: f.key, option: f.options?.[0][1] })]));
-for (const [id, pick] of active()) picks.set(id, { ...picks.get(id), ...pick });
+// Takes over what the config has, which another tab may have changed.
+const refresh = () => {
+  for (const [id, pick] of active()) picks.set(id, { ...picks.get(id), ...pick });
+};
+refresh();
 const on = { has: (id: string) => active().has(id) };
 let shown = os() === 'linux' ? 'modes' : 'click';
 
@@ -101,6 +105,7 @@ function repick(id: string) {
 }
 
 function sync() {
+  refresh();
   for (const box of root.querySelectorAll<HTMLInputElement>('[data-toggle]')) box.checked = on.has(box.dataset.toggle!);
   for (const b of document.querySelectorAll<HTMLElement>('[data-add]')) {
     const added = on.has(b.dataset.add!);
