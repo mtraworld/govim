@@ -1,9 +1,9 @@
 # Installation
 
 Install Neru with one command, then go on to
-[Getting started](getting-started.md). It runs on macOS 14 or later, Windows 10
-or later, and Linux with X11 or a
-[supported Wayland desktop](linux.md#supported-desktops).
+[Getting started](getting-started.md). It runs on macOS, Windows and Linux. Which
+versions and desktops is in
+[Platform support](../reference/platform-support.md#platform-status).
 
 ## Install script
 

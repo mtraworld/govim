@@ -36,15 +36,16 @@ Neru has all five. [Using Neru](../guide/using-neru.md) shows each mode.
 
 ## Neru
 
-Neru is free, MIT licensed, and runs on macOS 14, Windows 10 and Linux with X11
-or Wayland. It has hints, search, three kinds of grid, scrolling and vim keys for
-text on screen. Every hotkey is also a shell command.
+Neru is free, MIT licensed, and runs on macOS, Windows and Linux. It has hints,
+search, three kinds of grid, scrolling and vim keys for text on screen. Every
+hotkey is also a shell command.
 
 It may not be for you if:
 
 - You want to click through settings. Neru is set up in a
   [text file](../guide/configuring.md).
-- You use macOS 13 or older.
+- Your system is older than
+  [the versions Neru needs](../reference/platform-support.md#platform-status).
 - You want one app that also remaps keys or tiles windows. Neru does neither.
 - You use Linux and want it to work with no setup. You
   [bind the hotkeys yourself](../guide/linux.md).
