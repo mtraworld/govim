@@ -1,0 +1,850 @@
+---
+// Features that are off or have no key by default. Turning one on writes its
+// lines into the config file next to it, from build.ts.
+import { features, themes } from '../features';
+import { docHref, mediaUrl } from '../site.mjs';
+import Combo from './Combo.astro';
+const groups = [...new Set(features.map((f) => f.group))];
+const files = ['Archive', 'Report.pdf', 'Photo.jpg', 'Notes.txt', 'Budget.csv', 'Invoice.pdf'];
+const notes = ['Buy batteries', 'Call the plumber', 'Send the report'];
+---
+
+<div class="build" data-build>
+  <div class="list">
+    {
+      groups.map((group) => (
+        <div class="group" data-for={group === 'Start here' ? 'linux' : undefined}>
+          <h3>{group}</h3>
+          {features
+            .filter((f) => f.group === group)
+            .map(({ id, name, only }) => (
+              <div class="item" data-item={id} data-for={only?.join(' ')}>
+                <button type="button" data-show={id}>{name}</button>
+                <input type="checkbox" role="switch" data-toggle={id} aria-label={`Add ${name} to the config`} />
+              </div>
+            ))}
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="middle">
+    <div class="scene hinted" aria-hidden="true" data-scene data-dark>
+      <div class="files">
+        <header>
+          <b>Documents</b>
+          {['M10 3.5 5.5 8l4.5 4.5', 'M6 3.5 10.5 8 6 12.5', 'M3.5 4.5h9M3.5 8h9M3.5 11.5h9', 'M8 3.5v9M3.5 8h9'].map((d) => (
+            <span class="tool" data-tool><svg viewBox="0 0 16 16"><path d={d} /></svg></span>
+          ))}
+        </header>
+        <div class="grid">
+          {
+            files.map((name, i) => (
+              <div class="file" data-file={name} data-drop="-0.3">
+                <i class:list={{ folder: i === 0 }} style={name === 'Photo.jpg' ? `background: url(${mediaUrl('media/desktop/photos.webp')}) 50% 100% / 760% 300%` : undefined}>{i > 0 && name !== 'Photo.jpg' && name.split('.')[1]}</i>
+                <span>{name}</span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <div class="menubar" data-menubar>{['Finder', 'File', 'Edit', 'View', 'Window', 'Help'].map((t) => <span>{t}</span>)}</div>
+      <div class="dock" data-dock>{['#6f9bff', '#ff7d86', '#54c98a', '#8a7bf0', '#ffb35c'].map((c) => <span style={`background: ${c}`} />)}</div>
+      <div class="mirror" data-mirror><b>What they see</b></div>
+      <div class="context" data-context>{['Open', 'Rename', 'Share', 'Move to Trash'].map((t) => <span>{t}</span>)}</div>
+      <div class="preview" data-preview-file>
+        <b>Notes.txt</b>
+        {notes.map((line) => <p>{line.split(' ').map((w) => <><span data-word>{w}</span>{' '}</>)}</p>)}
+      </div>
+      <div class="displays" data-displays>
+        {[1, 2, 3].map((n) => <span data-display><b>{n}</b></span>)}
+      </div>
+      <div class="toast" data-toast></div>
+      <div class="labels" data-layer></div>
+      <i class="ring" data-ring></i>
+      <svg class="pointer" viewBox="0 0 20 24"><path d="M3 2v17.2l4.4-4 2.9 6.6 3.1-1.4-2.8-6.4h6Z"></path></svg>
+      <div class="pressed" data-pressed></div>
+    </div>
+
+    {
+      features.map(({ id, name, text, key, keys, options, doc }) => (
+        <article data-detail={id} hidden={id !== 'click'}>
+          <h3>{name}</h3>
+          <p>
+            {text} <a href={`${docHref(doc[0])}#${doc[1]}`}>Docs</a>
+          </p>
+          <div class="controls">
+            {key && (
+              <button type="button" class="bind" data-bind={id} title="Press to choose another key">
+                <span data-combo><Combo keys={key} own /></span>
+                <span class="change">Change</span>
+              </button>
+            )}
+            {keys?.map((k) => <Combo keys={k} own />)}
+            {options?.map(([label, value], i) => (
+              <button type="button" class="option" data-option={value} aria-pressed={i === 0 ? 'true' : 'false'}>
+                {themes[value] && <i style={`background: linear-gradient(135deg, ${themes[value][0]} 50%, ${themes[value][1]} 50%)`} />}
+                {label}
+              </button>
+            ))}
+            <button type="button" class="add" data-add={id}>Add to config</button>
+          </div>
+          <p class="message" role="status" data-message></p>
+          <p class="message taken" role="status" data-taken></p>
+        </article>
+      ))
+    }
+  </div>
+
+  <div class="output">
+    <header>
+      <b>config.toml</b>
+      <span data-count></span>
+    </header>
+    <pre tabindex="0" aria-label="Your config file"><code data-toml></code></pre>
+    <footer>
+      <p>
+        <slot name="save" />
+      </p>
+      <button type="button" data-copy="" data-copy-config>Copy config</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+  import '../scripts/build';
+</script>
+
+<style>
+  .build {
+    display: grid;
+    grid-template-columns: 16.5rem minmax(0, 1fr) minmax(0, 26rem);
+    height: clamp(38.5rem, 100svh - var(--nav) - 12.75rem, 48rem);
+    overflow: hidden;
+    margin-top: 2.5rem;
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .list {
+    overflow-y: auto;
+    padding: 0.9rem 0.6rem 2.25rem;
+    /* More to scroll to. */
+    mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+  }
+
+  .group h3 {
+    margin: 0.6rem 0.75rem 0.1rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 550;
+  }
+
+  .group:first-child h3,
+  :global([data-os]:not([data-os='linux'])) .group:nth-child(2) h3 {
+    margin-top: 0.1rem;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    padding-right: 0.75rem;
+    border-radius: 10px;
+  }
+
+  .item:hover {
+    background: color-mix(in oklab, var(--raised), var(--hover));
+  }
+
+  .item[data-on] {
+    background: var(--hover);
+  }
+
+  .item button {
+    flex: 1;
+    min-height: 2rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: 530 0.95rem var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 2.1rem;
+    height: 1.25rem;
+    margin: 0;
+    border-radius: 99px;
+    background: var(--off);
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+
+  /* A bigger target than the switch looks. */
+  input::after {
+    content: '';
+    position: absolute;
+    inset: -0.65rem -0.75rem;
+  }
+
+  input::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.25rem - 4px);
+    height: calc(1.25rem - 4px);
+    border-radius: 50%;
+    background: #fff;
+    transition: translate 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  input:checked {
+    background: #7288ea;
+  }
+
+  input:checked::before {
+    translate: 0.85rem;
+  }
+
+  .middle {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-inline: 1px solid var(--line);
+  }
+
+  article {
+    padding: 1.25rem 1.5rem 0.6rem;
+  }
+
+  article h3 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  article p {
+    min-height: 4.65em;
+    margin: 0.35rem 0 0.9rem;
+    color: var(--muted);
+  }
+
+  article a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .controls button,
+  .output footer button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 11px;
+    background: var(--hover);
+    color: var(--text);
+    font: 600 0.95rem var(--font);
+    cursor: pointer;
+  }
+
+  .controls .bind {
+    padding: 0 0.85rem 0 0.5rem;
+  }
+
+  .change {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .bind[data-listening] {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .option i {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .controls .option[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+
+  .controls .add,
+  .output footer button {
+    margin-left: auto;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .controls .add[data-added] {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  article .message {
+    min-height: 1.5rem;
+    margin: 0.5rem 0 0;
+    color: var(--note);
+    font-size: 0.92rem;
+  }
+
+  article .taken {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  .output {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--sunken);
+  }
+
+  .output > header {
+    display: flex;
+    justify-content: space-between;
+    padding: 1.1rem 1.5rem 0.9rem;
+    font-size: 0.95rem;
+  }
+
+  .output > header b {
+    font-weight: 600;
+  }
+
+  .output > header span {
+    color: var(--muted);
+  }
+
+  /* The file scrolls in the height the other columns set. */
+  pre {
+    flex: 1 1 0;
+    min-height: 16rem;
+    margin: 0;
+    padding: 0.25rem 1.5rem 1.5rem;
+    overflow: auto;
+    color: var(--text);
+    font: 0.85rem/1.8 var(--mono);
+  }
+
+  pre :global(i) {
+    color: var(--head);
+    font-style: normal;
+  }
+
+  pre :global(em) {
+    color: var(--muted);
+    font-style: normal;
+    white-space: pre-wrap;
+  }
+
+  pre :global(u) {
+    color: var(--note);
+    text-decoration: none;
+  }
+
+  pre :global([data-line]) {
+    display: block;
+    margin-inline: -1.5rem;
+    padding-inline: 3rem 1.5rem;
+    text-indent: -1.5rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  pre :global([data-ghost]) {
+    opacity: 0.5;
+  }
+
+  pre :global([data-mine]:not([data-ghost])) {
+    background: rgb(143 162 240 / 0.13);
+  }
+
+  pre :global([data-new]) {
+    animation: new 0.9s ease-out;
+  }
+
+  @keyframes new {
+    from { background: rgb(143 162 240 / 0.5); }
+  }
+
+  .output footer {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.1rem 1.5rem 1.25rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .output footer p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .output footer :global(a) {
+    color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  .output footer :global(code) {
+    color: var(--text);
+    font: 0.92em var(--mono);
+  }
+
+  .output footer button {
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+  }
+
+  .output footer button:disabled {
+    background: var(--hover);
+    color: var(--muted);
+    cursor: default;
+  }
+
+  .scene {
+    container-type: size;
+    position: relative;
+    flex: 1 1 0;
+    min-height: 15rem;
+    overflow: hidden;
+    background: #b9c6de;
+    user-select: none;
+  }
+
+  .files,
+  .context,
+  .preview,
+  .toast {
+    position: absolute;
+    border-radius: 0.9em;
+    background: rgb(255 255 255 / 0.94);
+    box-shadow: 0 0 0 1px rgb(20 30 80 / 0.1), 0 1.4em 3em rgb(20 30 80 / 0.25);
+    color: #1b2038;
+    font: clamp(9px, 2.1cqw, 16px) / 1.4 var(--font);
+  }
+
+  .files {
+    inset: 11% 9% 14%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.7em 0.9em 0.7em 1.3em;
+    border-bottom: 1px solid rgb(20 30 80 / 0.1);
+  }
+
+  header b {
+    margin-right: auto;
+  }
+
+  .tool {
+    display: grid;
+    width: 2.2em;
+    height: 2.2em;
+    padding: 0.5em;
+    border-radius: 0.5em;
+    color: #5c6484;
+  }
+
+  .tool[data-on] {
+    background: #e3e9ff;
+    color: #2f4fc4;
+  }
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .grid {
+    flex: 1;
+    display: grid;
+    grid-template: 1fr 1fr / repeat(3, 1fr);
+    place-items: center;
+    padding: 0.5em 1em;
+  }
+
+  .file {
+    display: grid;
+    justify-items: center;
+    gap: 0.5em;
+    padding: 0.7em 0.9em;
+    border-radius: 0.7em;
+    transition: translate 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s, scale 0.2s;
+  }
+
+  .file[data-on] {
+    background: #dce5ff;
+  }
+
+  .file i {
+    display: grid;
+    place-items: end center;
+    width: 4.2em;
+    height: 5em;
+    padding-bottom: 0.6em;
+    border-radius: 0.5em;
+    background: #f4f6fd center / cover;
+    box-shadow: inset 0 0 0 1px rgb(20 30 80 / 0.14);
+    color: #6a7191;
+    font-style: normal;
+    font-weight: 650;
+  }
+
+  .file .folder {
+    width: 5.4em;
+    height: 4.2em;
+    margin-top: 0.8em;
+    border-radius: 0.5em;
+    background: linear-gradient(#8db4ff, #5b86ea);
+    box-shadow: none;
+  }
+
+  .context,
+  .preview,
+  .toast,
+  .menubar,
+  .dock,
+  .mirror,
+  .displays {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.12s, visibility 0s 0.12s;
+  }
+
+  :is(.context, .preview, .toast, .displays, .menubar, .dock, .mirror)[data-on] {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s;
+  }
+
+  .menubar,
+  .dock {
+    position: absolute;
+    display: flex;
+    background: rgb(255 255 255 / 0.72);
+    color: #1b2038;
+    font: 550 clamp(9px, 2cqw, 15px) / 1 var(--font);
+  }
+
+  .menubar {
+    inset: 0 0 auto;
+    gap: 1.6em;
+    padding: 0.55em 1.2em;
+  }
+
+  .menubar span:first-child {
+    font-weight: 700;
+  }
+
+  .dock {
+    inset: auto 0 5%;
+    gap: 0.5em;
+    width: fit-content;
+    margin-inline: auto;
+    padding: 0.45em;
+    border-radius: 1em;
+  }
+
+  .dock span {
+    width: 2.6em;
+    height: 2.6em;
+    border-radius: 0.65em;
+  }
+
+  .mirror {
+    container-type: size;
+    position: absolute;
+    z-index: 1; /* over the labels */
+    right: 3%;
+    bottom: 4%;
+    width: 44%;
+    aspect-ratio: 1.6;
+    border-radius: 10px;
+    background: #b9c6de;
+    box-shadow: 0 0 0 4px #1b1e29, 0 1rem 2.5rem rgb(10 14 40 / 0.5);
+  }
+
+  .mirror > b {
+    position: absolute;
+    bottom: calc(100% + 0.6rem);
+    left: 50%;
+    padding: 0.25rem 0.7rem;
+    border-radius: 99px;
+    background: #1b1e29;
+    color: #fff;
+    font: 600 0.82rem/1.3 var(--font);
+    white-space: nowrap;
+    translate: -50% 0;
+  }
+
+  .mirror :global(.files) {
+    font-size: 2.1cqw;
+  }
+
+  .context {
+    display: grid;
+    padding: 0.4em;
+  }
+
+  .context span {
+    padding: 0.35em 1.2em 0.35em 0.8em;
+  }
+
+  .preview {
+    inset: 22% 22% 26%;
+    background: #fff;
+    padding: 1.2em 1.5em;
+  }
+
+  .preview p {
+    margin: 0.8em 0 0;
+  }
+
+  .toast {
+    bottom: 4%;
+    left: 50%;
+    padding: 0.5em 1.1em;
+    translate: -50% 0;
+    font-weight: 600;
+  }
+
+  .labels {
+    position: absolute;
+    inset: 0;
+  }
+
+  .scene {
+    --hint-size: clamp(10px, 2.1cqw, 15px);
+    --drop: 0.3;
+  }
+
+  .labels :global(.neru-hint) {
+    position: absolute;
+  }
+
+  .pointer,
+  .ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    translate: calc(var(--x, 0.5) * 100cqw) calc(var(--y, 0.5) * 100cqh);
+    transition: translate 0.14s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .scene[data-glide] .pointer {
+    transition: translate 1.3s cubic-bezier(0.5, 0, 0.8, 0.8);
+  }
+
+  .pointer {
+    width: max(18px, 3.2cqw);
+    margin: -2px 0 0 -3px;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+  }
+
+  .pointer path {
+    fill: #fff;
+    stroke: #0b0d1a;
+  }
+
+  .pressed {
+    top: 3%;
+  }
+
+  .scene[data-smooth] .pointer {
+    transition-duration: 0.45s;
+  }
+
+  .ring {
+    width: 2.2rem;
+    height: 2.2rem;
+    margin: -1.1rem 0 0 -1.1rem;
+    border: 3px solid var(--neru-hint-border);
+    border-radius: 50%;
+    opacity: 0;
+    transition: none;
+  }
+
+  .ring[data-on] {
+    animation: ring 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  @keyframes ring {
+    from { opacity: 1; scale: 0.4; }
+    to { opacity: 0; scale: 1.5; }
+  }
+
+  .preview [data-at] {
+    background: #4f63c8;
+    color: #fff;
+  }
+
+  .preview [data-sel] {
+    background: #cdd7ff;
+  }
+
+  .displays {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 1.7fr 1fr;
+    align-items: center;
+    gap: 3%;
+    padding: 0 6%;
+    background: #15171f;
+  }
+
+  .displays span {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
+    background: center / cover;
+    box-shadow: 0 0 0 4px #2b2e3a;
+  }
+
+  .displays span:first-child {
+    aspect-ratio: 3 / 4;
+  }
+
+  .displays b {
+    visibility: hidden;
+    display: grid;
+    place-items: center;
+    width: 2em;
+    height: 2em;
+    border: 1px solid var(--neru-hint-border);
+    border-radius: 0.35em;
+    background: var(--neru-hint-bg);
+    color: var(--neru-hint-text);
+    font: 700 clamp(18px, 5cqw, 34px) var(--mono);
+  }
+
+  .displays[data-asking] b {
+    visibility: visible;
+  }
+
+  @media (max-width: 78rem) {
+    .build {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      height: auto;
+    }
+
+    .scene {
+      min-height: 27rem;
+    }
+
+    .output {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--line);
+    }
+
+    pre {
+      flex: none;
+      min-height: 9rem;
+      max-height: 24rem;
+    }
+  }
+
+  @media (max-width: 54rem) {
+    .build {
+      grid-template-columns: minmax(0, 1fr);
+      border-radius: 20px;
+    }
+
+    /* One row of names to swipe through. The button below adds them. */
+    .list {
+      display: flex;
+      overflow-x: auto;
+      padding: 0.6rem;
+      mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent);
+      scrollbar-width: none;
+    }
+
+    .group {
+      display: flex;
+    }
+
+    .list :is(h3, input) {
+      display: none;
+    }
+
+    .item {
+      padding: 0;
+    }
+
+    .item button {
+      min-height: 2.75rem;
+      white-space: nowrap;
+    }
+
+    .item:has(:checked) button::after {
+      content: ' ✓';
+      color: var(--accent);
+    }
+
+    .middle {
+      border: 0;
+    }
+
+    .scene {
+      flex: none;
+      min-height: 0;
+      aspect-ratio: 1.45;
+    }
+
+    article {
+      padding: 1.25rem 1.25rem 0.5rem;
+    }
+
+    article p {
+      min-height: 0;
+    }
+  }
+
+  /* No keyboard to press another key on. */
+  @media (hover: none) {
+    .bind {
+      pointer-events: none;
+    }
+
+    .change {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene *,
+    input::before {
+      transition: none !important;
+    }
+  }
+</style>

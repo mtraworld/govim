@@ -1,0 +1,211 @@
+---
+// Text to drive with vim's keys, from vim.ts. Shortened from the README.
+import Combo from './Combo.astro';
+import DemoBar from './DemoBar.astro';
+const text = [
+  'Press a hotkey, type the label on the element you want, and the cursor jumps there. Add --action left_click and the last letter clicks too.',
+  'Hints use the accessibility tree, on-device OCR, or a pure-Go scan of the screen image. Grid modes split the screen itself.',
+  'A mistyped command, action name or mode flag in a binding fails config validation, so you find out before you press the key.',
+];
+// What the demo takes, next to it on the landing page.
+const keys = [
+  ['w b e', 'by word'],
+  ['j k', 'by line'],
+  ['f', 'to a letter'],
+  ['/', 'search'],
+  ['v', 'select'],
+  ['y', 'copy'],
+];
+const aside = Astro.slots.has('default');
+---
+
+<div data-vim class:list={{ split: aside }}>
+  {aside && (
+    <div class="aside">
+      <slot />
+      <dl class="table">
+        {keys.map(([k, what]) => <div><dt>{k.split(' ').map((c) => <kbd class="key">{c}</kbd>)}</dt><dd>{what}</dd></div>)}
+      </dl>
+      <p class="wire">
+        <span data-key-of="vim"><Combo keys="Primary+Shift+V" own /></span>
+        <button type="button" data-add="vim">Add to config</button>
+      </p>
+    </div>
+  )}
+  <div class="shown">
+  <div
+    class="stage page"
+    data-stage
+    data-typing
+    tabindex="0"
+    role="application"
+    aria-label="Demo of vim mode over a page of text. Press Enter to move a cursor in it with vim's keys. Tab leaves.">
+    <div class="window" aria-hidden="true">
+      <h3>README</h3>
+      {text.map((p) => <p data-text>{p}</p>)}
+      <div class="status"><b data-state>NORMAL</b><span data-command></span><span data-count></span></div>
+    </div>
+    <div class="pressed" aria-hidden="true" data-pressed></div>
+  </div>
+  <div class="pad" data-pad>
+    {[['b'], ['w'], ['e'], ['j'], ['k'], ['v'], ['y'], ['/label', '/ l a b e l Enter'], ['Esc', 'Escape']].map(([cap, keys = cap]) => (
+      <button type="button" data-tap={keys}>{cap}</button>
+    ))}
+  </div>
+  <DemoBar say="w, b and e move by word." />
+  </div>
+</div>
+
+<script>
+  import '../scripts/vim';
+</script>
+
+<style>
+  /* Keys to tap, for a screen without a keyboard. */
+  .pad {
+    display: none;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.4rem;
+    width: min(100%, 40rem);
+    margin: 1rem auto 0;
+  }
+
+  .pad button {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: var(--key);
+    box-shadow: var(--key-edge);
+    color: var(--text);
+    font: 600 1rem var(--font);
+    touch-action: manipulation;
+  }
+
+  .pad button:active {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .pad [data-tap^='/'] {
+    grid-column: span 2;
+  }
+
+  @media (hover: none) {
+    .pad {
+      display: grid;
+    }
+  }
+
+  @media (min-width: 44.01rem) {
+    .pad {
+      grid-template-columns: repeat(10, 1fr);
+    }
+  }
+
+  .stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line);
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .stage:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  h3 {
+    margin: 0;
+    padding: 2.25rem 2.5rem 0.5rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  [data-text] {
+    margin: 0.6rem 2.1rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 4px;
+    font-size: 1.15rem;
+    line-height: 1.65;
+  }
+
+  /* The paragraph the cursor is in. */
+  [data-text]:global([data-in]) {
+    box-shadow: 0 0 0 1px rgb(110 130 214 / 0.55);
+  }
+
+  [data-text] :global(.word) {
+    white-space: nowrap;
+  }
+
+  [data-text] :global([data-hit]) {
+    box-shadow: inset 0 -2px #8fa2f0;
+  }
+
+  [data-text] :global([data-sel]) {
+    background: rgb(143 162 240 / 0.38);
+  }
+
+  [data-text] :global([data-at]) {
+    background: #8fa2f0;
+    color: #081022;
+  }
+
+  .status {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    height: 2rem;
+    margin-top: 1.75rem;
+    padding: 0 0.75rem 0 0.25rem;
+    background: #0a1338;
+    box-shadow: 0 -1px #6e82d6;
+    color: #e8eeff;
+    font: 0.85rem var(--neru-hint-font);
+  }
+
+  .status b {
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: #6e82d6;
+    color: #081022;
+  }
+
+  .status b:global([data-visual]) {
+    background: #8fa2f0;
+  }
+
+  .status span:last-child {
+    margin-left: auto;
+  }
+
+  .pressed {
+    right: 1rem;
+    bottom: 1rem;
+    left: auto;
+    translate: none;
+  }
+
+  @media (max-width: 44rem) {
+    .pressed {
+      right: 0.9rem;
+      bottom: 0.5rem;
+    }
+
+    h3 {
+      padding: 1.5rem 1.25rem 0.25rem;
+    }
+
+    [data-text] {
+      margin-inline: 0.85rem;
+      font-size: 1.05rem;
+      line-height: 1.6;
+    }
+  }
+</style>

@@ -1,0 +1,291 @@
+---
+// Search for the whole site. Pages, headings, options and flags come from
+// search.json, and the text of the pages from Pagefind, which only a build has.
+import { base, docHref, installCommands, systemOf } from '../site.mjs';
+
+// Enter on the first entry copies the command, and a second one opens the steps.
+const commands = installCommands().filter(({ label }) => label !== 'Homebrew');
+
+// What the palette offers before anything is typed.
+const first = [
+  ['Install Neru', 'The steps for your system', `${base}#install`],
+  ['Getting started', 'First launch, permissions and hotkeys', docHref('guide/getting-started.md', 'INSTALLATION.md')],
+  ['Recipes', 'Configs to copy', docHref('guide/recipes.md', 'TIPS_TRICKS.md')],
+  ['Configuration reference', 'Every option in config.toml', docHref('reference/configuration.md', 'CONFIGURATION.md')],
+  ['CLI reference', 'Every command and flag', docHref('reference/cli.md', 'CLI.md')],
+  ['Troubleshooting', 'Symptoms and fixes', docHref('guide/troubleshooting.md', 'TROUBLESHOOTING.md')],
+];
+---
+
+<button class="open" type="button" data-palette-open aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+  <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M9 3.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm4 9.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+  <span>Search</span>
+  <kbd aria-hidden="true"><span data-for="mac">⌘ K</span><span data-for="win linux">Ctrl K</span></kbd>
+</button>
+
+<dialog class="palette" data-palette data-base={base} aria-label="Search">
+  <div class="field">
+    <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><path d="M9 3.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm4 9.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+    <input
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="palette-list"
+      aria-autocomplete="list"
+      aria-label="Search the docs"
+      placeholder="Search options, commands and guides"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+    />
+    <button type="button" data-palette-close>Esc</button>
+  </div>
+  <div class="list" id="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
+  <p class="none" data-palette-none hidden></p>
+  <p class="sr" role="status" data-palette-status></p>
+  <template data-palette-first>
+    {
+      commands.map(({ label, command }) => (
+        <a href={`${base}#install`} data-command={command} data-for={systemOf(label)}>
+          <b>Copy the install command</b>
+          <span>{command}</span>
+        </a>
+      ))
+    }
+    {first.map(([name, text, href]) => <a href={href}><b>{name}</b><span>{text}</span></a>)}
+  </template>
+</dialog>
+
+<script>
+  import '../scripts/palette';
+</script>
+
+<style is:global>
+  [data-palette-open] {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 14.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.4rem 0 0.75rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--muted);
+    font: 500 0.88rem var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  [data-palette-open]:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  [data-palette-open]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  [data-palette-open] svg,
+  .palette .field svg {
+    flex: none;
+  }
+
+  [data-palette-open] kbd {
+    margin-left: auto;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--hover);
+    box-shadow: none;
+    color: var(--muted);
+    font: 600 0.75rem/1.6rem var(--font);
+  }
+
+  .palette {
+    width: min(42rem, 100% - 1.5rem);
+    max-width: none;
+    max-height: min(38rem, 100dvh - 14vh - 1rem);
+    margin: 12vh auto auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--pop);
+    color: var(--text);
+    font: 0.95rem/1.45 var(--font);
+  }
+
+  .palette[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .palette::backdrop {
+    background: var(--scrim);
+  }
+
+  .palette .field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1rem 0 1.15rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  .palette input {
+    flex: 1;
+    min-width: 0;
+    height: 3.6rem;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text);
+    font: 500 1.1rem var(--font);
+  }
+
+  .palette input:focus-visible {
+    outline: 0;
+  }
+
+  .palette input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .palette .field button {
+    min-height: 1.9rem;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: 7px;
+    background: var(--hover);
+    color: var(--muted);
+    font: 600 0.75rem var(--font);
+    cursor: pointer;
+  }
+
+  .palette .list {
+    overflow-y: auto;
+    padding: 0.5rem;
+    overscroll-behavior: contain;
+    scroll-padding-block: 2.5rem 0.5rem;
+  }
+
+  .palette .list:empty {
+    display: none;
+  }
+
+  .palette h3 {
+    margin: 0.5rem 0.75rem 0.35rem;
+    color: var(--muted);
+    font: 600 0.78rem var(--font);
+    letter-spacing: 0;
+  }
+
+  .palette .list a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 1rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+
+  .palette .list a[aria-selected='true'] {
+    background: var(--wash);
+  }
+
+  .palette .list b {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.97rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .palette .list b.code {
+    font: 500 0.9rem/1.55 var(--mono);
+  }
+
+  /* The end of a long name is what tells it from the next one. */
+  @media (max-width: 36rem) {
+    .palette .list b.code {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .palette .list i {
+    font-style: normal;
+  }
+
+  .palette .list span {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .palette mark {
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .palette .none {
+    margin: 0;
+    padding: 1.5rem 1.25rem;
+    color: var(--muted);
+  }
+
+  .palette .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  @media (max-width: 75.99rem) {
+    [data-palette-open] {
+      width: auto;
+      padding: 0 0.75rem;
+    }
+
+    [data-palette-open] kbd {
+      display: none;
+    }
+  }
+
+  @media (max-width: 62rem) {
+    [data-palette-open] {
+      justify-content: center;
+      width: 2.5rem;
+      min-height: 2.5rem;
+      padding: 0;
+    }
+
+    [data-palette-open] > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .palette {
+      max-height: calc(100dvh - 1.5rem);
+      margin-top: 0.75rem;
+    }
+  }
+</style>

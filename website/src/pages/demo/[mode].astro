@@ -1,0 +1,110 @@
+---
+// One mode's playable demo on its own, for the tour in the docs to embed.
+import '../../styles/landing.css';
+import Desktop from '../../components/Desktop.astro';
+import Vim from '../../components/Vim.astro';
+import { demoModes, modes, osScript } from '../../site.mjs';
+
+export const getStaticPaths = () => Object.entries(demoModes).map(([name, id]) => ({ params: { mode: id }, props: { name } }));
+const { mode } = Astro.params;
+const { name } = Astro.props;
+const all = Object.entries(demoModes).filter(([n]) => n !== 'vim');
+const info = modes(all.map(([n]) => n[0].toUpperCase() + n.slice(1)));
+---
+
+<!doctype html>
+<html lang="en" data-os="mac">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{`${name[0].toUpperCase()}${name.slice(1)} demo`}</title>
+    <script is:inline set:html={osScript}></script>
+    <script is:inline>
+      document.documentElement.dataset.theme = parent.document.documentElement.dataset.theme ?? 'dark';
+    </script>
+  </head>
+  <body data-only={mode}>
+    {
+      mode === 'vim' ? (
+        <Vim />
+      ) : (
+        <>
+          <Desktop only={mode} />
+          {all.map(([, id], i) => <button type="button" data-mode={id} data-hotkey={info[i]?.hotkey} hidden />)}
+        </>
+      )
+    }
+    <script>
+      // The page around the demo picks the theme and gives it the height it needs.
+      const frame = window.frameElement as HTMLElement | null;
+      if (frame) {
+        const html = frame.ownerDocument.documentElement;
+        new MutationObserver(() => (document.documentElement.dataset.theme = html.dataset.theme)).observe(html, { attributeFilter: ['data-theme'] });
+        // Keys the demo has no use for go to that page.
+        for (const type of ['keydown', 'keyup']) {
+          addEventListener(type, (event) => {
+            const { key, shiftKey, metaKey, ctrlKey, altKey, repeat, target } = event as KeyboardEvent;
+            if (event.defaultPrevented || (target as HTMLElement).closest('[data-typing]')) return;
+            const own = new KeyboardEvent(type, { key, shiftKey, metaKey, ctrlKey, altKey, repeat, bubbles: true, cancelable: true });
+            if (!html.dispatchEvent(own)) event.preventDefault();
+          });
+        }
+        const place = frame.parentElement!;
+        // In a column a bit too narrow for it, the demo keeps its shape and
+        // gets smaller. As the phone version it would be taller than the window.
+        const full = 720;
+        const size = () => {
+          const scale = place.clientWidth >= 560 ? Math.min(1, place.clientWidth / full) : 1;
+          // The width first, since the height follows from it.
+          frame.style.width = scale < 1 ? `${full}px` : '';
+          const height = document.body.offsetHeight;
+          frame.style.transform = scale < 1 ? `scale(${scale})` : '';
+          frame.style.height = `${height}px`;
+          frame.style.marginBottom = scale < 1 ? `${height * (scale - 1)}px` : '';
+          place.setAttribute('data-live', '');
+        };
+        // In the next frame, since this changes what is observed.
+        const fit = new ResizeObserver(() => parent.requestAnimationFrame(size));
+        fit.observe(document.body);
+        fit.observe(place);
+      }
+    </script>
+    <style is:global>
+      :root {
+        color-scheme: dark;
+      }
+
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+
+      html,
+      body {
+        overflow: hidden;
+        background: none;
+      }
+
+      /* Room for the screen's edge. */
+      body {
+        padding: 10px 10px 4px;
+      }
+
+      .demo .stage {
+        border-radius: 12px;
+        box-shadow: 0 0 0 1px #000, 0 0 0 6px #08090d, 0 0 0 7px rgb(128 132 150 / 0.4);
+      }
+
+      .demo > .bar,
+      [data-vim] .bar {
+        width: auto;
+        margin-top: 1.25rem;
+      }
+
+      /* A shadow that ends before the frame does. */
+      body .board {
+        box-shadow: inset 0 1px 0 var(--deck-shine), 0 0.9cqw 0 var(--deck-edge), 0 1.4cqw 1.6cqw rgb(0 0 0 / 0.3);
+      }
+    </style>
+  </body>
+</html>

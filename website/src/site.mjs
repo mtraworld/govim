@@ -1,6 +1,7 @@
 // Build settings shared by the Astro config, the content loader and the
 // components. scripts/build.sh sets them once per channel. The defaults give
 // `npm run dev` a nightly build of the working tree's docs/.
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +27,27 @@ export const ogImage = new URL(`${rootBase}og.png`, site).href;
 export const repoRoot = path.dirname(docsDir);
 export const changelogPath = path.join(repoRoot, 'CHANGELOG.md');
 
+// Runs in every page's head, before anything is drawn. Picks the system to show
+// keys and steps for: the one the reader chose, or the one they are on. Where
+// the browser blocks storage, a stand-in keeps Starlight's own scripts running.
+export const osScript = `(() => {
+  try { localStorage; } catch {
+    const none = { getItem: () => null, setItem() {}, removeItem() {} };
+    try { Object.defineProperty(window, 'localStorage', { value: none }); } catch {}
+  }
+  let os;
+  try { os = localStorage.getItem('neru-os'); } catch {}
+  const at = navigator.platform;
+  document.documentElement.dataset.os = ['mac', 'win', 'linux'].includes(os) ? os : /Mac|iPhone|iPad/.test(at) ? 'mac' : /Win/.test(at) ? 'win' : 'linux';
+})();`;
+
+// The theme, as Starlight keeps it: the reader's choice, or the system's.
+export const themeScript = `(() => {
+  let theme;
+  try { theme = localStorage.getItem('starlight-theme'); } catch {}
+  document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+})();`;
+
 // public/, from the working directory astro runs in. The build bundles this
 // module elsewhere, so import.meta.url does not lead there.
 const publicDir = path.resolve('public');
@@ -35,12 +57,6 @@ const publicDir = path.resolve('public');
 export function mediaUrl(file) {
   const hash = createHash('sha256').update(fs.readFileSync(path.join(publicDir, file))).digest('hex').slice(0, 8);
   return `${base}${file}?v=${hash}`;
-}
-
-// A mode's clip or poster, recorded by scripts/record-modes, or null if it has none.
-export function modeClip(mode, ext) {
-  const file = `media/modes/${mode.toLowerCase().replaceAll(' ', '-')}.${ext}`;
-  return fs.existsSync(path.join(publicDir, file)) ? mediaUrl(file) : null;
 }
 
 function withSlashes(p) {
@@ -74,6 +90,11 @@ export const splitPages = {
   'guide/scripting': 'cli',
   'concepts/bindings': 'reference/configuration',
   'reference/ipc': 'reference/scripting',
+  'guide/install-other': 'guide/installation',
+  'guide/ai-agents': 'guide/installation',
+  'guide/hints': 'guide/recipes',
+  'guide/key-remappers': 'guide/linux',
+  'reference/install-script': 'guide/installation',
 };
 
 // Sections that moved to a page of their own, as anchor: page. A link to
@@ -106,6 +127,30 @@ export const unpublished = [
 
 export function isPublished(relPath) {
   return relPath.endsWith('.md') && !unpublished.some((u) => relPath === u || (u.endsWith('/') && relPath.startsWith(u)));
+}
+
+// When the file last changed in git. Starlight reads dates only for its own
+// content folder, and docs/ is outside it.
+/** @param {string} file */
+export function lastCommitDate(file) {
+  const log = spawnSync('git', ['log', '-1', '--format=%cI', '--', path.basename(file)], {
+    cwd: path.dirname(file),
+    encoding: 'utf8',
+  });
+  const date = log.stdout?.trim();
+  return date ? new Date(date) : undefined;
+}
+
+// The sitemap's entry for a page. The demos belong to the pages that hold
+// them, so they have none.
+/** @param {import('@astrojs/sitemap').SitemapItem} item */
+export function sitemapEntry(item) {
+  const id = new URL(item.url).pathname.slice(base.length).replace(/\/$/, '');
+  if (id.startsWith('demo/')) return undefined;
+  const doc = publishedDocs().find((d) => docId(d) === id);
+  const file = id === 'changelog' ? changelogPath : doc && path.join(docsDir, doc);
+  const date = file && lastCommitDate(file);
+  return date ? { ...item, lastmod: date.toISOString() } : item;
 }
 
 // Every published doc, as paths relative to docsDir.
@@ -201,6 +246,11 @@ export function docHref(...relPaths) {
   return `${base}${docId(found)}/`;
 }
 
+// Whether this channel's docs/ has a page. The latest channel lacks a page that
+// is newer than the last release.
+/** @param {string} relPath */
+export const hasDoc = (relPath) => fs.existsSync(path.join(docsDir, relPath));
+
 // The install commands the landing page shows, read from the installation
 // guide so they have one home. A command the guide lacks is left out.
 export function installCommands() {
@@ -215,6 +265,14 @@ export function installCommands() {
     { label: 'Homebrew', command: firstLine(codeBlock(section(text, 'Homebrew'), 'bash')) },
   ].flatMap(({ label, command }) => (command ? [{ label, command }] : []));
 }
+
+// Which systems an install command is for.
+/** @param {string} label */
+export const systemOf = (label) => (label === 'Windows' ? 'win' : label === 'Homebrew' ? 'mac' : 'mac linux');
+
+// The modes with a playable demo, by their name in the docs, and the page under
+// /demo/ that holds it.
+export const demoModes = { hints: 'hints', grid: 'grid', 'recursive grid': 'recursive', bisect: 'bisect', scroll: 'scroll', vim: 'vim' };
 
 // Each mode's section in the tour, with the hotkey and command its first line
 // gives, such as "`Primary+Shift+Space`, or `neru hints`.".
@@ -246,4 +304,34 @@ function section(text, heading) {
 /** @param {string} text @param {string} lang @returns {string | undefined} */
 function codeBlock(text, lang) {
   return text.match(new RegExp('```' + lang + '\\n([\\s\\S]*?)```'))?.[1];
+}
+
+// Examples from a guide, by heading: the text before a section's first code
+// block, and that block. A heading the guide lacks is left out.
+/** @param {string} rel @param {string[]} headings */
+export function examples(rel, headings) {
+  const file = path.join(docsDir, rel);
+  if (!fs.existsSync(file)) return [];
+  const text = fs.readFileSync(file, 'utf8');
+  return headings.flatMap((title) => {
+    const start = text.search(new RegExp(`^#{2,3} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+    const block = start < 0 ? null : text.slice(text.indexOf('\n', start)).match(/^([^]*?)```(\w+)\n([^]*?)\n```/);
+    if (!block || /^#{2,3} /m.test(block[1])) return [];
+    const anchor = title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-');
+    return [{ title, text: plain(block[1].trim().split('\n\n')[0], true), lang: block[2], code: block[3], href: `${base}${docId(rel)}/#${anchor}` }];
+  });
+}
+
+// Markdown as plain text on one line.
+/** @param {string} text @param {boolean} [code] Keeps the marks around code. */
+const plain = (text, code) => text.replace(/\[((?:[^[\]]|\[[^\]]*\])+)\]\([^)]+\)/g, '$1').replace(code ? /\*/g : /[*`]/g, '').replace(/\s+/g, ' ').trim();
+
+// The projects listed in the community docs.
+export function projects() {
+  const file = path.join(docsDir, 'project/community-projects.md');
+  if (!fs.existsSync(file)) return [];
+  return [...section(fs.readFileSync(file, 'utf8'), 'Projects').matchAll(/^- \[([^\]]+)\]\(([^)]+)\):([^]*?)(?=^- |$(?![^]))/gm)].map(([, name, href, text]) => {
+    const about = plain(text.replace(/\s+See\s+\[[^\]]+\]\([^)]+\)\./, ''), true);
+    return { name, href, text: about[0].toUpperCase() + about.slice(1) };
+  });
 }

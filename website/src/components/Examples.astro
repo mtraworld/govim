@@ -1,0 +1,170 @@
+---
+// Examples from the docs, one at a time.
+import { Code } from 'astro:components';
+type Example = { title: string; text: string; lang: string; code: string; href: string };
+const { items } = Astro.props as { items: Example[] };
+// An example for a macOS tool is for macOS.
+const system = (code: string) => (/skhd|sketchybar/.test(code) ? 'mac' : undefined);
+---
+
+<div class="examples" data-examples>
+  <div class="list" role="group" aria-label="Example">
+    {items.map(({ title, code }, i) => <button type="button" data-for={system(code)} aria-pressed={i === 0 ? 'true' : 'false'}>{title}</button>)}
+  </div>
+  <div class="panes">
+    {
+      items.map(({ text, lang, code, href, title }, i) => (
+        <div class="pane" data-example data-for={system(code)} hidden={i > 0}>
+          {text && <p>{text.split('`').map((t, n) => (n % 2 ? <code>{t}</code> : t))}</p>}
+          <div class="source">
+            <Code code={code} lang={lang as 'toml'} themes={{ light: 'github-light', dark: 'vitesse-dark' }} defaultColor={false} />
+          </div>
+          <div class="end">
+            <a class="link" href={href}>In the docs</a>
+            <button type="button" data-copy={code} aria-label={`Copy the example ${title}`}>
+              Copy
+            </button>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-examples]')) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.list button')];
+    const panes = [...root.querySelectorAll<HTMLElement>('[data-example]')];
+    buttons.forEach((button, i) =>
+      button.addEventListener('click', () => {
+        buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+        panes.forEach((p, n) => (p.hidden = n !== i));
+      }),
+    );
+  }
+</script>
+
+<style>
+  .source :global(span) {
+    color: var(--shiki-dark);
+  }
+
+  :global([data-theme='light']) .source :global(span) {
+    color: var(--shiki-light);
+  }
+
+  /* An editor window, with the examples as its files. */
+  .examples {
+    display: grid;
+    grid-template-columns: 19rem minmax(0, 1fr);
+    margin-top: 2rem;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--sunken);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 1rem 0.75rem;
+    background: var(--raised);
+  }
+
+  .list button {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: 550 0.97rem/1.35 var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .list button:hover {
+    color: var(--text);
+  }
+
+  .list button[aria-pressed='true'] {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  .panes {
+    display: grid;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1.75rem 2rem 1rem;
+  }
+
+  .pane p {
+    max-width: 44rem;
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+  }
+
+  .source {
+    flex: 1;
+  }
+
+  .source :global(pre) {
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    background: none !important;
+    font: 0.95rem/1.8 var(--mono);
+  }
+
+  .end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1rem;
+  }
+
+  .end button {
+    min-width: 5rem;
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--hover);
+    color: var(--text);
+    font: 600 0.92rem var(--font);
+    cursor: pointer;
+  }
+
+  .end button:hover {
+    background: color-mix(in oklab, var(--hover) 85%, var(--text));
+  }
+
+  @media (max-width: 60rem) {
+    .examples {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .list {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .list button {
+      white-space: nowrap;
+    }
+
+    .pane {
+      padding: 1.25rem 1.25rem 0.75rem;
+    }
+
+    .source :global(pre) {
+      font-size: 0.85rem;
+    }
+  }
+</style>

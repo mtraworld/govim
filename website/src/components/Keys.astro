@@ -1,0 +1,190 @@
+---
+// The keyboard under the demo desktop, as the reader's system has it. player.ts
+// presses its keys, lights the ones the demo can use next, and takes clicks and
+// taps on them.
+type Key = { name: string; width?: number; face?: string; mac?: [sign: string, word: string]; pc?: string };
+const letters = (s: string): Key[] => [...s].map((name) => ({ name }));
+const rows: Key[][] = [
+  [{ name: 'Escape', mac: ['', 'esc'], pc: 'Esc' }, ...letters('qwertyuiop'), { name: 'Backspace', width: 1.75, mac: ['', 'delete'], pc: 'Backspace' }],
+  [{ name: 'Tab', width: 1.25, mac: ['', 'tab'], pc: 'Tab' }, ...letters('asdfghjkl;'), { name: 'Enter', width: 1.5, mac: ['', 'return'], pc: 'Enter' }],
+  [{ name: 'Shift', width: 1.75, mac: ['⇧', 'shift'], pc: 'Shift' }, ...letters('zxcvbnm,./'), { name: 'Up', face: '↑' }],
+  [
+    { name: 'Ctrl', width: 1.25, mac: ['⌃', 'control'], pc: 'Ctrl' },
+    { name: 'Alt', width: 1.25, mac: ['⌥', 'option'], pc: 'Alt' },
+    { name: 'Cmd', width: 1.5, mac: ['⌘', 'command'] },
+    { name: 'Space', width: 5.75, face: '' },
+    { name: 'Left', face: '←' },
+    { name: 'Down', face: '↓' },
+    { name: 'Right', face: '→' },
+  ],
+];
+---
+
+<div class="board" data-board aria-hidden="true">
+  <div class="deck">
+    {
+      rows.flat().map(({ name, width = 1, face = name, mac, pc }) => (
+        <button type="button" tabindex="-1" data-key={name} data-wide={mac ? '' : undefined} style={`grid-column: span ${width * 4}`}>
+          <i class="cap">
+            {mac ? (
+              <>
+                <span class="mac" data-for="mac">
+                  {mac[0] && <b>{mac[0]}</b>}
+                  {mac[1]}
+                </span>
+                {pc ? (
+                  <span data-for="win linux">{pc}</span>
+                ) : (
+                  <>
+                    <svg data-for="win" viewBox="0 0 16 16">
+                      <path d="M1 1h6.5v6.5H1zM8.5 1H15v6.5H8.5zM1 8.5h6.5V15H1zM8.5 8.5H15V15H8.5z" />
+                    </svg>
+                    <span data-for="linux">Super</span>
+                  </>
+                )}
+              </>
+            ) : (
+              face
+            )}
+          </i>
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .board {
+    container-type: inline-size;
+    width: 88%;
+    margin: 2.2% auto 0;
+  }
+
+  /* Alt sits after the system key on a PC. */
+  :global(:is([data-os='win'], [data-os='linux'])) [data-key='Alt'],
+  :global(:is([data-os='win'], [data-os='linux'])) :is([data-key='Space'], [data-key='Left'], [data-key='Down'], [data-key='Right']) {
+    order: 1;
+  }
+
+  .deck {
+    display: grid;
+    grid-template-columns: repeat(51, 1fr);
+    grid-auto-rows: 7.3cqw;
+    padding: 1.1cqw;
+    border-radius: 2.2cqw;
+    background: var(--deck);
+    box-shadow: inset 0 1px 0 var(--deck-shine), 0 0.9cqw 0 var(--deck-edge), 0 3cqw 6cqw rgb(0 0 0 / 0.35);
+  }
+
+  button {
+    position: relative;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 600 2.1cqw/1 var(--font);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .cap {
+    position: absolute;
+    inset: 0.3cqw var(--gap) calc(0.3cqw + var(--depth));
+    display: grid;
+    place-items: center;
+    border-radius: var(--round);
+    background: var(--cap);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 var(--depth) 0 var(--side);
+    font-style: normal;
+    text-transform: uppercase;
+    transition: translate 0.12s, box-shadow 0.12s;
+  }
+
+  [data-wide] .cap {
+    background: var(--wide);
+    color: var(--wide-ink);
+    font-size: 1.4cqw;
+    font-weight: 550;
+    text-transform: none;
+  }
+
+  .mac {
+    display: grid;
+    justify-items: center;
+    gap: 0.5cqw;
+    font-size: 1.25cqw;
+  }
+
+  .mac b {
+    font-weight: 500;
+    font-size: 1.9cqw;
+  }
+
+  svg {
+    width: 1.9cqw;
+    fill: currentColor;
+  }
+
+  /* The keys that do something in the open mode. */
+  [data-live] .cap {
+    background: var(--live);
+    box-shadow: inset 0 0 0 max(1px, 0.22cqw) var(--ring), 0 var(--depth) 0 var(--side);
+    color: var(--live-ink);
+  }
+
+  /* A hotkey, which works from any app. */
+  [data-bound] .cap {
+    --side: #26348a;
+    background: linear-gradient(#6c83f0, #4d62cf);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 var(--depth) 0 var(--side), 0 0 2.6cqw rgb(100 125 245 / 0.6);
+    color: #fff;
+  }
+
+  [data-down] .cap {
+    background: #fff;
+    box-shadow: 0 0.1cqw 0 var(--side), 0 0 3.4cqw rgb(190 200 255 / 0.85);
+    color: #0b0d1a;
+    translate: 0 max(0.35cqw, var(--depth) - 0.1cqw);
+    transition-duration: 0s;
+  }
+
+  @media (max-width: 44rem) {
+    .board {
+      width: 100%;
+      margin-top: 1rem;
+    }
+
+    .deck {
+      grid-auto-rows: 10.5cqw;
+      border-radius: 14px;
+    }
+
+    button {
+      font-size: 3.6cqw;
+    }
+
+    [data-wide] .cap {
+      font-size: 2cqw;
+    }
+
+    .mac {
+      font-size: 1.9cqw;
+    }
+
+    .mac b {
+      font-size: 2.8cqw;
+    }
+
+    [data-wide='']:is([data-key='Backspace'], [data-key='Enter']) .cap {
+      font-size: 1.9cqw;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cap {
+      transition: none;
+    }
+  }
+</style>

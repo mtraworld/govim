@@ -1,0 +1,161 @@
+---
+// What a playable demo says, and who is at its keys. player.ts drives it. The
+// slot holds controls of the demo's own.
+const { say } = Astro.props;
+---
+
+<div class="bar" data-demo-bar>
+  <div class="row">
+    <p data-say>{say}</p>
+    <div class="own"><slot /></div>
+    <div class="run">
+      <button type="button" class="take" data-take>Try it yourself</button>
+      <button type="button" data-play>Pause</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import '../scripts/later';
+</script>
+
+<style>
+  /* The bar follows its demo's width, which shrinks as the page scrolls. */
+  .bar {
+    container-type: inline-size;
+    position: relative;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    text-wrap: balance;
+  }
+
+  .run {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  button {
+    min-height: 2.75rem;
+    padding: 0 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: 600 0.9rem var(--font);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  button:hover {
+    color: var(--text);
+  }
+
+  .take {
+    color: var(--accent);
+  }
+
+  .own:not(:has(*)) {
+    display: none;
+  }
+
+  .row:not(:has(.own > *)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  @container (max-width: 50rem) {
+    .row:has(.own > *) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.5rem 1rem;
+    }
+
+    .own {
+      grid-row: 1;
+    }
+
+    .row:has(.own > *) p {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container (max-width: 38rem) {
+    .own {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+
+    .row:has(.own > *) p {
+      grid-column: 1;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The keys a demo shows as they are pressed. */
+  .pressed {
+    position: absolute;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    gap: 0.4em;
+    padding: 0.5em;
+    border-radius: 0.8em;
+    background: rgb(8 10 24 / 0.82);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.4);
+    font-size: 1rem;
+    opacity: 0;
+    translate: -50% 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .pressed[data-on] {
+    opacity: 1;
+    transition-duration: 0s;
+  }
+
+  .pressed kbd {
+    display: grid;
+    place-items: center;
+    min-width: 2.3em;
+    height: 2.3em;
+    padding: 0 0.6em;
+    border: 0;
+    border-radius: 0.45em;
+    background: linear-gradient(#343a5e, #262b49);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(0 0 0 / 0.5);
+    color: #fff;
+    font: 600 1em var(--font);
+  }
+
+  /* A demo's hint labels. */
+  .hinted .neru-hint {
+    min-width: 1.8em;
+    height: 1.8em;
+    padding: 0 0.4em;
+    border-width: 0.09em;
+    border-radius: 0.55em;
+    box-shadow: 0 0.2em 0.6em rgb(4 6 26 / 0.35);
+    font-size: var(--hint-size, 10.5px);
+    line-height: 1.62em;
+    translate: -50% 0.3em;
+  }
+
+  .hinted .neru-hint::before {
+    border-inline-width: 0.17em;
+    border-bottom-width: 0.3em;
+  }
+</style>

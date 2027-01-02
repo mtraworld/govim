@@ -1,0 +1,194 @@
+---
+// The rest of what Neru does, each with the config or the command for it. Where
+// it depends on the system, code has one example for each.
+import { Code } from 'astro:components';
+import { docHref, repo } from '../site.mjs';
+const reference = docHref('reference/configuration.md');
+const cli = docHref('reference/cli.md');
+const windows = (focus: string, full: string) => `[modes.window.hotkeys]
+"h" = "exec ${focus}"
+"f" = ["exec ${full}", "idle"]`;
+const hook = (run: string) => `[hooks]
+on_mode_enter = "exec ${run}"`;
+const app = (id: string) => `[[hints.app_configs]]
+bundle_id = ${id}
+strategy = "vision"`;
+const items = [
+  {
+    name: 'Your own modes',
+    text: 'A set of single keys for one job, such as moving between windows.',
+    href: `${reference}#modes`,
+    code: {
+      mac: windows('yabai -m window --focus west', 'yabai -m window --toggle zoom-fullscreen'),
+      win: windows('komorebic focus left', 'komorebic toggle-monocle'),
+      linux: windows('swaymsg focus left', 'swaymsg fullscreen toggle'),
+    },
+  },
+  {
+    name: 'Macros',
+    text: 'Named steps for any binding. They take arguments.',
+    href: `${reference}#macros`,
+    code: `[macros]
+click_and_exit = ["action left_click --bail-on-error", "idle"]`,
+  },
+  {
+    name: 'Hooks',
+    text: 'Run a command when a mode opens, the cursor lands or an app gets focus.',
+    href: `${reference}#hooks`,
+    code: {
+      mac: hook('sketchybar --trigger neru_mode'),
+      win: hook('powershell -c [Console]::Beep()'),
+      linux: hook('pkill -RTMIN+8 waybar'),
+    },
+  },
+  {
+    name: 'Per-app settings',
+    text: 'Keys, roles and the hint strategy can differ in one app.',
+    href: `${reference}#per-app-hotkey-overrides`,
+    code: {
+      mac: app('"com.brave.Browser"'),
+      win: app(String.raw`'C:\Program Files\Google\Chrome\Application\chrome.exe'`),
+      linux: app('"org.kde.konsole"'),
+    },
+  },
+  {
+    name: 'Saved cursor positions',
+    text: 'Save where the cursor is, click somewhere else and bring it back.',
+    href: `${cli}#cursor-slots`,
+    lang: 'sh',
+    code: `neru action save_cursor_pos --slot peek
+neru action restore_cursor_pos --slot peek`,
+  },
+  {
+    name: 'Editor support',
+    text: 'With this first line, your editor completes and checks the config.',
+    href: `${reference}#editor-support`,
+    code: '#:schema https://raw.githubusercontent.com/y3owk1n/neru/main/schemas/config.schema.json',
+  },
+  {
+    name: 'Coding agents',
+    text: 'The guide tells an agent how to set up Neru, and how to click with it.',
+    href: `${cli}#neru-agent-guide`,
+    lang: 'sh',
+    code: `neru agent-guide
+neru query hints --json`,
+  },
+  {
+    name: 'Start at login',
+    text: 'On macOS, Windows, and Linux with systemd.',
+    href: `${cli}#neru-services`,
+    lang: 'sh',
+    code: 'neru services install',
+  },
+  {
+    name: 'Privacy',
+    id: 'privacy',
+    text: 'No account and no telemetry. The log never holds what you type or what is on screen.',
+    href: `${repo}#why-neru`,
+    lang: 'log',
+    code: `info  Hints mode activated  hint_count=27
+info  Scroll mode activated`,
+  },
+];
+---
+
+<div class="more">
+  {
+    items.map(({ name, id, text, href, lang = 'toml', code }) => (
+      <div class="item" id={id}>
+        <h3>
+          <a href={href}>{name}</a>
+        </h3>
+        <p>{text}</p>
+        {Object.entries(typeof code === 'string' ? { all: code } : code).map(([os, text]) => (
+          <div data-for={os === 'all' ? undefined : os}>
+            <Code code={text} lang={lang as 'toml'} themes={{ light: 'github-light', dark: 'vitesse-dark' }} defaultColor={false} />
+          </div>
+        ))}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .more {
+    margin-top: 2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .item {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 20rem) minmax(0, 1fr);
+    gap: 0.5rem 3rem;
+    padding: 1.4rem 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: calc(var(--nav) + 1rem);
+  }
+
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 1.0625rem;
+    font-weight: 640;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+    text-underline-offset: 4px;
+  }
+
+  a:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+
+  p {
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .item :global(pre) {
+    margin: 0;
+    background: none !important;
+    font: 0.875rem/1.75 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .item :global(pre span) {
+    color: var(--shiki-dark);
+  }
+
+  :global([data-theme='light']) .item :global(pre span) {
+    color: var(--shiki-light);
+  }
+
+  @media (max-width: 64rem) {
+    .item {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: 0.5rem 2rem;
+    }
+
+    .item > div {
+      grid-column: 2;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .item {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .item > div {
+      grid-column: 1;
+    }
+
+    .item :global(pre) {
+      font-size: 0.82rem;
+    }
+  }
+</style>

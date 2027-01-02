@@ -1,0 +1,70 @@
+---
+import Default from '@astrojs/starlight/components/Sidebar.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+---
+
+<Default />
+<i class="gap"></i>
+<div class="foot">
+  <ThemeSelect />
+  <a href="https://discord.gg/KZwnwr9dz6">Discord</a>
+</div>
+
+<script>
+  // The page the reader is on.
+  document.querySelector('.sidebar-pane a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+</script>
+
+<style>
+  .gap {
+    flex: none;
+    height: 1.5rem;
+  }
+
+  /* Stays at the foot of the list. The menu on a phone has its own. */
+  .foot {
+    display: none;
+  }
+
+  @media (min-width: 50rem) {
+    /* A link that gets the focus stops clear of it. */
+    :global(.sidebar-pane) {
+      scroll-padding-bottom: 5.5rem;
+    }
+
+    .foot {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: auto calc(var(--sl-sidebar-pad-x) * -1) 0;
+      padding: 0.35rem var(--sl-sidebar-pad-x);
+      border-top: 1px solid var(--line);
+      background: var(--sl-color-bg-sidebar);
+    }
+
+    /* The list fades out above it. */
+    .foot::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 1px);
+      left: 0;
+      height: 2rem;
+      background: linear-gradient(transparent, var(--sl-color-bg-sidebar));
+      pointer-events: none;
+    }
+  }
+
+  a {
+    color: var(--muted);
+    font-size: var(--sl-text-sm);
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--text);
+  }
+</style>

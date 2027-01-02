@@ -1,0 +1,271 @@
+---
+// An app to search for a control in, from search.ts. data-latin is how to type
+// a name that is not in Latin script.
+import { mediaUrl } from '../site.mjs';
+const tools = ['New', 'Open', 'Save', 'Save As', 'Share', 'Print'];
+const tries = [['sas', 'Save As'], ['boris', 'Борис'], ['shenzhen', '深圳'], ['pdf', 'Export as PDF']];
+const people = [['Ana', 'ana'], ['Борис', 'boris'], ['深圳', 'shenzhen'], ['Tomo', 'tomo']];
+---
+
+<div class="split" data-search>
+  <div class="aside">
+    <slot />
+    <div class="tries">
+      {tries.map(([t, found]) => <button type="button" data-try={t}><kbd>{t}</kbd>{found}</button>)}
+    </div>
+  </div>
+    <div class="display hinted" data-menu>
+      <div class="app" aria-hidden="true" data-later={`--photos: url(${mediaUrl('media/desktop/photos.webp')})`}>
+        <header>
+          <span class="lights"><i /><i /><i /></span>
+          {tools.map((t) => <span class="tool" data-t>{t}</span>)}
+        </header>
+        <div class="side">
+          <b>Shared with</b>
+          {people.map(([name, latin]) => <span class="person" data-t data-latin={latin}>{name}</span>)}
+        </div>
+        <div class="note">
+          <h3>Album</h3>
+          <p>3 photos</p>
+          <div class="shots">{[1, 7, 10].map((i) => <i style={`background-position: ${(i % 5) * 25}% ${Math.floor(i / 5) * 50}%`} />)}</div>
+          <div class="row">
+            <span class="tool" data-t>Select All</span>
+            <span class="tool main" data-t>Export as PDF</span>
+          </div>
+        </div>
+      </div>
+      <label>
+        <span>/</span>
+        <input type="text" value="sa" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the app" placeholder="Type a name" />
+        <output data-none hidden>No match</output>
+      </label>
+    </div>
+</div>
+
+<script>
+  import '../scripts/search';
+</script>
+
+<style>
+  .tries {
+    margin-top: 1.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tries button {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    color: var(--muted);
+    font: 1rem var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .tries kbd {
+    color: var(--text);
+    font: 0.95rem var(--mono);
+  }
+
+  .tries button:hover {
+    color: var(--text);
+  }
+
+  .tries button:hover kbd {
+    color: var(--accent);
+  }
+
+  .display {
+    --hint-size: 12px;
+    --drop: 0.62;
+    position: relative;
+    display: grid;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--line);
+    grid-template-rows: auto 1fr;
+    color: #16181d;
+    user-select: none;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid #e6e8ec;
+  }
+
+  .lights {
+    display: flex;
+    gap: 0.4rem;
+    margin-right: 0.8rem;
+  }
+
+  .lights i {
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+    background: #d3d6dd;
+  }
+
+  .tool,
+  .person {
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    font-weight: 560;
+    font-size: 0.94rem;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+
+  .tool {
+    background: #f0f1f4;
+  }
+
+  .main {
+    background: #3257c9;
+    color: #fff;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1.1rem 0.9rem;
+    border-right: 1px solid #e6e8ec;
+    background: #f7f8fa;
+  }
+
+  .side b {
+    padding: 0 0.8rem 0.3rem;
+    color: #6a7080;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  .note {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 1.75rem 6.5rem;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 680;
+    letter-spacing: -0.03em;
+  }
+
+  .note p {
+    margin: 0.7rem 0 0;
+    color: #565b68;
+  }
+
+  .shots {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.7rem;
+    min-height: 5rem;
+    max-height: 11rem;
+    margin-top: 1.2rem;
+  }
+
+  .shots i {
+    border-radius: 10px;
+    background: var(--photos, none) 0 0 / 500% 300%;
+  }
+
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+
+  [data-t]:global([data-off]) {
+    opacity: 0.28;
+  }
+
+  [data-t]:global([data-best]) {
+    outline: 2.5px solid #4d62cf;
+    outline-offset: 2px;
+  }
+
+  .display :global(.neru-hint) {
+    position: absolute;
+  }
+
+  /* Neru's search field floats over the app. */
+  label {
+    position: absolute;
+    right: 0;
+    bottom: 1.5rem;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    width: min(24rem, 90%);
+    margin-inline: auto;
+    padding: 0 1.25rem;
+    border: 1px solid var(--neru-hint-border);
+    border-radius: 10px;
+    background: var(--neru-hint-bg);
+    box-shadow: 0 6px 18px rgb(10 14 40 / 0.25);
+    color: var(--neru-hint-match);
+    font: 1.15rem var(--mono);
+  }
+
+  label:focus-within {
+    box-shadow: 0 0 0 2px #8fa2f0;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 3.1rem;
+    padding: 0;
+    border: 0;
+    outline: 0 !important;
+    background: none;
+    color: var(--neru-hint-text);
+    font: inherit;
+  }
+
+  output {
+    flex: none;
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 40rem) {
+    .app {
+      grid-template-columns: 7rem minmax(0, 1fr);
+    }
+
+    .side {
+      padding-inline: 0.4rem;
+    }
+
+    .note {
+      padding-inline: 1rem;
+    }
+
+    .row {
+      flex-wrap: wrap;
+    }
+  }
+</style>

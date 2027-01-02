@@ -1,0 +1,546 @@
+---
+// Recordings of Neru in real apps. The two from a Mac are cut from the README's
+// video, the others were made in virtual machines. The reader's system shows
+// first. A recording plays once when it is in view, and its keys light up as
+// they are pressed.
+import { mediaUrl } from '../site.mjs';
+const systems = [['mac', 'macOS'], ['win', 'Windows'], ['linux', 'Linux']];
+const mac = [
+  {
+    id: 'browser',
+    size: [1280, 752],
+    name: 'GitHub in a browser',
+    about: 'Hints, a label, then a click.',
+    label: 'Recording of hints on a GitHub page. The keys F, K and Shift L open the Pull requests tab.',
+    keys: [['F', 1.3], ['K', 1.6], ['Shift L', 2.1]],
+  },
+  {
+    id: 'calculator',
+    size: [452, 808],
+    name: 'Calculator',
+    about: '8 × 7. The last letter also clicks.',
+    label: 'Recording of hints in Calculator. Eight keys press 8, times, 7 and equals.',
+    keys: [['K', 0.6], ['D', 0.8], ['K', 1.4], ['G', 1.7], ['K', 2.2], ['S', 2.5], ['L', 3.0], ['K', 3.3]],
+  },
+] as const;
+const others = [
+  {
+    system: 'win',
+    id: 'paint',
+    size: [1280, 802],
+    name: 'A drag in Paint',
+    label: 'Recording of the recursive grid in Paint. Seven keys drag out an orange arrow.',
+    steps: [
+      [['Ctrl', 'Alt', 'R'], 'Show the recursive grid', 0.7],
+      [['G'], 'Middle of the screen', 1.6],
+      [['R'], 'Its top left corner', 2.1],
+      [['Shift', 'I'], 'Hold the left button', 2.7],
+      [['Backspace'], 'Back to the larger cell', 3.3],
+      [['N'], 'Its bottom right corner', 3.9],
+      [['Esc'], 'Release and close', 4.7],
+    ],
+  },
+  {
+    system: 'linux',
+    id: 'plasma',
+    size: [1280, 910],
+    name: 'Dark mode in KDE Plasma',
+    label: 'Recording of hints in the settings of KDE Plasma. They pick the dark theme and press Apply, and the whole desktop turns dark.',
+    steps: [
+      [['Ctrl', 'Alt', 'Space'], 'Show hints', 0.7],
+      [['F'], 'The dark theme', 1.8],
+      [['Shift', 'L'], 'Click', 2.3],
+      [['Esc'], 'Close', 2.8],
+      [['Ctrl', 'Alt', 'Space'], 'Show hints again', 3.3],
+      [['L', 'A'], 'The Apply button', 4.5],
+      [['Shift', 'L'], 'Click', 5.2],
+      [['Esc'], 'Close', 5.5],
+    ],
+  },
+] as const;
+---
+
+<div class="recorded" data-real>
+  <div class="top">
+  <div><slot /></div>
+  <div class="pick" role="group" aria-label="Recordings from">
+    {systems.map(([id, name]) => <button type="button" data-real-pick={id} aria-pressed="false">{name}</button>)}
+  </div>
+  </div>
+  <div class="real mac" data-real-from="mac">
+    {
+      mac.map(({ id, size, name, about, label, keys }) => (
+        <figure style={`--ratio: ${size[0] / size[1]}`}>
+          <div class="window">
+            <noscript><img src={mediaUrl(`media/real/${id}.webp`)} width={size[0]} height={size[1]} alt={label} /></noscript>
+            <video
+              width={size[0]}
+              height={size[1]}
+              muted
+              playsinline
+              preload="none"
+              data-poster={mediaUrl(`media/real/${id}.webp`)}
+              data-src={mediaUrl(`media/real/${id}.mp4`)}
+              aria-label={label}
+            />
+          </div>
+          <figcaption>
+            <b>{name}</b>
+            <span>{about}</span>
+            <span class="typed" aria-hidden="true" data-watch>
+              {keys.map(([k, at]) => <kbd data-when={at}>{k}</kbd>)}
+            </span>
+          </figcaption>
+        </figure>
+      ))
+    }
+  </div>
+  {
+    others.map(({ system, id, size, name, label, steps }) => (
+      <div class:list={['real', 'one', system]} data-real-from={system}>
+        <figure>
+          <div class="window" data-watch>
+            <noscript><img src={mediaUrl(`media/real/${id}.webp`)} width={size[0]} height={size[1]} alt={label} /></noscript>
+            <video
+              width={size[0]}
+              height={size[1]}
+              muted
+              playsinline
+              preload="none"
+              data-poster={mediaUrl(`media/real/${id}.webp`)}
+              data-src={mediaUrl(`media/real/${id}.mp4`)}
+              aria-label={label}
+            />
+          </div>
+          <figcaption>
+            <b>{name}</b>
+            <p>{steps[0][0].join(' ')} is set in the config. The other keys are Neru's defaults.</p>
+            <ol>
+              {steps.map(([keys, text, at]) => (
+                <li data-when={at}>
+                  <button type="button" data-from={at}>
+                    <span class="keys">{keys.map((k) => <kbd>{k}</kbd>)}</span>
+                    <span>{text}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </figcaption>
+        </figure>
+      </div>
+    ))
+  }
+  <p class="again"><button type="button" data-real-play>Play again</button></p>
+</div>
+
+<script>
+  import { onOs, os } from '../scripts/os';
+  import { still } from '../scripts/player';
+
+  const root = document.querySelector<HTMLElement>('[data-real]')!;
+  const all = [...root.querySelectorAll('video')];
+  const picks = [...root.querySelectorAll<HTMLButtonElement>('[data-real-pick]')];
+  const button = root.querySelector<HTMLButtonElement>('[data-real-play]')!;
+  let clips: HTMLVideoElement[] = [];
+
+  function light(clip: HTMLVideoElement) {
+    for (const key of clip.closest('figure')!.querySelectorAll<HTMLElement>('[data-when]')) {
+      key.toggleAttribute('data-down', clip.currentTime >= Number(key.dataset.when));
+    }
+    if (!clip.paused) requestAnimationFrame(() => light(clip));
+  }
+
+  async function play(clip: HTMLVideoElement | undefined, from = 0) {
+    if (!clip) return;
+    clip.src ||= clip.dataset.src!;
+    clip.currentTime = from;
+    // A browser may refuse to play by itself. The button still works.
+    await clip.play().catch(() => {});
+  }
+
+  all.forEach((clip) => {
+    clip.addEventListener('play', () => light(clip));
+    clip.addEventListener('seeked', () => light(clip));
+    clip.addEventListener('ended', () => {
+      waiting.delete(clip);
+      if (both) void play(clips[clips.indexOf(clip) + 1]);
+      else next();
+    });
+  });
+
+  // The button plays every recording of the system, wherever the page is.
+  let both = false;
+  function replay() {
+    both = true;
+    all.forEach((clip) => clip.pause());
+    void play(clips[0]);
+  }
+  button.addEventListener('click', replay);
+
+  // A step starts the recording just before its key.
+  for (const step of root.querySelectorAll<HTMLButtonElement>('[data-from]')) {
+    step.addEventListener('click', () => {
+      const clip = step.closest('figure')!.querySelector('video')!;
+      // On a phone the recording can be above the screen.
+      clip.parentElement!.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+      void play(clip, Number(step.dataset.from) - 0.1);
+    });
+  }
+
+  function show(system: string) {
+    root.dataset.show = system;
+    for (const pick of picks) pick.setAttribute('aria-pressed', String(pick.dataset.realPick === system));
+    all.forEach((clip) => clip.pause());
+    both = false;
+    clips = [...root.querySelectorAll<HTMLVideoElement>(`[data-real-from='${system}'] video`)];
+    for (const clip of clips) if (clip.dataset.poster) clip.poster = clip.dataset.poster;
+    button.textContent = `Play${clips.length > 1 ? ' both' : ''}${still ? '' : ' again'}`;
+  }
+
+  // By themselves, each waits for its turn and to be on screen.
+  const waiting = new Set(all);
+  const inView = new Set<HTMLVideoElement>();
+  function next() {
+    if (both || clips.some((clip) => !clip.paused && !clip.ended)) return;
+    void play(clips.find((clip) => waiting.has(clip) && inView.has(clip)));
+  }
+
+  show(os());
+  onOs(() => show(os()));
+  for (const pick of picks) {
+    pick.addEventListener('click', () => {
+      show(pick.dataset.realPick!);
+      if (!still) replay();
+    });
+  }
+
+  if (!still) {
+    const seen = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        const clip = target.closest('figure')!.querySelector('video')!;
+        if (isIntersecting) inView.add(clip);
+        else inView.delete(clip);
+      }
+      next();
+    }, { threshold: 0.8 });
+    root.querySelectorAll('[data-watch]').forEach((part) => seen.observe(part));
+  }
+</script>
+
+<style>
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.25rem 2rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .recorded[data-show='mac'] .real:not(.mac),
+  .recorded[data-show='win'] .real:not(.win),
+  .recorded[data-show='linux'] .real:not(.linux),
+  :global([data-os='mac']) .recorded:not([data-show]) .real:not(.mac),
+  :global([data-os='win']) .recorded:not([data-show]) .real:not(.win),
+  :global([data-os='linux']) .recorded:not([data-show]) .real:not(.linux) {
+    display: none;
+  }
+
+  .pick {
+    display: flex;
+    gap: 2px;
+    width: fit-content;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--raised);
+  }
+
+  .pick button {
+    min-height: 2.25rem;
+    padding: 0 1.1rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: 600 0.95rem var(--font);
+    cursor: pointer;
+  }
+
+  .pick button:hover {
+    color: var(--text);
+  }
+
+  .pick button[aria-pressed='true'] {
+    background: var(--text);
+    color: var(--field);
+  }
+
+  /* Both windows are equally tall, so their widths follow their shapes. */
+  .real {
+    display: flex;
+    gap: clamp(1rem, 2.5vw, 2.25rem);
+  }
+
+  figure {
+    display: flex;
+    flex-direction: column;
+    flex: var(--ratio) 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .window :is(video, img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .window {
+    overflow: hidden;
+    border-radius: 12px;
+    background: #16161a;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  /* The text, and the keys beside it where there is room. */
+  figcaption {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: center;
+    gap: 0.1rem 1.25rem;
+    margin-top: 1rem;
+  }
+
+  figcaption > span:not(.typed) {
+    grid-column: 1;
+    color: var(--muted);
+  }
+
+  .typed {
+    display: flex;
+    grid-row: 1 / 3;
+    grid-column: 2;
+    gap: 0.3rem;
+  }
+
+  figure + figure figcaption {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  figure + figure .typed {
+    grid-area: auto;
+    margin-top: 0.5rem;
+  }
+
+  /* One recording, with its steps beside it. */
+  .one figure {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 21.5rem;
+    gap: clamp(1rem, 2vw, 1.75rem);
+    align-items: center;
+  }
+
+  .one figcaption {
+    display: block;
+    margin: 0;
+  }
+
+  .one b {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+  }
+
+  .one ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .one li button {
+    display: grid;
+    grid-template-columns: var(--keys) minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: center;
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0.3rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    color: var(--muted);
+    font: 0.95rem/1.3 var(--font);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .one li button:hover {
+    color: var(--text);
+  }
+
+  .one li[data-down] button {
+    color: var(--text);
+  }
+
+  .win {
+    --keys: 5.9rem;
+  }
+
+  .linux {
+    --keys: 7.9rem;
+  }
+
+  .keys {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .one p {
+    margin: 0 0 0.75rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  kbd {
+    display: grid;
+    place-items: center;
+    min-width: 1.65rem;
+    height: 1.65rem;
+    padding: 0 0.35rem;
+    border-radius: 6px;
+    background: var(--hover);
+    color: var(--text);
+    font: 620 0.82rem var(--font);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  figure + figure kbd {
+    flex: 0 1 1.65rem;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .one kbd {
+    display: grid;
+    place-items: center;
+    height: 1.65rem;
+    background: var(--hover);
+    border: 0;
+    padding-block: 0;
+    box-shadow: none;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  kbd[data-down],
+  .one [data-down] kbd {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .again {
+    margin: 1rem 0 0;
+  }
+
+  .again button {
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    font: 600 0.95rem var(--font);
+    cursor: pointer;
+  }
+
+  .again button:hover {
+    background: var(--hover);
+  }
+
+  @media (scripting: none) {
+    .window video,
+    .again,
+    .pick {
+      display: none;
+    }
+
+    .real + .real {
+      margin-top: 1.5rem;
+    }
+  }
+
+  @media (max-width: 52rem) {
+    .real {
+      flex-direction: column;
+    }
+
+    figure {
+      flex: none;
+    }
+
+    figure + figure .window {
+      width: min(100%, 17rem);
+      margin-inline: auto;
+    }
+  }
+
+  /* Too narrow for the steps beside it. They go below, and the recording stays
+     in view while they scroll by. */
+  @media (max-width: 64rem) {
+    .one figure {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      max-width: 44rem;
+      margin-inline: auto;
+    }
+
+    .one .window {
+      scroll-margin-top: calc(var(--nav) + 0.5rem);
+    }
+  }
+
+  @media (max-width: 36rem) and (min-height: 38rem), (max-width: 64rem) and (min-height: 52rem) {
+    .one .window {
+      position: sticky;
+      top: calc(var(--nav) + 0.5rem);
+      z-index: 1;
+      box-shadow: 0 6px 14px rgb(8 14 40 / 0.35);
+    }
+  }
+
+  /* The labels are too small to read at this width, so each window shows the part
+     where they get typed. */
+  @media (max-width: 36rem) {
+    .mac figure:first-child .window {
+      aspect-ratio: 1;
+    }
+
+    .mac figure:first-child .window :is(video, img) {
+      width: 200%;
+      max-width: none;
+    }
+
+    .win .window {
+      aspect-ratio: 1;
+    }
+
+    .linux .window {
+      aspect-ratio: 0.88;
+    }
+
+    .one .window :is(video, img) {
+      width: 160%;
+      max-width: none;
+      margin-inline-start: -60%;
+    }
+
+    .win .window :is(video, img) {
+      margin-inline-start: -30%;
+    }
+  }
+</style>

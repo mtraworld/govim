@@ -1,0 +1,420 @@
+---
+// The front of the docs: what a reader comes for, ready to use. Everything
+// shown is read from docs/, and what a release lacks is left out.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getCollection } from 'astro:content';
+import Combo from '../components/Combo.astro';
+import { demoModes, docHref, examples, installCommands, mediaUrl, modes, systemOf } from '../site.mjs';
+import { optionRows } from '../rows';
+import { searchHead } from '../seo.mjs';
+
+const recipes = examples('guide/recipes.md', ['Click as soon as a hint is typed', 'Put the cursor back after a click', 'Cycle through modes with one key', 'Search hints by text']).filter((r) => r.lang === 'toml');
+
+const tour = modes(['Hints', 'Grid', 'Recursive grid', 'Bisect', 'Scroll', 'Vim']);
+
+const docs = await getCollection('docs');
+const wanted = ['hints.strategy', 'hints.hint_characters', 'hints.auto_refresh', 'smooth_scroll.enabled', 'held_repeat.enabled', 'general.excluded_apps', 'grid.characters'];
+const rows = docs.flatMap(optionRows);
+const options = wanted.flatMap((name) => rows.filter((r) => r.kind === 'option' && r.name === name)).slice(0, 5);
+const count = (kind: string) => rows.filter((r) => r.kind === kind).length;
+
+const symptoms = [
+  ['No hints or grids appear', 'mac win linux'],
+  ['Neru does nothing on macOS', 'mac'],
+  ['A hotkey does nothing', 'mac win linux'],
+  ['An element I can see has no hint', 'mac win linux'],
+  ['No hints in a browser or Electron app', 'mac win linux'],
+  ['Hints are slow to appear', 'mac win linux'],
+  ['My config changes do nothing', 'mac win linux'],
+];
+const trouble = docs.find((d) => d.id === 'guide/troubleshooting');
+const known = new Map((trouble?.rendered?.metadata?.headings as { text: string; slug: string }[] | undefined)?.map((h) => [h.text, h.slug]));
+const fixes = symptoms.flatMap(([text, systems]) => (known.has(text) ? [{ text, systems, href: `${docHref('guide/troubleshooting.md')}#${known.get(text)}` }] : []));
+const title = 'Docs';
+---
+
+<StarlightPage
+  frontmatter={{
+    title,
+    head: searchHead('docs', { title }),
+    tableOfContents: false,
+    editUrl: false,
+    lastUpdated: false,
+    prev: false,
+    next: false,
+  }}
+>
+  <div class="front not-content">
+    <section>
+      <div class="about">
+        <h2>Install</h2>
+        <ul>
+          <li><a href={docHref('guide/installation.md')}>Other ways to install</a></li>
+          <li><a href={`${docHref('guide/getting-started.md')}#grant-permissions`}>Grant permissions</a></li>
+          <li><a href={docHref('guide/using-neru.md')}>Using Neru</a></li>
+        </ul>
+      </div>
+      <div class="use">
+        {
+          installCommands().map(({ label, command }) => (
+            <div class="command" data-for={systemOf(label)}>
+              <b>{label === 'Homebrew' ? 'Homebrew' : 'Terminal'}</b>
+              <code>{command.split(/(?<=\/)/).map((part) => <>{part}<wbr /></>)}</code>
+              <button type="button" data-copy={command} aria-label={`Copy the ${label} command`}>Copy</button>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    {
+      tour.length > 0 && (
+        <section class="tour">
+          <h2>Modes</h2>
+          <ul>
+            {tour.map(({ name, href, hotkey }) => (
+              <li>
+                <a href={href}>
+                  <img src={mediaUrl(`media/tour/${demoModes[name.toLowerCase() as keyof typeof demoModes]}.webp`)} width="1440" height="810" loading="lazy" alt="" />
+                  <b>{name}</b>
+                  {hotkey ? (
+                    <>
+                      <span data-for="mac win"><Combo keys={hotkey} /></span>
+                      <span data-for="linux">You pick the key</span>
+                    </>
+                  ) : (
+                    <span>You pick the key</span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    <section>
+      <div class="about">
+        <h2>Recipes</h2>
+        <ul>
+          <li><a href={docHref('guide/recipes.md')}>All recipes</a></li>
+          <li><a href={docHref('guide/configuring.md', 'guide/recipes.md')}>Configuring Neru</a></li>
+          {docs.some((d) => d.id === 'guide/hints') && <li><a href={docHref('guide/hints.md')}>Better hints</a></li>}
+          <li><a href={docHref('guide/scripting.md')}>Scripting</a></li>
+        </ul>
+      </div>
+      <ul class="use lines">
+        {
+          recipes.map(({ title, code, href }) => (
+            <li data-recipe={`${href.split('#')[1]}-1`} data-page="recipes" data-title={title} data-toml={code}>
+              <a href={href}>{title}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section>
+      <div class="about">
+        <h2>Reference</h2>
+        <p>Press <kbd class="key">/</kbd> to search {count('option')} options, {count('flag')} flags and every page.</p>
+        <ul>
+          <li><a href={docHref('reference/configuration.md')}>All options</a></li>
+          <li><a href={docHref('reference/cli.md')}>All commands</a></li>
+          <li><a href={docHref('reference/platform-support.md')}>What works on each system</a></li>
+        </ul>
+      </div>
+      <ul class="use lines options">
+        {
+          options.map(({ name, value, text, href }) => (
+            <li>
+              <a href={href}>
+                <code>{name}</code>
+                <span>{text}</span>
+                <code class="value">{value}</code>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section>
+      <div class="about">
+        <h2>Troubleshooting</h2>
+        <p>Run <code>neru doctor</code> first. It checks permissions, hotkeys and the daemon.</p>
+        <ul>
+          <li><a href={docHref('guide/troubleshooting.md')}>All problems</a></li>
+          <li><a href="https://discord.gg/KZwnwr9dz6">Ask on Discord</a></li>
+          <li><a href="https://github.com/y3owk1n/neru/issues/new/choose">Report a bug</a></li>
+        </ul>
+      </div>
+      <ul class="use lines">
+        {
+          fixes.map(({ text, systems, href }) => (
+            <li data-for={systems}>
+              <a href={href}>{text}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</StarlightPage>
+
+<script>
+  import '../scripts/copy';
+</script>
+
+<style>
+  :global(:root:has(.front)) {
+    --sl-content-width: 66rem;
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1.5rem 4rem;
+    padding: 2.75rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  section:first-child {
+    padding-top: 0.5rem;
+    border-top: 0;
+  }
+
+  .tour {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tour ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem 1.5rem;
+  }
+
+  .tour a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    min-height: 2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+
+  .tour b {
+    color: var(--text);
+    font-size: 1.05rem;
+    font-weight: 620;
+  }
+
+  .tour img {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--line);
+    transition: box-shadow 0.15s;
+  }
+
+  .tour a:hover img {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.6rem;
+    font-weight: 660;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    margin: 0.6rem 0 1rem;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  p code {
+    color: var(--text);
+    font: 0.9em var(--mono);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .about h2 + ul {
+    margin-top: 0.6rem;
+  }
+
+  .about a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.1rem;
+    color: var(--accent);
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .about a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .command {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    padding: 1rem 1rem 1rem 1.4rem;
+    border-radius: 16px;
+    background: var(--raised);
+  }
+
+  .command + .command {
+    margin-top: 0.75rem;
+  }
+
+  .command b {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 550;
+  }
+
+  .command code {
+    grid-area: 2 / 1;
+    color: var(--text);
+    font: 0.92rem/1.6 var(--mono);
+    overflow-wrap: break-word;
+  }
+
+  .command button {
+    grid-area: 1 / 2 / 3 / 3;
+    min-width: 5rem;
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 620 0.92rem var(--font);
+    cursor: pointer;
+  }
+
+  .lines li {
+    position: relative;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .lines li:last-child {
+    border-bottom: 0;
+  }
+
+  .lines a {
+    display: flex;
+    align-items: center;
+    min-height: 3.5rem;
+    margin-inline: -1rem;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    color: var(--text);
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .lines [data-recipe] a {
+    padding-right: 9rem;
+  }
+
+  .lines a:hover {
+    background: var(--raised);
+  }
+
+  .lines :global(.add) {
+    top: 50%;
+    right: 0;
+    translate: 0 -50%;
+  }
+
+  .options a {
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr) auto;
+    gap: 1.25rem;
+  }
+
+  .options code {
+    color: var(--accent);
+    font: 0.88rem var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  .options span {
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 400;
+    text-wrap: pretty;
+  }
+
+  .options .value {
+    max-width: 9rem;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(a, button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 72rem) {
+    .tour a {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.35rem;
+    }
+
+    .tour b {
+      margin-top: 0.35rem;
+    }
+
+    section {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 2.25rem 0;
+    }
+
+    .about ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.5rem;
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .tour ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem 0.9rem;
+    }
+
+    .options a {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.25rem 1rem;
+    }
+
+    .options span {
+      grid-area: 2 / 1 / 3 / 3;
+      white-space: normal;
+    }
+
+    .command {
+      padding: 1rem;
+    }
+  }
+</style>

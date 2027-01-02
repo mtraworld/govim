@@ -1,13 +1,14 @@
-/* Neutral grays carry the page. Neru's indigo (internal/config/theme_palette.go)
-   marks only what you can act on and where you are: links, the current page,
-   focus, hint labels and asides. Starlight keeps its rules in
-   CSS layers, so these plain declarations win without specificity tricks. */
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
+/* The docs, on Starlight. It keeps its rules in CSS layers, so these plain
+   declarations win without specificity tricks. Colors come from tokens.css. */
+@import './tokens.css';
 
 :root {
-  --sl-font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --sl-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sl-font: var(--font);
+  --sl-font-mono: var(--mono);
+  --sl-nav-height: var(--nav);
+  --sl-nav-pad-y: 0rem;
+  --sl-nav-pad-x: 1.5rem;
+  --sl-menu-button-size: 2.25rem;
 
   /* A 1.25 scale. Starlight's own runs to 42px headings, too loud for
      reference pages that are mostly headings. */
@@ -30,7 +31,7 @@
   --sl-color-gray-4: #5b5f6a;
   --sl-color-gray-5: #2a2c33;
   --sl-color-gray-6: #17181d;
-  --sl-color-black: #0f1014;
+  --sl-color-black: var(--field);
 
   --sl-color-accent-low: #1d2246;
   --sl-color-accent: #6e82d6;
@@ -38,21 +39,15 @@
 
   --sl-color-text-invert: #0b0d1a;
   --sl-color-bg-accent: #8fa2f0;
-  --sl-color-bg-nav: #0f1014;
-  --sl-color-bg-sidebar: #0f1014;
-  --sl-color-bg-inline-code: #1b1c22;
+  --sl-color-bg-nav: var(--field);
+  --sl-color-bg-sidebar: var(--field);
+  --sl-color-bg-inline-code: #16171e;
   --sl-color-hairline: #1e1f25;
   --sl-color-hairline-light: #2a2c33;
   --sl-color-backdrop-overlay: rgb(8 9 12 / 0.72);
 
   /* Note asides sit on the accent hue instead of Starlight's pure blue. */
   --sl-hue-blue: 228;
-
-  /* Hint label colors, Neru's defaults for this theme. */
-  --neru-hint-bg: rgb(10 19 56 / 0.95);
-  --neru-hint-text: #e8eeff;
-  --neru-hint-match: #8fa2f0;
-  --neru-hint-border: #6e82d6;
 }
 
 @media (min-width: 50em) {
@@ -61,7 +56,6 @@
     --sl-text-h2: 1.75rem;
     --sl-text-h3: 1.375rem;
     --sl-text-h4: 1.125rem;
-    --sl-nav-height: 3.75rem;
   }
 }
 
@@ -83,33 +77,21 @@
   --sl-color-text-invert: #ffffff;
   --sl-color-bg-accent: #465fbc;
   --sl-color-bg-nav: #ffffff;
-  --sl-color-bg-sidebar: #fbfbfc;
+  --sl-color-bg-sidebar: var(--surface);
   --sl-color-bg-inline-code: #f2f3f5;
   --sl-color-hairline: #eceef1;
   --sl-color-hairline-light: #e2e4e8;
   --sl-color-backdrop-overlay: rgb(17 19 24 / 0.4);
-
-  --neru-hint-bg: rgb(238 242 255 / 0.95);
-  --neru-hint-text: #17327a;
-  --neru-hint-match: #0b2377;
-  --neru-hint-border: #465fbc;
 }
 
 body {
   -webkit-font-smoothing: antialiased;
 }
 
-.site-title {
-  gap: 0.6rem;
-  color: var(--sl-color-white);
-  font-size: var(--sl-text-lg);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.site-title img {
-  height: 1.75rem;
-  border-radius: 6px;
+@media (max-width: 49.99rem) {
+  :root {
+    --sl-nav-pad-x: 1rem;
+  }
 }
 
 /* Sidebar. Group names are quiet headings over the pages they hold. */
@@ -159,7 +141,7 @@ starlight-toc a[aria-current='true'] {
 
 /* Each h2 opens a section, so it gets a rule above it. Not the first one,
    which sits under the title's own rule. */
-.sl-markdown-content .sl-heading-wrapper.level-h2:not(:first-child) {
+.sl-markdown-content .sl-heading-wrapper.level-h2:not(.sl-markdown-content > :first-child, .sl-markdown-content > :first-child > *) {
   margin-top: 2.75rem;
   padding-top: 1.75rem;
   border-top: 1px solid var(--sl-color-hairline-light);
@@ -175,15 +157,102 @@ starlight-toc a[aria-current='true'] {
   box-decoration-break: clone;
 }
 
-/* A mode's clip in the tour, full column width at the recording's shape. */
-.sl-markdown-content .mode-clip {
+/* A mode's demo in the tour, over the clip that holds its place. Its height
+   is the stage's, the keyboard's and a line for its buttons. */
+.mode-demo {
+  position: relative;
+  display: flow-root;
+  margin: 1rem -10px 1.5rem;
+}
+
+/* Keeps the room a demo needs, so nothing moves when it loads. That follows
+   the column, which can be narrow in a wide window. */
+.mode-demo {
+  container-type: inline-size;
+}
+
+/* The vim demo's keys to tap, in one row or two. */
+@media (hover: none) {
+  .mode-demo {
+    --tap: 60px;
+    --tap-scaled: 8.3cqw;
+    --taps: 110px;
+  }
+}
+
+.mode-demo img {
   display: block;
-  width: 100%;
+  width: calc(100% - 20px);
   height: auto;
+  margin: 10px;
   aspect-ratio: 16 / 9;
-  border: 1px solid var(--sl-color-hairline-light);
-  border-radius: 0.5rem;
-  background: var(--sl-color-black);
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+[data-os] .mode-demo:not([data-live]) img {
+  margin-bottom: calc(30.95cqw + 82px);
+}
+
+[data-os] .mode-demo[data-name='vim']:not([data-live]) img {
+  margin-bottom: calc(459px - 56.25cqw + var(--tap, 0px));
+}
+
+@container (width < 720px) {
+  [data-os] .mode-demo:not([data-live]) img {
+    margin-bottom: calc(42.17cqw + 1px);
+  }
+
+  [data-os] .mode-demo[data-name='vim']:not([data-live]) img {
+    margin-bottom: calc(7.55cqw + 1px + var(--tap-scaled, 0px));
+  }
+}
+
+@container (width < 560px) {
+  [data-os] .mode-demo:not([data-live]) img {
+    margin-bottom: calc(113.25cqw + 87px);
+  }
+
+  [data-os] .mode-demo[data-name='vim']:not([data-live]) img {
+    margin-bottom: calc(504px - 56.25cqw + var(--taps, 0px));
+  }
+}
+
+@container (width < 480px) {
+  [data-os] .mode-demo:not([data-live]) img {
+    margin-bottom: calc(93.75cqw + 181px);
+  }
+
+  [data-os] .mode-demo[data-name='vim']:not([data-live]) img {
+    margin-bottom: calc(962px - 156.25cqw + var(--taps, 0px));
+  }
+}
+
+@container (width < 350px) {
+  [data-os] .mode-demo[data-name='vim']:not([data-live]) img {
+    margin-bottom: calc(654px - 56.25cqw + var(--taps, 0px));
+  }
+}
+
+.mode-demo iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  transform-origin: 0 0;
+}
+
+.mode-demo[data-live] iframe {
+  position: static;
+  display: block;
+  opacity: 1;
+}
+
+.mode-demo[data-live] img {
+  display: none;
 }
 
 /* Tables fill the column, and their box scrolls when they cannot fit. */
@@ -233,4 +302,433 @@ starlight-toc a[aria-current='true'] {
 .pagination-links .link-title {
   font-size: var(--sl-text-lg);
   font-weight: 600;
+}
+
+/* A chord in a sentence. */
+.chord {
+  white-space: nowrap;
+}
+
+.chord kbd {
+  line-height: 1.6;
+  vertical-align: 0.06em;
+}
+
+.chord kbd + kbd {
+  margin-left: 0.2em;
+}
+
+/* Starlight takes a key for a block and puts space around it. */
+.sl-markdown-content :is(kbd, .chord) {
+  margin-block: 0;
+}
+
+/* Before the page knows the system, and without JavaScript, it says Primary. */
+[data-os] [data-no-os],
+html:not([data-os]) kbd [data-for] {
+  display: none;
+}
+
+/* Steps for other systems. The note at the top of the page shows them. */
+[data-os='mac']:not([data-sys-every]) [data-sys]:not([data-sys~='mac'], [data-shown]),
+[data-os='win']:not([data-sys-every]) [data-sys]:not([data-sys~='win'], [data-shown]),
+[data-os='linux']:not([data-sys-every]) [data-sys]:not([data-sys~='linux'], [data-shown]) {
+  display: none;
+}
+
+.sys-note {
+  color: var(--muted);
+  font-size: var(--sl-text-sm);
+}
+
+.sys-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sys-note button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.sys-note button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+html:not([data-os]) .sys-note,
+html:not([data-sys-every]) .sys-note [data-sys-every],
+[data-sys-every] .sys-note [data-sys-one] {
+  display: none;
+}
+
+/* The box is the frame's, so the code can end, with its scrollbar, before the
+   buttons. */
+.sl-markdown-content .expressive-code .frame {
+  border: 1px solid var(--ec-brdCol);
+  background: var(--code-background);
+}
+
+.sl-markdown-content .expressive-code pre {
+  border: 0;
+  background: none;
+}
+
+/* An example that can go into the reader's config. Its buttons have a row of
+   their own. */
+[data-recipe] {
+  position: relative;
+}
+
+[data-recipe] .expressive-code pre {
+  margin-bottom: 3rem;
+}
+
+[data-recipe]:has(pre)::after {
+  content: '';
+  position: absolute;
+  inset: auto 1px 3rem;
+  border-top: 1px solid var(--line);
+}
+
+[data-recipe] .expressive-code .copy {
+  inset-block: auto 0.5rem;
+}
+
+[data-recipe] .expressive-code .copy button {
+  opacity: 0.75;
+}
+
+[data-recipe] .expressive-code .copy button:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+[data-recipe] .add {
+  position: absolute;
+  right: 3.25rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  min-height: 2rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font: 600 0.8rem var(--font);
+  cursor: pointer;
+}
+
+[data-recipe] .add:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+[data-recipe] .add[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+
+/* Where the copy button always shows, or the code is narrow, it gets a column
+   beside the code. */
+@media (hover: none), (max-width: 49.99rem) {
+  .sl-markdown-content :not([data-recipe]) > .expressive-code .frame,
+  .sl-markdown-content > .expressive-code .frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+  }
+
+  .sl-markdown-content :not([data-recipe]) > .expressive-code .copy,
+  .sl-markdown-content > .expressive-code .copy {
+    position: static;
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding: 0.35rem 0.35rem 0.35rem 0;
+  }
+
+  .sl-markdown-content .expressive-code .copy button {
+    align-self: flex-start;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  [data-recipe] .expressive-code .copy {
+    inset-block-end: 0.375rem;
+  }
+
+  [data-recipe] .add {
+    bottom: 0.375rem;
+    min-height: 2.25rem;
+  }
+}
+
+:is([data-recipe] .add, .row-copy, .sys-note button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Options and flags, each with an address. Reference pages are wider. */
+:root:has([data-filter]) {
+  --sl-content-width: 58rem;
+}
+
+[data-row] {
+  scroll-margin-top: calc(var(--nav) + 6rem);
+}
+
+.sl-markdown-content [data-row] > td {
+  position: relative;
+}
+
+.sl-markdown-content [data-row] > td:first-child a {
+  text-decoration: none;
+}
+
+.sl-markdown-content [data-row] > td:first-child a:hover code {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+[data-row]:target > td {
+  background: var(--wash);
+}
+
+[data-row]:target > td:first-child {
+  box-shadow: -0.75rem 0 var(--wash);
+}
+
+[data-row]:target > td:last-child {
+  box-shadow: 0.75rem 0 var(--wash);
+}
+
+.row-copy {
+  position: absolute;
+  top: 0.4rem;
+  right: 0;
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font: 600 0.78rem var(--font);
+  opacity: 0;
+  cursor: pointer;
+}
+
+[data-row]:hover .row-copy,
+.row-copy:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .row-copy {
+    display: none;
+  }
+}
+
+[data-filter] {
+  position: sticky;
+  top: calc(var(--nav) + var(--sl-mobile-toc-height, 0rem));
+  z-index: 3;
+  display: none;
+  align-items: center;
+  margin-inline: -0.5rem;
+  padding: 0.9rem 0.5rem;
+  background: linear-gradient(var(--field) 80%, transparent);
+}
+
+[data-os] [data-filter] {
+  display: flex;
+}
+
+/* A short window, such as one at 200% zoom, has no room for it to stay. */
+@media (max-height: 34rem) {
+  [data-filter] {
+    position: static;
+  }
+}
+
+@media (max-height: 20rem) {
+  mobile-starlight-toc nav {
+    position: absolute;
+  }
+}
+
+[data-filter] input {
+  flex: 1;
+  min-width: 0;
+  height: 2.9rem;
+  padding: 0 10.5rem 0 1.1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: 500 1rem var(--font);
+}
+
+[data-filter] input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+[data-filter] input::-webkit-search-cancel-button {
+  display: none;
+}
+
+[data-filter] input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+[data-filter] span {
+  position: absolute;
+  right: 1.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A phone has room for the hint or the count. */
+@media (max-width: 49.99rem) {
+  [data-filter] input:placeholder-shown {
+    padding-right: 1.1rem;
+  }
+
+  [data-filter] input:placeholder-shown + span {
+    display: none;
+  }
+}
+
+/* A linked heading stops below the filter. */
+@media (min-height: 34.01rem) {
+  :root:has([data-filter]) .sl-markdown-content :is(h2, h3, h4, a[id]) {
+    scroll-margin-top: 4.5rem;
+  }
+}
+
+.sl-markdown-content code.flag {
+  white-space: nowrap;
+}
+
+[data-miss] {
+  display: none !important;
+}
+
+/* Or the browser moves the page as matches come and go. */
+[data-filtering] {
+  overflow-anchor: none;
+}
+
+/* A section is far shorter with only its matches. */
+[data-filtering] .sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 1rem;
+  padding-top: 1.25rem;
+}
+
+@media (max-width: 49.99rem) {
+}
+
+/* In a narrow column a row stacks: the name, its type and default, what it
+   does. */
+.table-box:has([data-row]) {
+  container-type: inline-size;
+}
+
+@container (max-width: 40rem) {
+  .table-box:has([data-row]) :is(table, tbody) {
+    display: block;
+  }
+
+  .table-box:has([data-row]) thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .sl-markdown-content [data-row] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+  }
+
+  .sl-markdown-content [data-row][hidden] {
+    display: none;
+  }
+
+  .sl-markdown-content [data-row] > td:not(:where(.not-content *)) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sl-markdown-content [data-row] > :is(td:first-child, td:last-child) {
+    flex-basis: 100%;
+  }
+
+  .sl-markdown-content [data-row] > td:nth-child(2) {
+    color: var(--muted);
+  }
+
+  .sl-markdown-content [data-row]:target {
+    margin-inline: -0.5rem;
+    padding-inline: 0.5rem;
+    border-radius: 10px;
+    background: var(--wash);
+  }
+
+  [data-row]:target > td {
+    background: none;
+    box-shadow: none !important;
+  }
+}
+
+/* One item left in a list of systems reads as a sentence. */
+[data-os]:not([data-sys-every]) .sl-markdown-content :is(ul, ol):has(> [data-only]) {
+  padding: 0;
+  list-style: none;
+}
+
+[data-os]:not([data-sys-every]) [data-only] > strong:first-child,
+[data-os]:not([data-sys-every]) [data-only] > p:first-child > strong:first-child {
+  display: none;
+}
+
+[data-os]:not([data-sys-every]) [data-start]::first-letter {
+  text-transform: uppercase;
+}
+
+/* A heading that only names the reader's system. Links to it still land. */
+[data-os]:not([data-sys-every]) [data-named]:not([data-shown]) > :first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-filter] {
+  scroll-margin-top: calc(var(--nav) + 1rem);
+}
+
+.filter-none {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.filter-none button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }

@@ -1,0 +1,305 @@
+/* The figures in the docs, from src/plugins/figures.mjs. */
+.fig {
+  margin: 1.5rem 0 2rem;
+  padding: 1.25rem;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.95rem;
+}
+
+.fig :is(ol, li, fieldset, label, b, span) {
+  margin: 0;
+}
+
+.fig ol {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+/* Which binding wins */
+.wins-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 1.25rem;
+}
+
+.wins fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+}
+
+.wins legend {
+  padding: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.wins label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.5rem;
+  padding: 0 0.7rem;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wins label > span {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.wins label:hover {
+  background: var(--hover);
+}
+
+.wins label:has(:checked) {
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.wins label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wins input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The same height for both, so the text below stays where it is. */
+.wins ol {
+  align-content: start;
+  min-height: 13.75rem;
+}
+
+.wins li {
+  --dot: var(--off);
+  --mid: 50%;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem 0.4rem 2.6rem;
+  border-radius: 10px;
+  color: var(--muted);
+}
+
+.wins li b {
+  font-weight: 500;
+}
+
+/* The way down, and a stop for each place Neru looks. */
+.wins li::before {
+  content: '';
+  position: absolute;
+  left: 1.2rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--dot);
+}
+
+.wins li::after {
+  content: '';
+  position: absolute;
+  left: calc(1.2rem + 1px);
+  top: var(--mid);
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--dot);
+  border-radius: 50%;
+  background: var(--surface);
+  translate: -50% -50%;
+}
+
+.wins li:first-child::before {
+  top: var(--mid);
+}
+
+.wins li:last-child::before {
+  bottom: calc(100% - var(--mid));
+}
+
+.wins .does {
+  visibility: hidden;
+}
+
+/* In a mode the key goes down to the first place that has it. Idle, only the
+   hotkeys and then your app can. */
+.wins:has([value='open']:checked) .r6,
+.wins:has([value='idle']:checked) :is(.r1, .r2, .r4, .r5) {
+  display: none;
+}
+
+.wins:has([value='open']:checked) .r5::before {
+  bottom: calc(100% - var(--mid));
+}
+
+.wins:has([value='idle']:checked) .r3::before {
+  top: var(--mid);
+}
+
+.wins:has([value='open']:checked):has([value='tap']:checked) .r1,
+.wins:has([value='open']:checked):has([value='click']:checked) .r2,
+.wins:has([value='grid']:checked) .r3,
+.wins:has([value='open']:checked):has([value='leave']:checked) .r4,
+.wins:has([value='open']:checked):has([value='label']:checked) .r5,
+.wins:has([value='idle']:checked):not(:has([value='grid']:checked)) .r6 {
+  --dot: var(--accent);
+  background: var(--wash);
+  color: var(--text);
+
+  & b {
+    font-weight: 650;
+  }
+
+  & .does {
+    visibility: visible;
+  }
+
+  &::before {
+    bottom: calc(100% - var(--mid));
+  }
+
+  &::after {
+    background: var(--accent);
+  }
+}
+
+/* The places it passed on the way. */
+.wins:has([value='click']:checked) .r1,
+.wins:has([value='grid']:checked) :is(.r1, .r2),
+.wins:has([value='leave']:checked) :is(.r1, .r2, .r3),
+.wins:has([value='label']:checked) :is(.r1, .r2, .r3, .r4),
+.wins:has([value='idle']:checked):not(:has([value='grid']:checked)) .r3 {
+  --dot: var(--accent);
+}
+
+/* Scripts pick the system. Without them it is the Mac's. */
+html:not([data-os]) .wins [data-for]:not([data-for~='mac']) {
+  display: none;
+}
+
+/* A program and the daemon */
+.talk .ends {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.talk .ends b {
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.talk ol {
+  position: relative;
+  gap: 0.9rem;
+  padding: 1rem 2.6rem;
+}
+
+.talk ol + ol {
+  border-top: 1px dashed var(--line);
+}
+
+/* The two ends, as lines down the sides. */
+.talk ol::before {
+  content: '';
+  position: absolute;
+  inset: 0 2.5rem;
+  border-inline: 2px solid var(--off);
+}
+
+.talk li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  padding: 0 1.1rem 0.55rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+.talk li span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.talk .reply {
+  border-color: var(--amber);
+}
+
+.talk .more {
+  border-bottom-style: dashed;
+}
+
+.talk li::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--accent);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+}
+
+.talk .reply::after {
+  right: auto;
+  left: 2px;
+  border-color: var(--amber);
+  rotate: -135deg;
+}
+
+.sl-markdown-content .fig code {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (max-width: 36rem) {
+  .fig {
+    padding: 1rem;
+  }
+
+  .wins li {
+    --mid: 1.3rem;
+    grid-template-columns: 1fr;
+    padding-block: 0.5rem;
+  }
+
+  .wins ol {
+    min-height: 17.5rem;
+  }
+
+  .sl-markdown-content .talk code {
+    font-size: 0.74rem;
+  }
+
+  .talk ol {
+    padding-inline: 0.75rem;
+  }
+
+  .talk ol::before {
+    inset-inline: 0.65rem;
+  }
+}

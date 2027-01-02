@@ -1,0 +1,306 @@
+---
+// The reader's config, opened from the header on any page.
+import { base, docHref } from '../site.mjs';
+---
+
+<button class="config" type="button" data-drawer-open aria-haspopup="dialog">
+  Config <b data-drawer-count hidden></b>
+</button>
+
+<dialog class="drawer" data-drawer aria-labelledby="drawer-title">
+  <header>
+    <h2 id="drawer-title">Your config.toml</h2>
+    <button type="button" data-drawer-close aria-label="Close">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+    </button>
+  </header>
+  <div class="empty" data-drawer-empty>
+    <p>Empty. Add to it from either of these.</p>
+    <a href={`${base}#build`}><b>Config builder</b><span>Turn features on and watch each one work</span></a>
+    <a href={docHref('guide/recipes.md', 'TIPS_TRICKS.md')}><b>Recipes</b><span>Press "Add to config" on any example</span></a>
+  </div>
+  <div class="full" data-drawer-full hidden>
+    <ul data-drawer-items aria-label="What you added"></ul>
+    <pre tabindex="0" aria-label="The file"><code data-drawer-file></code></pre>
+    <footer>
+      <p>
+        Save it as{' '}
+        <code data-for="mac linux">~/.config/neru/config.toml</code><code data-for="win">%APPDATA%\neru\config.toml</code>,
+        then run <code>neru config reload</code>.{' '}
+        <span data-for="mac win">Primary is <span data-for="mac">Cmd</span><span data-for="win">Ctrl</span>.</span>
+        <span data-for="linux">Primary is Ctrl.</span>
+      </p>
+      <div>
+        <button class="copy" type="button" data-drawer-copy>Copy config</button>
+        <button type="button" data-drawer-clear>Clear</button>
+      </div>
+    </footer>
+  </div>
+  <p class="sr" role="status" data-drawer-status></p>
+</dialog>
+
+<script>
+  import '../scripts/drawer';
+</script>
+
+<style is:global>
+  [data-drawer-open] {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: 550 0.92rem var(--font);
+    cursor: pointer;
+  }
+
+  [data-drawer-open]:hover {
+    color: var(--text);
+  }
+
+  /* Over the corner of the word, so the header does not move. */
+  [data-drawer-open] b {
+    position: absolute;
+    top: 0.2rem;
+    left: calc(100% - 0.3rem);
+    min-width: 1.1rem;
+    padding: 0 0.3rem;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 680 0.68rem/1.1rem var(--font);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  :is([data-drawer-open], .drawer button, .drawer a):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  .drawer {
+    width: min(27.5rem, 100%);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--pop);
+    color: var(--text);
+    font: 0.95rem/1.5 var(--font);
+  }
+
+  .drawer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .drawer [hidden] {
+    display: none !important;
+  }
+
+  .drawer::backdrop {
+    background: var(--scrim);
+  }
+
+  .drawer header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 0.9rem 1rem 1.5rem;
+  }
+
+  .drawer h2 {
+    margin: 0;
+    color: var(--text);
+    font: 650 1.1rem var(--font);
+    letter-spacing: -0.01em;
+  }
+
+  .drawer header button {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .drawer button:hover {
+    color: var(--text);
+  }
+
+  .drawer p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .drawer .empty {
+    padding: 0.25rem 1.5rem;
+  }
+
+  .drawer .empty a {
+    display: block;
+    margin-top: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 12px;
+    background: var(--raised);
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .drawer .empty p + a {
+    margin-top: 1.5rem;
+  }
+
+  .drawer .empty a:hover {
+    background: var(--hover);
+  }
+
+  .drawer .empty b {
+    display: block;
+    color: var(--text);
+    font-weight: 620;
+  }
+
+  .drawer .full {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .drawer ul {
+    flex: none;
+    max-height: 38%;
+    margin: 0;
+    padding: 0 0.9rem 0.75rem 1.5rem;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .drawer li {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.5rem;
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .drawer li span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .drawer li small {
+    display: block;
+    padding-bottom: 0.4rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .drawer li button,
+  .drawer [data-drawer-clear] {
+    min-height: 2.5rem;
+    padding: 0 0.6rem;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: 550 0.85rem var(--font);
+    cursor: pointer;
+  }
+
+  .drawer pre {
+    flex: 1;
+    min-height: 6rem;
+    margin: 0;
+    padding: 1.1rem 1.5rem;
+    overflow: auto;
+    border-block: 1px solid var(--line);
+    background: var(--field);
+    color: var(--text);
+    font: 0.84rem/1.75 var(--mono);
+    white-space: pre;
+    overflow-wrap: anywhere;
+  }
+
+  .drawer pre i {
+    color: var(--accent);
+    font-style: normal;
+  }
+
+  .drawer pre em {
+    color: var(--muted);
+    font-style: normal;
+  }
+
+  .drawer pre [data-new] {
+    background: var(--wash);
+    box-shadow: 0 0 0 3px var(--wash);
+  }
+
+  .drawer footer {
+    display: block;
+    padding: 1rem 1.5rem 1.25rem;
+    font-size: 0.88rem;
+  }
+
+  .drawer footer code {
+    color: var(--text);
+    font: 0.94em var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  .drawer footer div {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+  }
+
+  .drawer .copy {
+    flex: 1;
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 600 0.95rem var(--font);
+    cursor: pointer;
+  }
+
+  .drawer .copy:hover {
+    color: var(--on-accent);
+  }
+
+  .drawer .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer {
+      translate: 0;
+      transition: translate 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    @starting-style {
+      .drawer[open] {
+        translate: 3rem 0;
+      }
+    }
+  }
+</style>

@@ -1,33 +1,22 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { docsSchema } from '@astrojs/starlight/schema';
-import { channel, changelogPath, docId, docsDir, repo, siteTitle, unpublished } from './site.mjs';
+import { searchHead } from './seo.mjs';
+import { channel, changelogPath, docId, docsDir, lastCommitDate, repo, unpublished } from './site.mjs';
 
 // The repo's docs/ is the only copy of the docs. Its pages open with a `# H1`
 // and carry no frontmatter, so the loader derives what Starlight needs from
 // the Markdown: the title from the H1 (remark-neru-docs drops it from the
-// body), the description from the first sentence, the preview title, and on
-// nightly an edit link to the file on main.
+// body), the description from the first sentence, and on nightly an edit link
+// to the file on main.
 const inner = glob({
   base: docsDir,
   pattern: ['**/*.md', ...unpublished.map((u) => (u.endsWith('/') ? `!${u}**` : `!${u}`))],
   generateId: ({ entry }) => docId(entry),
 });
-
-// When the file last changed in git. Starlight reads dates only for its own
-// content folder, and docs/ lives outside it.
-function lastCommitDate(file: string): Date | undefined {
-  const log = spawnSync('git', ['log', '-1', '--format=%cI', '--', path.basename(file)], {
-    cwd: path.dirname(file),
-    encoding: 'utf8',
-  });
-  const date = log.stdout?.trim();
-  return date ? new Date(date) : undefined;
-}
 
 // The first sentence of the first paragraph, as plain text.
 function firstSentence(markdown: string): string | undefined {
@@ -58,13 +47,14 @@ const docs = defineCollection({
           const h1 = source.match(/^#\s+(.+)$/m)?.[1];
           const title = h1?.replaceAll('`', '').trim() ?? path.basename(props.filePath, '.md');
           const relPath = path.relative(docsDir, props.filePath).split(path.sep).join('/');
+          const description = firstSentence(source);
           const data = {
             ...props.data,
             title,
-            description: firstSentence(source),
+            description,
             lastUpdated: lastCommitDate(props.filePath),
             editUrl: channel === 'nightly' ? `${repo}/edit/main/docs/${relPath}` : false,
-            head: [{ tag: 'meta', attrs: { property: 'og:title', content: `${title} | ${siteTitle}` } }],
+            head: searchHead(docId(relPath), { title, description }),
           };
           return context.parseData({ ...props, data });
         },

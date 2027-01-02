@@ -1,0 +1,63 @@
+---
+// The title, and the page as Markdown for a coding agent or a note.
+import { getEntry } from 'astro:content';
+import { base } from '../site.mjs';
+const { id, entry } = Astro.locals.starlightRoute;
+// Pages of the site's own have none.
+const source = (await getEntry('docs', id)) && `${base}${id}.md`;
+---
+
+<div>
+  <h1 id="_top">{entry.data.title}</h1>
+  {source && <button type="button" data-copy-page={source} hidden>Copy as Markdown</button>}
+</div>
+
+<script>
+  import '../scripts/docs';
+</script>
+
+<style>
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    margin-top: 1rem;
+  }
+
+  h1 {
+    color: var(--text);
+    font-size: clamp(2.1rem, 4vw, 2.75rem);
+    font-weight: 680;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+  }
+
+  button {
+    min-height: 2.25rem;
+    padding: 0 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--muted);
+    font: 550 0.85rem var(--font);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 49.99rem) {
+    button {
+      display: none;
+    }
+  }
+</style>

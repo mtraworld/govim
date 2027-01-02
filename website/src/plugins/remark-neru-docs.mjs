@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { base, changelogPath, docId, docsDir, isPublished, modeClip, ref, repo } from '../site.mjs';
+import { addFigures } from './figures.mjs';
+import { addressRows, isGuide, keycap, markConfig, markSystems } from './reader.mjs';
+import { base, changelogPath, demoModes, docId, docsDir, isPublished, mediaUrl, ref, repo } from '../site.mjs';
 
 const repoRoot = path.dirname(docsDir);
 const external = /^([a-z][a-z0-9+.-]*:|#|\/\/)/i;
@@ -9,7 +11,7 @@ const external = /^([a-z][a-z0-9+.-]*:|#|\/\/)/i;
 // the title), turns GitHub alerts into asides, points links between published
 // docs at their site routes, points links to anything else in the repo at
 // GitHub, puts each table in a box that scrolls sideways, and swaps a mode's
-// GIF for the site's own clip of it.
+// GIF for the site's own demo of it. reader.mjs holds what is not about links.
 export default function remarkNeruDocs() {
   return (tree, file) => {
     if (!file.path?.startsWith(docsDir + path.sep) && file.path !== changelogPath) return;
@@ -23,28 +25,55 @@ export default function remarkNeruDocs() {
       for (const h of headings) h.depth = Math.min(h.depth + 1, 6);
     }
     const dir = path.dirname(file.path);
-    visit(tree, (node) => {
+    const rel = path.relative(docsDir, file.path).split(path.sep).join('/');
+    if (rel === 'guide/using-neru.md') addDemos(tree);
+    visit(tree, (node, next) => {
       if (node.type === 'blockquote') toAside(node);
-      if (node.type === 'image') toClip(node);
+      if (node.type === 'image') toDemo(node);
+      if (node.type === 'inlineCode' && isGuide(rel)) keycap(node, next);
+      // A flag stays on one line, or it breaks after its dashes.
+      if (node.type === 'inlineCode' && /^--?[\w-]+$/.test(node.value)) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, className: ['flag'] } };
       if (!['link', 'definition', 'image'].includes(node.type) || !node.url) return;
+      // A bare address of someone's repository reads as the path in it.
+      const said = node.children?.length === 1 && node.children[0];
+      if (said?.value === node.url) said.value = node.url.replace(/^https:\/\/github\.com\/[^/]+\/([^/]+)(?:\/(?:blob|tree)\/[^/]+)?/, '$1');
       if (external.test(node.url)) return;
       node.url = rewrite(dir, node.url, node.type === 'image');
     });
+    addressRows(tree, rel);
+    addFigures(tree, rel);
     wrapTables(tree);
+    if (isGuide(rel)) {
+      markConfig(tree);
+      markSystems(tree);
+    }
   };
 }
 
 // The tour's GIFs are hosted on GitHub and show an older look. On the site a
-// mode's GIF, found by its alt text, becomes the clip the landing page plays.
-function toClip(node) {
+// mode's GIF, found by its alt text, becomes the demo to play, which docs.ts
+// puts over a picture of it.
+function toDemo(node) {
   const mode = node.alt?.match(/^Animated demo of (.+) mode$/)?.[1];
-  const src = mode && modeClip(mode, 'mp4');
-  if (!src) return;
-  const poster = modeClip(mode, 'jpg');
+  const id = demoModes[mode];
+  if (!id) return;
   Object.assign(node, {
     type: 'html',
-    value: `<video class="mode-clip" src="${src}" poster="${poster}" width="1280" height="720" controls muted loop playsinline preload="none" aria-label="${node.alt}"></video>`,
+    value: `<div class="mode-demo" data-demo-src="${base}demo/${id}/" data-name="${mode}"><img src="${mediaUrl(`media/tour/${id}.webp`)}" width="1440" height="810" loading="lazy" alt="Neru in ${mode} mode"></div>`,
   });
+}
+
+// A mode the tour has no GIF of still has a demo here. It goes after the
+// line with the mode's hotkey, where the GIFs are.
+function addDemos(tree) {
+  for (const mode of Object.keys(demoModes)) {
+    const at = tree.children.findIndex((n) => n.type === 'heading' && n.depth === 2 && n.children[0]?.value?.toLowerCase() === mode);
+    if (at < 0) continue;
+    const end = tree.children.findIndex((n, i) => i > at && n.type === 'heading');
+    const own = tree.children.slice(at, end < 0 ? undefined : end);
+    if (own.some((n) => n.children?.some((c) => c.type === 'image'))) continue;
+    tree.children.splice(at + 2, 0, { type: 'paragraph', children: [{ type: 'image', url: '', alt: `Animated demo of ${mode} mode` }] });
+  }
 }
 
 // A table too wide for the column scrolls in its box, so the table itself can
@@ -93,6 +122,20 @@ function toAside(node) {
   });
 }
 
+// The links of a page's Markdown in full, since it gets pasted elsewhere.
+// Those to other pages lead to their Markdown.
+export function fullLinks(markdown, id, file, site) {
+  const full = (url, isImage) => {
+    const here = url.startsWith('#');
+    if (!here && external.test(url)) return url;
+    const to = here ? `${base}${id}/${url}` : rewrite(path.dirname(file), url, isImage);
+    return to.startsWith(base) ? new URL(to.replace(/\/(?=#|$)/, '.md'), site).href : to;
+  };
+  return markdown
+    .replace(/(!?)(\[(?:`[^`]*`|[^`\[\]]|\[[^\]]*\])*\]\()([^)\s]+)/g, (_, image, label, url) => `${image}${label}${full(url, !!image)}`)
+    .replace(/^(\[[^\]]+\]: )(\S+)/gm, (_, label, url) => label + full(url));
+}
+
 function rewrite(dir, url, isImage) {
   const [target, hash = ''] = url.split(/(?=#)/);
   const abs = path.resolve(dir, target);
@@ -107,7 +150,7 @@ function rewrite(dir, url, isImage) {
   return `${repo}/${kind}/${ref}/${fromRoot}${hash}`;
 }
 
-function visit(node, fn) {
-  fn(node);
-  for (const child of node.children ?? []) visit(child, fn);
+function visit(node, fn, next) {
+  fn(node, next);
+  node.children?.forEach((child, i, all) => visit(child, fn, all[i + 1]));
 }

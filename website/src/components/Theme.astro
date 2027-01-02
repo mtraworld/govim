@@ -1,0 +1,65 @@
+---
+// The theme switch for pages outside Starlight. Shares its choice.
+---
+
+<label data-theme-menu>
+  <span>Theme</span>
+  <select>
+    <option value="auto">Auto</option>
+    <option value="dark">Dark</option>
+    <option value="light">Light</option>
+  </select>
+</label>
+
+<script>
+  const select = document.querySelector<HTMLSelectElement>('[data-theme-menu] select')!;
+  const store = 'starlight-theme';
+  const light = matchMedia('(prefers-color-scheme: light)');
+  const show = () => {
+    const choice = select.value;
+    document.documentElement.dataset.theme = choice === 'auto' ? (light.matches ? 'light' : 'dark') : choice;
+  };
+  const read = () => {
+    try {
+      select.value = localStorage.getItem(store) || 'auto';
+    } catch {}
+    show();
+  };
+  select.addEventListener('change', () => {
+    try {
+      localStorage.setItem(store, select.value === 'auto' ? '' : select.value);
+    } catch {}
+    show();
+  });
+  light.addEventListener('change', show);
+  addEventListener('storage', (event) => event.key === store && read());
+  read();
+</script>
+
+<style>
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  select {
+    min-height: 2.25rem;
+    padding: 0 1.7rem 0 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    appearance: none;
+    background:
+      linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.95rem center / 0.3rem 0.3rem no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0.65rem center / 0.3rem 0.3rem no-repeat,
+      var(--raised);
+    cursor: pointer;
+    color: var(--text);
+    font: 550 0.9rem var(--font);
+  }
+
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>
