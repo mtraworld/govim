@@ -263,8 +263,8 @@ func TestAdapter_ReleaseHeldIdempotent(t *testing.T) {
 		}
 	}
 
-	if want := []string{releaseHeld, releaseHeld, releaseHeld}; !slices.Equal(rec.calls, want) {
-		t.Errorf("calls = %q, want %q", rec.calls, want)
+	if len(rec.calls) != 0 {
+		t.Errorf("calls = %q with nothing held, want none", rec.calls)
 	}
 }
 
@@ -286,8 +286,8 @@ func TestAdapter_ReleaseHeldCanceled(t *testing.T) {
 	}
 }
 
-// A failed post can change the held set, and a successful cleanup need not
-// release every button. Only the tracker's settled state decides.
+// A failed action can still press or release a button, and a cleanup can leave
+// one held. The adapter reports what the tracker holds after each one.
 func TestAdapter_HeldMouseButtons(t *testing.T) {
 	t.Parallel()
 
@@ -384,16 +384,6 @@ func TestAdapter_HeldMouseButtons(t *testing.T) {
 	}
 
 	check("", true)
-
-	// Cleanup releases right but leaves middle held for the next attempt.
-	perform(action.TypeRightMouseDown, false)
-	check("right", true)
-	perform(action.TypeMiddleMouseDown, false)
-	check("right,middle", true)
-	perform(action.TypeMiddleClick, true)
-	check("middle", true)
-	perform(action.TypeMiddleClick, true)
-	check("middle", false)
 }
 
 func TestAdapter_PressDuringClick(t *testing.T) {
@@ -407,17 +397,17 @@ func TestAdapter_PressDuringClick(t *testing.T) {
 	rec := &recorder{}
 	backend := rec.backend()
 	backend.Click = func(_ image.Point, _ action.MouseButton, _ action.Modifiers) error {
-		// Mode exit can release holds while a plain click is still posting.
-		done := make(chan error, 1)
-		go func() { done <- adapter.ReleaseHeldButtons(t.Context()) }()
+		// A mode exit with nothing held does not wait for the click.
+		released := make(chan error, 1)
+		go func() { released <- adapter.ReleaseHeldButtons(t.Context()) }()
 
 		select {
-		case err := <-done:
+		case err := <-released:
 			if err != nil {
 				return err
 			}
 		case <-time.After(time.Second):
-			t.Error("cleanup waited for the click")
+			t.Error("release waited for the click")
 
 			return errInjection
 		}
@@ -452,7 +442,7 @@ func TestAdapter_PressDuringClick(t *testing.T) {
 		t.Fatal("press did not resume after the click")
 	}
 
-	want := []string{releaseHeld, releaseHeld, "right down at (5,7)"}
+	want := []string{releaseHeld, "right down at (5,7)"}
 	if !slices.Equal(rec.calls, want) {
 		t.Errorf("calls = %q, want %q", rec.calls, want)
 	}

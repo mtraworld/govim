@@ -752,9 +752,9 @@ neru action left_click --toggle       # press and hold, run again to release
 
 - **Modifiers** are `primary`, `cmd`, `shift`, `alt` and `ctrl`. `super` and `meta`
   mean `cmd`, and `option` means `alt`.
-- **Held buttons** are released when Neru returns to idle, scrolls or clicks. A left
-  click ends a left drag at its target. When the button to click cannot be released
-  first, Neru skips the click and reports an error.
+- **Held buttons.** Neru releases them when it returns to idle, scrolls or clicks. A
+  left click ends a left drag at its target. If Neru cannot release the button it is
+  about to click, it skips the click and reports an error.
 - **`--state` and `--toggle`** cannot be combined, and only these three subcommands
   accept them.
 - **A comma chain** takes `--modifier`, `--selection` and `--bare` when every action

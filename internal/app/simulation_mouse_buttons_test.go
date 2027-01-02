@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"sync"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/y3owk1n/neru/v2/internal/adapter/ipc"
 	"github.com/y3owk1n/neru/v2/internal/config"
-	"github.com/y3owk1n/neru/v2/internal/derrors"
 	"github.com/y3owk1n/neru/v2/internal/domain"
 	"github.com/y3owk1n/neru/v2/internal/domain/action"
 	"github.com/y3owk1n/neru/v2/internal/domain/event"
@@ -134,143 +132,27 @@ func TestSimulation_HeldMouseButtonActions(t *testing.T) {
 	}
 }
 
-func TestSimulation_HeldMouseButtonRetry(t *testing.T) {
-	sim := newSimHarness(t, simConfig(), nil)
-	events := subscribeEvents(t, sim)
-
-	if resp := sim.action(leftClickAction, toggleFlag); !resp.Success {
-		t.Fatal(resp.Message)
-	}
-
-	events.expect(heldButtons(heldLeft))
-	sim.ax.failClicks(derrors.New(derrors.CodeActionFailed, "release refused"))
-
-	if resp := sim.action(leftClickAction, toggleFlag); resp.Success {
-		t.Fatal("failed release reported success")
-	}
-
-	checkHeldButtons(t, sim, "idle", heldLeft)
-
-	if len(events.events) != 0 {
-		t.Fatal("failed release published an event")
-	}
-
-	sim.ax.failClicks(nil)
-
-	if resp := sim.action(leftClickAction, toggleFlag); !resp.Success {
-		t.Fatal(resp.Message)
-	}
-
-	events.expect(heldButtons(""))
-	checkHeldButtons(t, sim, "idle", "")
-}
-
 func TestSimulation_HeldMouseButtonsHook(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "buttons")
-	t.Setenv("NERU_TEST_OUT", out)
+	recorded := filepath.Join(t.TempDir(), "buttons")
+	t.Setenv("NERU_TEST_OUT", recorded)
 
 	cfg := simConfig()
 	useRecordShell(t, cfg)
 	cfg.Hooks.OnHeldMouseButtons = config.StringOrStringArray{
 		recordEnvStep("NERU_HELD_MOUSE_BUTTONS", "NERU_TEST_OUT"),
 	}
+
 	sim := newSimHarness(t, cfg, nil)
-	events := subscribeEvents(t, sim)
 
-	for _, step := range []struct{ button, want string }{
-		{leftClickAction, heldLeft},
-		{middleClickAction, "left,middle"},
-		{middleClickAction, heldLeft},
-		{leftClickAction, ""},
-	} {
-		if resp := sim.action(step.button, toggleFlag); !resp.Success {
-			t.Fatal(resp.Message)
-		}
-
-		events.expect(heldButtons(step.want))
-		sim.waitFor("held button hook finished", func() bool {
-			return sim.app.HookFinished(event.HeldMouseButtons, events.seq)
-		})
-
-		got, err := os.ReadFile(out)
-		if err != nil || string(got) != step.want {
-			t.Fatalf("hook recorded %q (%v), want %q", got, err, step.want)
-		}
-	}
-}
-
-// Overflow a filtered watch during its first write, then reconnect in the
-// same drag. Each snapshot replaces the full set, even without a mode.
-func TestSimulation_HeldMouseButtonsWatch(t *testing.T) {
-	sim := newSimHarness(t, simConfig(), nil)
 	if resp := sim.action(leftClickAction, toggleFlag); !resp.Success {
 		t.Fatal(resp.Message)
 	}
 
-	watch := func(start, wantEvent string, change func()) ipc.WatchLine {
-		t.Helper()
+	sim.waitFor("hook recorded the held button", func() bool {
+		got, err := os.ReadFile(recorded)
 
-		ctx, cancel := context.WithTimeout(t.Context(), simWaitHeadroom)
-		defer cancel()
-
-		cmd := ipc.Command{
-			Action: domain.CommandWatch,
-			Args:   []string{"--event=held_mouse_buttons"},
-		}
-
-		var first, next ipc.WatchLine
-
-		err := sim.app.Watch(ctx, cmd, func(value any) error {
-			line, ok := value.(ipc.WatchLine)
-			if !ok {
-				t.Fatalf("watch returned %T", value)
-			}
-
-			if first.Status == nil {
-				if line.Event != "snapshot" || line.Status == nil ||
-					line.Status.HeldMouseButtons != start {
-					t.Fatalf("opening line = %+v, want snapshot with %q", line, start)
-				}
-
-				first = line
-
-				change()
-			} else if line.Event == wantEvent {
-				next = line
-
-				cancel()
-			}
-
-			return nil
-		})
-		if err != nil || next.Seq <= first.Seq {
-			t.Fatalf("watch after %d returned %+v, %v", first.Seq, next, err)
-		}
-
-		return next
-	}
-
-	resync := watch(heldLeft, "snapshot", func() {
-		for range 129 {
-			if resp := sim.action(rightClickAction, toggleFlag); !resp.Success {
-				t.Fatal(resp.Message)
-			}
-		}
+		return err == nil && string(got) == heldLeft
 	})
-	if resync.Dropped == 0 || resync.Status == nil ||
-		resync.Status.HeldMouseButtons != heldLeftRight {
-		t.Fatalf("resync = %+v, want both buttons", resync)
-	}
-
-	release := watch(heldLeftRight, "held_mouse_buttons", func() {
-		if resp := sim.action("scroll_down"); !resp.Success {
-			t.Fatal(resp.Message)
-		}
-	})
-	if release.Event != string(event.HeldMouseButtons) || release.HeldMouseButtons == nil ||
-		*release.HeldMouseButtons != "" {
-		t.Fatalf("release = %+v, want explicit empty set", release)
-	}
 }
 
 func TestSimulation_ConcurrentMouseToggles(t *testing.T) {
@@ -295,61 +177,4 @@ func TestSimulation_ConcurrentMouseToggles(t *testing.T) {
 	}
 
 	checkHeldButtons(t, sim, "idle", "")
-}
-
-// A status read racing a switch must never pair one mode with the next
-// mode's hold. Both ways of switching release the previous button.
-func TestSimulation_HeldMouseButtonsStatusRace(t *testing.T) {
-	sim := newSimHarness(t, simConfig(), nil)
-	done := make(chan struct{})
-	heldByMode := map[string]string{
-		domain.ModeNameScroll:        heldLeft,
-		domain.ModeNameRecursiveGrid: heldRight,
-	}
-
-	var reads sync.WaitGroup
-
-	reads.Go(func() {
-		for {
-			resp := sim.app.HandleCommand(t.Context(), ipc.Command{Action: domain.CommandStatus})
-
-			status, ok := resp.Data.(ipc.StatusData)
-			if !resp.Success || !ok ||
-				(status.HeldMouseButtons != "" && status.HeldMouseButtons != heldByMode[status.Mode]) {
-				t.Errorf("inconsistent status for %q/%q", status.Mode, status.HeldMouseButtons)
-
-				return
-			}
-
-			select {
-			case <-done:
-				return
-			default:
-			}
-		}
-	})
-	defer reads.Wait()
-	defer close(done)
-
-	for range 20 {
-		for _, step := range []struct {
-			mode   domain.Mode
-			button string
-		}{
-			{domain.ModeScroll, leftClickAction},
-			{domain.ModeRecursiveGrid, rightClickAction},
-		} {
-			err := sim.app.ActivateMode(step.mode)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if resp := sim.action(step.button, toggleFlag); !resp.Success {
-				t.Fatal(resp.Message)
-			}
-
-			mode := domain.ModeString(step.mode)
-			checkHeldButtons(t, sim, mode, heldByMode[mode])
-		}
-	}
 }

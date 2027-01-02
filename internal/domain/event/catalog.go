@@ -102,8 +102,8 @@ var (
 	}
 	varHeldMouseButtons = Variable{
 		Name: "NERU_HELD_MOUSE_BUTTONS",
-		Value: "The full set Neru holds, such as `left,middle`, as `held_mouse_buttons` in " +
-			"`neru status --json`. Set to an empty string when none are held",
+		Value: "The set held now, such as `left,middle`, as `held_mouse_buttons` in " +
+			"`neru status --json`. Empty when none is",
 		read: func(evt Event) (string, bool) { return evt.HeldMouseButtons, true },
 	}
 	varMonitor = Variable{

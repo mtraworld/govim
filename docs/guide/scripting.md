@@ -282,7 +282,7 @@ showing `visual`.
 ### Show a drag in the bar
 
 To show which mouse buttons Neru holds, such as `left` during a drag, put this
-command in the loop instead. It prints an empty line when Neru lets go:
+command in the loop instead. It prints an empty line when Neru holds none:
 
 ```bash
 neru watch --event held_mouse_buttons | jq --unbuffered -r '

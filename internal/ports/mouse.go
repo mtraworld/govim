@@ -18,12 +18,13 @@ import (
 // A platform with no injection path refuses every call, and the mouse_buttons
 // and scroll capability entries must agree.
 type MousePort interface {
-	// PublishTo wires the bus at startup. Publish the full held set only
-	// when it changes, including on implicit and partial releases.
+	// PublishTo sets the bus that held_mouse_buttons goes to, each time the
+	// held set changes for any reason. Call it before the first action.
 	PublishTo(bus *event.Bus)
 
-	// HeldMouseButtons reports settled Neru holds in release order, comma
-	// separated. Physical input is never included.
+	// HeldMouseButtons returns the buttons this process holds, such as
+	// left,middle, as held_mouse_buttons reports them. Never the user's own
+	// presses. It must not wait for an action in progress.
 	HeldMouseButtons() string
 
 	// PerformActionAtPoint executes a mouse action at the specified point.

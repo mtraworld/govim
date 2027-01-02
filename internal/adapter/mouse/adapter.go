@@ -18,7 +18,7 @@ import (
 
 // Backend is one platform's mouse injection. The simulation supplies its own.
 type Backend struct {
-	// HeldButtons snapshots the process's tracker in release order.
+	// HeldButtons returns the buttons this process holds, in release order.
 	HeldButtons func() []action.MouseButton
 	ReleaseAll  func()
 	Click       func(point image.Point, button action.MouseButton, modifiers action.Modifiers) error
@@ -35,13 +35,12 @@ type Adapter struct {
 	backend Backend
 	events  *event.Bus
 
-	// A press between the down and up of a click would leave a phantom
-	// hold. Mode exit takes only holdsMu so it never waits for a plain click.
-	postMu  sync.Mutex
-	holdsMu sync.Mutex
+	// mu lets one button action run at a time, so a press can't land inside a
+	// click and changes publish in order.
+	mu sync.Mutex
 
-	// Status reads the last settled result under the mode lock. It must
-	// neither wait for an in-flight post nor see a press that can roll back.
+	// published is the held set after the last finished action. Status reads
+	// it without mu, so it never waits for a post.
 	published atomic.Pointer[string]
 }
 
@@ -51,7 +50,7 @@ func NewAdapter(logger *zap.Logger) *Adapter {
 	return NewAdapterWithBackend(logger, platformBackend())
 }
 
-// NewAdapterWithBackend builds the same adapter around an injected backend.
+// NewAdapterWithBackend is NewAdapter with the injection supplied, for tests.
 func NewAdapterWithBackend(logger *zap.Logger, backend Backend) *Adapter {
 	if logger == nil {
 		logger = zap.NewNop()
@@ -63,12 +62,12 @@ func NewAdapterWithBackend(logger *zap.Logger, backend Backend) *Adapter {
 	return a
 }
 
-// PublishTo connects the event bus before the first action.
+// PublishTo implements ports.MousePort.
 func (a *Adapter) PublishTo(bus *event.Bus) {
 	a.events = bus
 }
 
-// HeldMouseButtons returns the same set hooks and watch receive.
+// HeldMouseButtons implements ports.MousePort.
 func (a *Adapter) HeldMouseButtons() string {
 	return *a.published.Load()
 }
@@ -158,8 +157,9 @@ func buttonNames(buttons []action.MouseButton) string {
 	return strings.Join(names, ",")
 }
 
-// publishHeldButtons runs under holdsMu even on failure. A release can succeed
-// despite an error, and cleanup can leave a button held for the next retry.
+// publishHeldButtons publishes the held set if it changed. Run it after a
+// failure too, since that can still press or release a button. Caller must
+// hold mu.
 func (a *Adapter) publishHeldButtons() {
 	held := buttonNames(a.backend.HeldButtons())
 	if held == a.HeldMouseButtons() {
@@ -170,9 +170,15 @@ func (a *Adapter) publishHeldButtons() {
 	a.events.Publish(event.Event{Name: event.HeldMouseButtons, HeldMouseButtons: held})
 }
 
+// releaseAll releases every held button. Mode exit calls it under the mode
+// lock, so with nothing held it must not wait for another action's post.
 func (a *Adapter) releaseAll() {
-	a.holdsMu.Lock()
-	defer a.holdsMu.Unlock()
+	if len(a.backend.HeldButtons()) == 0 {
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
 
 	a.backend.ReleaseAll()
 	a.publishHeldButtons()
@@ -214,60 +220,50 @@ func (a *Adapter) performButton(
 	point image.Point,
 	modifiers action.Modifiers,
 ) error {
-	a.postMu.Lock()
-	defer a.postMu.Unlock()
-
-	if phase == action.PhaseClick {
-		click, err := a.releaseForClick(button, point, modifiers)
-		if !click {
-			return err
-		}
-
-		return a.backend.Click(point, button, modifiers)
-	}
-
-	a.holdsMu.Lock()
-	defer a.holdsMu.Unlock()
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	defer a.publishHeldButtons()
 
-	if phase == action.PhaseUp ||
-		(phase == action.PhaseToggle && slices.Contains(a.backend.HeldButtons(), button)) {
-		return a.backend.Up(point, button, modifiers)
-	}
+	held := slices.Contains(a.backend.HeldButtons(), button)
 
-	return a.backend.Down(point, button, modifiers)
+	switch {
+	case phase == action.PhaseClick:
+		return a.click(button, held, point, modifiers)
+	case phase == action.PhaseUp, phase == action.PhaseToggle && held:
+		return a.backend.Up(point, button, modifiers)
+	default:
+		return a.backend.Down(point, button, modifiers)
+	}
 }
 
-// releaseForClick reports whether a full click should follow the releases.
-func (a *Adapter) releaseForClick(
+// click releases every held button, then clicks. Caller must hold mu.
+func (a *Adapter) click(
 	button action.MouseButton,
+	held bool,
 	point image.Point,
 	modifiers action.Modifiers,
-) (bool, error) {
-	a.holdsMu.Lock()
-	defer a.holdsMu.Unlock()
-	defer a.publishHeldButtons()
-
-	// A left click ends a left drag at the click point.
-	if button == action.ButtonLeft && slices.Contains(a.backend.HeldButtons(), button) {
+) error {
+	// With left held, a left click ends the drag like --state up.
+	if button == action.ButtonLeft && held {
 		err := a.backend.Up(point, button, modifiers)
 		a.backend.ReleaseAll()
 
-		return false, err
+		return err
 	}
 
 	a.backend.ReleaseAll()
 
-	// A click's up would end this drag without clearing the tracker.
+	// Clicking a button that did not release would end its drag and leave it
+	// recorded as held.
 	if slices.Contains(a.backend.HeldButtons(), button) {
-		return false, derrors.Newf(
+		return derrors.Newf(
 			derrors.CodeActionFailed,
 			"failed to release %s before click",
 			button,
 		)
 	}
 
-	return true, nil
+	return a.backend.Click(point, button, modifiers)
 }
 
 func checkContext(ctx context.Context) error {

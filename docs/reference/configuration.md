@@ -506,7 +506,7 @@ the hooks named beside it.
 | `NERU_X` | `on_select`, `on_cursor_save` | The x of the position saved, or of the point selected |
 | `NERU_Y` | `on_select`, `on_cursor_save` | The y of the position saved, or of the point selected |
 | `NERU_MODIFIERS` | `on_sticky_modifiers` | The set held now, such as `cmd,shift`, in the spelling `--modifier` takes. Empty when none is |
-| `NERU_HELD_MOUSE_BUTTONS` | `on_held_mouse_buttons` | The full set Neru holds, such as `left,middle`, as `held_mouse_buttons` in `neru status --json`. Set to an empty string when none are held |
+| `NERU_HELD_MOUSE_BUTTONS` | `on_held_mouse_buttons` | The set held now, such as `left,middle`, as `held_mouse_buttons` in `neru status --json`. Empty when none is |
 | `NERU_MONITOR` | `on_monitor_move` | The display, as `move_monitor --name` takes it |
 
 <!-- END GENERATED HOOK VARIABLES -->

@@ -11,8 +11,6 @@ import (
 
 // MockMousePort is a mock implementation of ports.MousePort.
 type MockMousePort struct {
-	PublishToFunc            func(*event.Bus)
-	HeldMouseButtonsFunc     func() string
 	PerformActionAtPointFunc func(context.Context, action.Type, image.Point, action.Modifiers) error
 	ScrollFunc               func(context.Context, int, int, action.Modifiers) error
 	ScrollDoneFunc           func() <-chan struct{}
@@ -20,20 +18,10 @@ type MockMousePort struct {
 }
 
 // PublishTo implements ports.MousePort.
-func (m *MockMousePort) PublishTo(bus *event.Bus) {
-	if m.PublishToFunc != nil {
-		m.PublishToFunc(bus)
-	}
-}
+func (m *MockMousePort) PublishTo(*event.Bus) {}
 
 // HeldMouseButtons implements ports.MousePort.
-func (m *MockMousePort) HeldMouseButtons() string {
-	if m.HeldMouseButtonsFunc != nil {
-		return m.HeldMouseButtonsFunc()
-	}
-
-	return ""
-}
+func (m *MockMousePort) HeldMouseButtons() string { return "" }
 
 // PerformActionAtPoint implements ports.MousePort.
 func (m *MockMousePort) PerformActionAtPoint(
