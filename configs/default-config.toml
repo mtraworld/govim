@@ -99,6 +99,7 @@ text = "#E8EEFF"
 # on_enable = []
 # on_disable = []
 # on_config_reload = []
+# on_config_set = []                    # NERU_CONFIG_KEY
 # on_mission_control_activated = []     # macOS, needs hints.detect_mission_control
 # on_mission_control_deactivated = []
 # on_scroll_invert = []                 # NERU_ON

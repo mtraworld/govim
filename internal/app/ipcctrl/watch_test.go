@@ -343,6 +343,11 @@ func TestController_WatchEventFields(t *testing.T) {
 			want: map[string]any{keyMode: actionGrid, "cursor_follow_selection": false},
 		},
 		{
+			name: "option set",
+			evt:  event.Event{Name: event.ConfigSet, ConfigKey: "grid.characters"},
+			want: map[string]any{"config_key": "grid.characters"},
+		},
+		{
 			name: "completed exit names its action",
 			evt: event.Event{
 				Name: event.ModeExit, Mode: actionHints,

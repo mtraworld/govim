@@ -208,15 +208,16 @@ func (c *Controller) resync(
 // something (ok false, an empty set) are sent only for their events.
 func watchLineFor(evt event.Event) ipc.WatchLine {
 	line := ipc.WatchLine{
-		Seq:      evt.Seq,
-		Event:    string(evt.Name),
-		Mode:     evt.Mode,
-		VimState: evt.VimState,
-		Reason:   string(evt.Reason),
-		Action:   evt.Action,
-		BundleID: evt.BundleID,
-		Slot:     evt.Slot,
-		Monitor:  evt.Monitor,
+		Seq:       evt.Seq,
+		Event:     string(evt.Name),
+		Mode:      evt.Mode,
+		VimState:  evt.VimState,
+		Reason:    string(evt.Reason),
+		Action:    evt.Action,
+		BundleID:  evt.BundleID,
+		ConfigKey: evt.ConfigKey,
+		Slot:      evt.Slot,
+		Monitor:   evt.Monitor,
 
 		CursorFollowSelection: evt.CursorFollowSelection,
 	}

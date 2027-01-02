@@ -354,6 +354,7 @@ type HooksConfig struct {
 	OnEnable                    StringOrStringArray `json:"onEnable"                    toml:"on_enable"`
 	OnDisable                   StringOrStringArray `json:"onDisable"                   toml:"on_disable"`
 	OnConfigReload              StringOrStringArray `json:"onConfigReload"              toml:"on_config_reload"`
+	OnConfigSet                 StringOrStringArray `json:"onConfigSet"                 toml:"on_config_set"`
 	OnMissionControlActivated   StringOrStringArray `json:"onMissionControlActivated"   toml:"on_mission_control_activated"`
 	OnMissionControlDeactivated StringOrStringArray `json:"onMissionControlDeactivated" toml:"on_mission_control_deactivated"`
 	OnScrollInvert              StringOrStringArray `json:"onScrollInvert"              toml:"on_scroll_invert"`
@@ -389,6 +390,8 @@ func (h HooksConfig) Steps(name event.Name) StringOrStringArray {
 		return h.OnDisable
 	case event.ConfigReload:
 		return h.OnConfigReload
+	case event.ConfigSet:
+		return h.OnConfigSet
 	case event.MissionControlActivated:
 		return h.OnMissionControlActivated
 	case event.MissionControlDeactivated:

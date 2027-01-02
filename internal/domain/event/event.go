@@ -34,6 +34,8 @@ const (
 	// ConfigReload is a configuration reload finishing. OK says whether it
 	// took.
 	ConfigReload Name = "config_reload"
+	// ConfigSet is `neru config set` applying an option. ConfigKey names it.
+	ConfigSet Name = "config_set"
 	// MissionControlActivated is Mission Control opening. macOS only.
 	MissionControlActivated Name = "mission_control_activated"
 	// MissionControlDeactivated is Mission Control closing. macOS only.
@@ -110,6 +112,7 @@ type Event struct {
 	Monitor   string
 
 	CursorFollowSelection *bool
+	ConfigKey             string
 	HeldMouseButtons      string
 }
 

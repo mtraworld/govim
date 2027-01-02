@@ -900,6 +900,9 @@
         "on_config_reload": {
           "$ref": "#/definitions/steps"
         },
+        "on_config_set": {
+          "$ref": "#/definitions/steps"
+        },
         "on_cursor_follow_selection": {
           "$ref": "#/definitions/steps"
         },

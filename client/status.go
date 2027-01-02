@@ -70,7 +70,8 @@ type WatchLine struct {
 
 	// CursorFollowSelection is nil on other events, and on a mode_enter for a
 	// mode without the preference.
-	CursorFollowSelection *bool `json:"cursor_follow_selection,omitempty"` //nolint:tagliatelle // snake_case like the status keys.
+	CursorFollowSelection *bool  `json:"cursor_follow_selection,omitempty"` //nolint:tagliatelle // snake_case like the status keys.
+	ConfigKey             string `json:"config_key,omitempty"`              //nolint:tagliatelle // snake_case like the status keys.
 
 	// HeldMouseButtons is the set Neru holds now, empty when none are held.
 	// Nil on other events.

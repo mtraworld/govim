@@ -317,6 +317,7 @@ func defaultHooks() HooksConfig {
 		OnEnable:                    nil,
 		OnDisable:                   nil,
 		OnConfigReload:              nil,
+		OnConfigSet:                 nil,
 		OnMissionControlActivated:   nil,
 		OnMissionControlDeactivated: nil,
 		OnScrollInvert:              nil,

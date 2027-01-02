@@ -386,6 +386,25 @@ func TestSimulation_EventsCursorFollow(t *testing.T) {
 	}
 }
 
+func TestSimulation_EventsConfigSet(t *testing.T) {
+	sim := newSimHarness(t, simConfig(), nil)
+	events := subscribeEvents(t, sim)
+
+	err := sim.app.SetConfigField(t.Context(), "scroll.scroll_step", "75")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	events.expect(event.Event{Name: event.ConfigSet, ConfigKey: "scroll.scroll_step"})
+
+	err = sim.app.SetConfigField(t.Context(), "scroll.scroll_step", "not a number")
+	if err == nil {
+		t.Fatal("a bad value was accepted")
+	}
+
+	events.expectNone(100 * time.Millisecond)
+}
+
 func TestSimulation_EventsCursorSlots(t *testing.T) {
 	const (
 		saveHotkey    = "Primary+Shift+3"

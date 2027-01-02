@@ -1442,6 +1442,7 @@ Every key is stable.
 | `action`    | `select`, and `mode_exit` when `completed` | The action the selection ran, such as `left_click`        |
 | `bundle_id` | `app_focus`                    | The application, as [`bundle_id`](configuration.md#app-identity-across-platforms-bundle_id) names it |
 | `ok`        | `config_reload`                | `true` or `false`                                                     |
+| `config_key` | `config_set`                  | The option set, such as `hints.ui.font_size`                          |
 | `on`        | `scroll_invert`, `screen_share_hide` | The state switched to, as `scroll_inverted` and `hidden_for_screen_share` report it |
 | `slot`      | `cursor_save`, `cursor_restore` | The [cursor slot](#cursor-slots)                                     |
 | `x`, `y`    | `cursor_save`, `select`        | The position saved, or the point selected or snapped to               |
@@ -1457,6 +1458,9 @@ Every key is stable.
 - **`reason`** is `switched` only when the next mode's `mode_enter` follows. A switch
   whose next mode fails to open, such as hints finding nothing to label, reports
   `canceled`.
+- **`config_key`** is the option's name only. [`neru config dump`](#neru-config-dump)
+  prints its value. `neru config set --no-reload` sends no event, and
+  `neru config reset` sends `config_reload`.
 - **`action`** is `snap` for a [snap](#neru-action-snap). It is absent when the selection
   ran none, such as for a binding with no `--action`.
 - **`dropped`** counts only the events named with `--event`. The rest can never fill the

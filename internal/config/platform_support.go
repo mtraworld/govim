@@ -222,6 +222,7 @@ func PlatformSupport() parity.Declaration {
 			"hooks.on_enable",
 			"hooks.on_disable",
 			"hooks.on_config_reload",
+			"hooks.on_config_set",
 			"hooks.on_scroll_invert",
 			"hooks.on_cursor_save",
 			"hooks.on_cursor_restore",

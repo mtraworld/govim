@@ -703,6 +703,9 @@
         "bundle_id": {
           "type": "string"
         },
+        "config_key": {
+          "type": "string"
+        },
         "cursor_follow_selection": {
           "type": "boolean"
         },

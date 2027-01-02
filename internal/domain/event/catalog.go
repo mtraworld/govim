@@ -85,6 +85,11 @@ var (
 		Value: "`true` or `false`",
 		read:  func(evt Event) (string, bool) { return strconv.FormatBool(evt.OK), true },
 	}
+	varConfigKey = Variable{
+		Name:  "NERU_CONFIG_KEY",
+		Value: "The option set, such as `hints.ui.font_size`",
+		read:  func(evt Event) (string, bool) { return evt.ConfigKey, evt.ConfigKey != "" },
+	}
 	varOn = Variable{
 		Name:  "NERU_ON",
 		Value: "`true` when switched on, else `false`",
@@ -167,6 +172,11 @@ var catalog = []Spec{
 		Variables:   []Variable{varOK},
 	},
 	{
+		Name:        ConfigSet,
+		Description: "`neru config set` changes an option of the running Neru",
+		Variables:   []Variable{varConfigKey},
+	},
+	{
 		Name:        MissionControlActivated,
 		Description: "Mission Control opens. macOS only, needs `hints.detect_mission_control`",
 	},
@@ -238,6 +248,7 @@ func Variables() []Variable {
 		varAction,
 		varBundleID,
 		varOK,
+		varConfigKey,
 		varOn,
 		varSlot,
 		varX,
